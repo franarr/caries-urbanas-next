@@ -106,7 +106,7 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
     onSave({ tipo, campos, geo: geoCambio ? geo : null });
   }
 
-  const title = mode === 'add' ? 'Agregar inmueble' : `Editar caso #${String(initialData?.nro_relevamiento ?? initialData?.id ?? '').padStart(4, '0')}`;
+  const title = mode === 'add' ? 'Agregar inmueble' : `Editar caso #${String(initialData?.nro_relevamiento ?? '').padStart(4, '0')}`;
 
   return (
     <>

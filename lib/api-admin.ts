@@ -152,7 +152,7 @@ export async function fetchCatalogos(): Promise<Catalogos> {
 // ─── Relevamientos: listado ─────────────────────────────
 export interface RelevamientoResumen {
   id: number;
-  nro_relevamiento: number | null;
+  nro_relevamiento: number;
   tipo: string;
   nombre: string | null;
   direccion: string | null;
@@ -267,7 +267,7 @@ export interface TitularidadCalidad {
 
 export interface FichaCompleta {
   id: number;
-  nro_relevamiento: number | null;
+  nro_relevamiento: number;
   tipo: string;
   nombre: string | null;
   direccion: string | null;

@@ -101,7 +101,7 @@ export default function AdminPage() {
     onSuccess: (ficha) => {
       aplicarFicha(ficha);
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: `Caso #${String(ficha.nro_relevamiento ?? ficha.id).padStart(4, '0')} creado en ${ficha.distrito ?? 'sin distrito'}.` });
+      setToast({ texto: `Caso #${String(ficha.nro_relevamiento).padStart(4, '0')} creado en ${ficha.distrito ?? 'sin distrito'}.` });
       refrescarAgregados();
       setSelectedCaseId(ficha.id);
       setCurrentView('caso');

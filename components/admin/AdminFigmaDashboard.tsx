@@ -83,7 +83,7 @@ export function AdminFigmaDashboard({
     if (search.trim()) {
       const q = search.toLowerCase();
       const addr = (item.direccion || item.nombre || '').toLowerCase();
-      const num = String(item.nro_relevamiento || item.id);
+      const num = String(item.nro_relevamiento);
       if (!addr.includes(q) && !num.includes(q)) return false;
     }
     if (selectedDistrito !== 'todos') {
@@ -317,7 +317,7 @@ export function AdminFigmaDashboard({
                 </tr>
               ) : (
                 paginated.map((item, idx) => {
-                  const caseNum = `#${String(item.nro_relevamiento || item.id).padStart(4, '0')}`;
+                  const caseNum = `#${String(item.nro_relevamiento).padStart(4, '0')}`;
                   return (
                     <tr key={`desk-${item.id}-${idx}`} onClick={() => onSelectCase(item.id)}>
                       <td className="case-id">{caseNum}</td>
@@ -352,7 +352,7 @@ export function AdminFigmaDashboard({
             </div>
           ) : (
             filtered.map((item, idx) => {
-              const caseNum = `#${String(item.nro_relevamiento || item.id).padStart(4, '0')}`;
+              const caseNum = `#${String(item.nro_relevamiento).padStart(4, '0')}`;
               return (
                 <div
                   key={`mob-${item.id}-${idx}`}

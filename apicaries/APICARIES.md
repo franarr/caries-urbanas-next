@@ -407,8 +407,8 @@ Query params, todos opcionales:
 }
 ```
 
-Orden fijo: por `nro_relevamiento` (los nulos al final), después por id. No
-es configurable por ahora; si el equipo necesita ordenar por columna,
+Orden fijo: por `nro_relevamiento` (es único y nunca nulo). No es
+configurable por ahora; si el equipo necesita ordenar por columna,
 avisame y lo agrego con una lista blanca de campos.
 
 **El listado incluye los `eliminada`** — un panel tiene que poder ver las
@@ -569,6 +569,13 @@ fuera de todos, esos campos vienen en `null` y no es un error.
 
 Un pin puesto por una persona nace con `geo_fuente: "manual"` y
 `geo_verificado: true`: el ETL no lo va a pisar nunca.
+
+**`nro_relevamiento` lo asigna el backend**: continúa el correlativo del
+equipo (`MAX + 1`, nunca rellena huecos — los huecos son bajas históricas).
+Viene en la respuesta del `201`, así que el caso nuevo ya tiene su número
+para mostrar. **El campo es `number`, nunca `null`** (columna `NOT NULL`
+desde la migración 0008): el fallback al `id` que tenía la UI puede
+eliminarse.
 
 Tipo desconocido → `400`. Coordenada fuera de la caja de Santa Fe → `400`.
 

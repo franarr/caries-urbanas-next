@@ -71,7 +71,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
             },
             properties: {
               id: i.id,
-              nro: i.nro_relevamiento || i.id,
+              nro: i.nro_relevamiento,
               direccion: i.direccion || i.nombre || 'Sin direccion',
               distrito: i.distrito || 'CENTRO',
               tipo: i.tipo || 'carie',
@@ -250,7 +250,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
             },
             properties: {
               id: i.id,
-              nro: i.nro_relevamiento || i.id,
+              nro: i.nro_relevamiento,
               direccion: i.direccion || i.nombre || 'Sin direccion',
               distrito: i.distrito || 'CENTRO',
               tipo: i.tipo || 'carie',

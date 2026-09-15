@@ -77,9 +77,10 @@ export async function relevamientosDemo(params: ListadoParams = {}): Promise<Lis
   const items: RelevamientoResumen[] = list.slice((pagina - 1) * tamanio, pagina * tamanio).map((f, i) => {
     const p = f.properties ?? {};
     const nro = typeof p.nro_relevamiento === 'number' ? p.nro_relevamiento : null;
+    const id = Number(f.id ?? nro ?? i + 1);
     return {
-      id: Number(f.id ?? nro ?? i + 1),
-      nro_relevamiento: nro,
+      id,
+      nro_relevamiento: nro ?? id, // el geojson de demo no siempre trae número; la API real siempre lo trae
       tipo: texto(p.tipo) || 'carie',
       nombre: texto(p.nombre),
       direccion: texto(p.direccion) ?? texto(p.ubicacion),

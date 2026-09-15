@@ -19,7 +19,7 @@ maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
 interface AdminFigmaFichaProps {
   /** Resumen mínimo para pintar el encabezado mientras carga la ficha. */
-  resumen?: { id: number; nro_relevamiento: number | null; tipo: string; direccion: string | null; nombre: string | null; distrito: string | null };
+  resumen?: { id: number; nro_relevamiento: number; tipo: string; direccion: string | null; nombre: string | null; distrito: string | null };
   ficha: FichaCompleta | undefined;
   isLoading: boolean;
   error: unknown;
@@ -125,7 +125,7 @@ export function AdminFigmaFicha({
   const mapInstance = useRef<maplibregl.Map | null>(null);
   const [activeTab, setActiveTab] = useState<'datos' | 'titulares' | 'expedientes'>('datos');
 
-  const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento ?? ficha?.id ?? resumen?.id;
+  const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
   const formattedId = nro != null ? `#${String(nro).padStart(4, '0')}` : '#0000';
 
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
