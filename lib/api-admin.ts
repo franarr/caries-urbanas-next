@@ -1,0 +1,461 @@
+'use client';
+
+/**
+ * Cliente HTTP del panel `/admin`. Contrato: `apicaries/APICARIES.md`.
+ *
+ * Reglas que este módulo respeta y que no hay que romper desde la UI:
+ * - Todo va con `Authorization: Bearer <jwt>`; nunca se mezcla con `/public/*`.
+ * - `401` limpia la sesión y lanza `SesionVencida`; el redirect lo hace la UI.
+ * - `/completo` es auditado: se pide cuando una persona abre la ficha. Nada
+ *   de prefetch, polling ni cache en disco de lo que devuelve.
+ */
+import { getToken, clearSession, setToken, setUser, type RolUsuario } from './sesion';
+import {
+  DEMO_HABILITADO,
+  DEMO_TOKEN,
+  catalogosDemo,
+  denunciasDemo,
+  fichaDemo,
+  relevamientosDemo,
+} from './api-admin-demo';
+
+export { getToken, setToken, clearSession, getUser, setUser, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
+export type { RolUsuario, UsuarioSesion } from './sesion';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
+
+const esDemo = () => DEMO_HABILITADO && getToken() === DEMO_TOKEN;
+
+// ─── Errores tipados ────────────────────────────────────
+export class SesionVencida extends Error {
+  constructor() { super('Sesión vencida'); this.name = 'SesionVencida'; }
+}
+
+export class ErrorApi extends Error {
+  status: number;
+  detalles: string[];
+  constructor(status: number, detalles: string[]) {
+    super(detalles.join('. '));
+    this.name = 'ErrorApi';
+    this.status = status;
+    this.detalles = detalles;
+  }
+}
+
+/** Mensaje para mostrar en la UI a partir de cualquier error del cliente. */
+export function mensajeDeError(err: unknown): string {
+  if (err instanceof SesionVencida) return 'La sesión venció. Volvé a ingresar.';
+  if (err instanceof ErrorApi) {
+    if (err.status === 403) return 'Tu rol no puede hacer esta operación.';
+    if (err.status === 404) return 'El registro no existe.';
+    if (err.status === 429) return 'Demasiadas solicitudes. Esperá un momento.';
+    if (err.status >= 500) return 'Error del servidor. Intentá de nuevo más tarde.';
+    return err.detalles.join('. ');
+  }
+  if (err instanceof TypeError) return 'No se pudo conectar con el servidor.';
+  return err instanceof Error ? err.message : 'Error inesperado';
+}
+
+// ─── Cliente HTTP genérico ──────────────────────────────
+export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  const respuesta = await fetch(`${API_URL}${ruta}`, {
+    ...opciones,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...opciones.headers,
+    },
+  });
+
+  if (respuesta.status === 401) {
+    clearSession();
+    throw new SesionVencida();
+  }
+
+  if (!respuesta.ok) {
+    const cuerpo = await respuesta.json().catch(() => ({}));
+    // `message` puede ser string o string[]; `mensaje` aparece en 429 y 500.
+    const detalle = cuerpo.message ?? cuerpo.mensaje ?? 'Error inesperado';
+    throw new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle]);
+  }
+
+  return respuesta.json() as Promise<T>;
+}
+
+// ─── Valores válidos (§9 del contrato) ──────────────────
+export type EstadoRegistro = 'carga' | 'en_revision' | 'confirmada' | 'eliminada';
+export type MotivoBaja = 'no_es_carie' | 'en_transformacion' | 'recuperada' | 'duplicada' | 'otro';
+
+export const ESTADOS_REGISTRO: { valor: EstadoRegistro; label: string; color: string }[] = [
+  { valor: 'carga', label: 'En carga', color: '#B5451B' },
+  { valor: 'en_revision', label: 'En revisión', color: '#d97706' },
+  { valor: 'confirmada', label: 'Confirmada', color: '#15803d' },
+  { valor: 'eliminada', label: 'Baja', color: '#6b7280' },
+];
+
+export const MOTIVOS_BAJA: { valor: MotivoBaja; label: string }[] = [
+  { valor: 'no_es_carie', label: 'No es una carie urbana' },
+  { valor: 'en_transformacion', label: 'En transformación' },
+  { valor: 'recuperada', label: 'Recuperada' },
+  { valor: 'duplicada', label: 'Duplicada' },
+  { valor: 'otro', label: 'Otro' },
+];
+
+export function estadoInfo(estado: string | null | undefined) {
+  return ESTADOS_REGISTRO.find((e) => e.valor === estado) ?? ESTADOS_REGISTRO[0];
+}
+
+export function motivoBajaLabel(motivo: string | null | undefined): string {
+  return MOTIVOS_BAJA.find((m) => m.valor === motivo)?.label ?? (motivo ?? '');
+}
+
+// Caja de Santa Fe que valida el backend (§7.4 / §8.4).
+export const CAJA_SANTA_FE = { latMin: -32.5, latMax: -31.0, lngMin: -61.5, lngMax: -60.0 };
+
+export function dentroDeSantaFe(lat: number, lng: number): boolean {
+  return lat >= CAJA_SANTA_FE.latMin && lat <= CAJA_SANTA_FE.latMax
+    && lng >= CAJA_SANTA_FE.lngMin && lng <= CAJA_SANTA_FE.lngMax;
+}
+
+// ─── Auth ───────────────────────────────────────────────
+export interface LoginResponse {
+  token: string;
+  nombre: string;
+  rol: RolUsuario;
+}
+
+export async function login(email: string, contrasena: string): Promise<LoginResponse> {
+  const data = await apiAdmin<LoginResponse>('/admin/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, contrasena }),
+  });
+  setToken(data.token);
+  setUser(data.nombre, data.rol);
+  return data;
+}
+
+// ─── Catálogos ──────────────────────────────────────────
+export interface CatalogoItem { id: number; nombre: string; }
+export interface Catalogos {
+  tipos_relevamiento: CatalogoItem[];
+  distritos: CatalogoItem[];
+  vecinales: CatalogoItem[];
+  zonas_inmobiliarias: CatalogoItem[];
+}
+
+export async function fetchCatalogos(): Promise<Catalogos> {
+  if (esDemo()) return catalogosDemo();
+  return apiAdmin<Catalogos>('/admin/catalogos');
+}
+
+// ─── Relevamientos: listado ─────────────────────────────
+export interface RelevamientoResumen {
+  id: number;
+  nro_relevamiento: number | null;
+  tipo: string;
+  nombre: string | null;
+  direccion: string | null;
+  distrito: string | null;
+  estado_registro: string;
+  patrimonio: boolean;
+  lat: number | null;
+  lng: number | null;
+  actualizado_en: string;
+}
+
+export interface ListadoResponse {
+  total: number;
+  pagina: number;
+  tamanio: number;
+  items: RelevamientoResumen[];
+}
+
+export interface ListadoParams {
+  pagina?: number;
+  tamanio?: number;
+  estado?: string;
+  tipo?: string;
+  distrito_id?: number | null;
+  q?: string;
+}
+
+export async function fetchRelevamientos(params: ListadoParams = {}): Promise<ListadoResponse> {
+  if (esDemo()) return relevamientosDemo(params);
+
+  const query = new URLSearchParams();
+  if (params.pagina) query.set('pagina', String(params.pagina));
+  if (params.tamanio) query.set('tamanio', String(params.tamanio));
+  if (params.estado) query.set('estado', params.estado);
+  if (params.tipo) query.set('tipo', params.tipo);
+  if (params.distrito_id) query.set('distrito_id', String(params.distrito_id));
+  if (params.q) query.set('q', params.q);
+  const qs = query.toString();
+  return apiAdmin<ListadoResponse>(`/admin/relevamientos${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * Trae el listado completo paginando de a 100 (el máximo del backend). El
+ * panel dibuja mapa y tabla con esto: trae lat/lng, así que no hace falta
+ * el geojson público (§8.1). Con 383 casos son 4 requests.
+ */
+export async function fetchTodosRelevamientos(): Promise<RelevamientoResumen[]> {
+  const TAMANIO = 100;
+  const primera = await fetchRelevamientos({ pagina: 1, tamanio: TAMANIO });
+  const paginas = Math.ceil(primera.total / TAMANIO);
+  if (paginas <= 1) return primera.items;
+
+  const resto = await Promise.all(
+    Array.from({ length: paginas - 1 }, (_, i) => fetchRelevamientos({ pagina: i + 2, tamanio: TAMANIO })),
+  );
+  return [...primera.items, ...resto.flatMap((p) => p.items)];
+}
+
+// ─── Ficha completa (auditado) ──────────────────────────
+export interface Titular {
+  titular_id: number;
+  nombre: string;
+  tipo: string;
+  dni: string | null;
+  cuit: string | null;
+  domicilio_fiscal: string | null;
+  estado_supervivencia: string;
+  porcentaje: string;
+  porcentaje_valido: boolean;
+  rol: string;
+  fuente: string;
+}
+
+export interface Contacto {
+  id: number;
+  titular_id: number | null;
+  nombre: string;
+  vinculo: string;
+  tipo: string;
+  valor: string;
+  nota: string | null;
+}
+
+export interface HistorialEstado {
+  estado: string;
+  fecha: string;
+  nota: string | null;
+  usuario: string;
+}
+
+export interface DatoPendiente {
+  campo: string;
+  estado: string;
+  nota: string | null;
+}
+
+export interface Proyecto {
+  id: number;
+  numero_expediente: string;
+  titulo: string;
+  estado: string;
+  numero_resolucion: string | null;
+}
+
+export interface TitularidadCalidad {
+  fuente: string;
+  cantidad_titulares: number;
+  suma_porcentaje: string;
+  suma_valida: boolean;
+  porcentajes_validos: boolean;
+}
+
+export interface FichaCompleta {
+  id: number;
+  nro_relevamiento: number | null;
+  tipo: string;
+  nombre: string | null;
+  direccion: string | null;
+  descripcion: string | null;
+  distrito: string | null;
+  vecinal: string | null;
+  zona_inmobiliaria: string | null;
+  rou: string | null;
+  patrimonio: boolean;
+  patrimonio_tipo: string;
+  manzana: string | null;
+  superficie_terreno_m2: string | null;
+  sup_construida_m2: string | null;
+  plano_registrado_anio: number | null;
+  estado_registro: string;
+  motivo_baja: string | null;
+  lat: number | null;
+  lng: number | null;
+  geo_fuente: string;
+  geo_verificado: boolean;
+  activo: boolean;
+  fichaje: boolean;
+  creado_en: string;
+  actualizado_en: string;
+  padrones: string[];
+  partidas: string[];
+  proyectos: Proyecto[];
+  datos_pendientes: DatoPendiente[];
+  historial_estados: HistorialEstado[];
+  // Ausentes (no null) cuando el rol es `lectura`. Distinguir con `'titulares' in ficha`.
+  titulares?: Titular[];
+  contactos?: Contacto[];
+  titularidad_calidad?: TitularidadCalidad[];
+}
+
+/** Cada llamada escribe una fila de auditoría. Pedirla solo al abrir la ficha. */
+export async function fetchFichaCompleta(id: number): Promise<FichaCompleta> {
+  if (esDemo()) return fichaDemo(id);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/completo`);
+}
+
+/** Convierte la ficha completa al resumen del listado (para refrescar la tabla sin re-pedir todo). */
+export function fichaAResumen(f: FichaCompleta): RelevamientoResumen {
+  return {
+    id: f.id,
+    nro_relevamiento: f.nro_relevamiento,
+    tipo: f.tipo,
+    nombre: f.nombre,
+    direccion: f.direccion,
+    distrito: f.distrito,
+    estado_registro: f.estado_registro,
+    patrimonio: f.patrimonio,
+    lat: f.lat,
+    lng: f.lng,
+    actualizado_en: f.actualizado_en,
+  };
+}
+
+// ─── Relevamientos: escritura (rol admin o tecnico) ─────
+export interface CrearRelevamientoDto {
+  tipo: string;
+  lat: number;
+  lng: number;
+  nombre?: string;
+  direccion?: string;
+  descripcion?: string;
+  manzana?: string;
+}
+
+/** Alta mínima: coordenada + tipo. Responde 201 con la ficha completa (§8.4). */
+export function crearRelevamiento(dto: CrearRelevamientoDto): Promise<FichaCompleta> {
+  return apiAdmin<FichaCompleta>('/admin/relevamientos', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export interface EditarRelevamientoDto {
+  nombre?: string | null;
+  direccion?: string | null;
+  descripcion?: string | null;
+  manzana?: string | null;
+}
+
+/** Solo los cuatro campos del DTO; mandar solo lo que cambió (§8.5). */
+export function editarRelevamiento(id: number, dto: EditarRelevamientoDto): Promise<FichaCompleta> {
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+/** Corrige el pin; el backend re-deriva distrito, vecinal, zona y ROU (§8.6). */
+export function corregirGeo(id: number, geo: { lat: number; lng: number }): Promise<FichaCompleta> {
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/geo`, {
+    method: 'PATCH',
+    body: JSON.stringify(geo),
+  });
+}
+
+export interface CambiarEstadoDto {
+  estado: EstadoRegistro;
+  motivo_baja?: MotivoBaja;
+  nota?: string;
+}
+
+/** Ciclo del dato. `motivo_baja` es obligatorio si `estado === 'eliminada'` (§8.7). */
+export function cambiarEstado(id: number, dto: CambiarEstadoDto): Promise<FichaCompleta> {
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/estado`, {
+    method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+/**
+ * Refresca la matview del heatmap público. Llamar después de un alta, una
+ * baja o una corrección de pin, fuera del camino crítico (§8.8). Los
+ * errores se ignoran a propósito: no es algo que el usuario pueda resolver.
+ */
+export function refrescarAgregados(): void {
+  void apiAdmin<{ refrescado: boolean }>('/admin/relevamientos/agregados/refrescar', { method: 'POST' })
+    .catch(() => undefined);
+}
+
+// ─── Denuncias ──────────────────────────────────────────
+export interface Denuncia {
+  id: number;
+  origen: string;
+  tipo: string;
+  estado: string;
+  direccion: string | null;
+  descripcion: string;
+  lat: number | null;
+  lng: number | null;
+  relevamiento_id: number | null;
+  tiene_contacto: boolean;
+  creado_en: string;
+}
+
+export interface DenunciasResponse {
+  total: number;
+  pagina: number;
+  tamanio: number;
+  items: Denuncia[];
+}
+
+export async function fetchDenuncias(params: { pagina?: number; tamanio?: number; estado?: string } = {}): Promise<DenunciasResponse> {
+  if (esDemo()) return denunciasDemo();
+
+  const query = new URLSearchParams();
+  if (params.pagina) query.set('pagina', String(params.pagina));
+  if (params.tamanio) query.set('tamanio', String(params.tamanio));
+  if (params.estado) query.set('estado', params.estado);
+  const qs = query.toString();
+  return apiAdmin<DenunciasResponse>(`/admin/denuncias${qs ? `?${qs}` : ''}`);
+}
+
+// ─── Utilidades de presentación ─────────────────────────
+/**
+ * `historial_estados[].fecha` es un DATE que llega a medianoche UTC:
+ * `new Date(f).toLocaleDateString()` en Argentina muestra el día anterior.
+ * Se formatea desde el string (§3).
+ */
+export function formatearFechaDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const [a, m, d] = iso.slice(0, 10).split('-');
+  return a && m && d ? `${d}/${m}/${a}` : iso;
+}
+
+/** Timestamps completos (creado_en, actualizado_en): acá sí se puede usar Date. */
+export function formatearFechaHora(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const f = new Date(iso);
+  if (Number.isNaN(f.getTime())) return iso;
+  return f.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Los `numeric` viajan como string; se formatean, no se suman. */
+export function formatearM2(valor: string | null | undefined): string {
+  if (valor == null || valor === '') return '—';
+  const n = Number(valor);
+  if (Number.isNaN(n)) return valor;
+  return `${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })} m²`;
+}
+
+export function formatearPorcentaje(valor: string | null | undefined): string {
+  if (valor == null || valor === '') return '—';
+  const n = Number(valor);
+  if (Number.isNaN(n)) return valor;
+  return `${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
+}

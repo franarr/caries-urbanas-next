@@ -1,0 +1,109 @@
+'use client';
+
+import React, { useEffect, useRef } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
+
+export interface Coordenada { lat: number; lng: number; }
+
+interface MapaSelectorPinProps {
+  valor: Coordenada | null;
+  onChange: (c: Coordenada) => void;
+  alto?: number;
+}
+
+const CENTRO_SANTA_FE: [number, number] = [-60.7, -31.635];
+
+/**
+ * Mini-mapa donde un click coloca el pin (y se puede arrastrar). Es la
+ * fuente de `lat`/`lng` del alta (§8.4) y de la corrección de pin (§8.6).
+ */
+export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPinProps) {
+  const contRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!contRef.current) return;
+
+    const map = new maplibregl.Map({
+      container: contRef.current,
+      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      center: valor ? [valor.lng, valor.lat] : CENTRO_SANTA_FE,
+      zoom: valor ? 16 : 12.5,
+      minZoom: 10,
+      maxZoom: 19,
+      attributionControl: false,
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.getCanvas().style.cursor = 'crosshair';
+    mapRef.current = map;
+
+    const colocar = (lngLat: maplibregl.LngLat) => {
+      if (!markerRef.current) {
+        markerRef.current = new maplibregl.Marker({ color: '#B5451B', draggable: true })
+          .setLngLat(lngLat)
+          .addTo(map);
+        markerRef.current.on('dragend', () => {
+          const p = markerRef.current!.getLngLat();
+          onChangeRef.current({ lat: p.lat, lng: p.lng });
+        });
+      } else {
+        markerRef.current.setLngLat(lngLat);
+      }
+    };
+
+    if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
+
+    map.on('click', (e) => {
+      colocar(e.lngLat);
+      onChangeRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
+
+    // El modal anima su entrada: el contenedor cambia de tamaño después del mount.
+    const t = setTimeout(() => map.resize(), 250);
+
+    return () => {
+      clearTimeout(t);
+      markerRef.current = null;
+      map.remove();
+      mapRef.current = null;
+    };
+    // Solo al montar: el valor posterior se sincroniza en el efecto de abajo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Si el valor cambia desde afuera (p. ej. reset), mover el marcador.
+  useEffect(() => {
+    if (!valor || !markerRef.current) return;
+    const actual = markerRef.current.getLngLat();
+    if (Math.abs(actual.lat - valor.lat) > 1e-9 || Math.abs(actual.lng - valor.lng) > 1e-9) {
+      markerRef.current.setLngLat([valor.lng, valor.lat]);
+    }
+  }, [valor]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div
+        ref={contRef}
+        style={{ width: '100%', height: alto, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border, #d1d5db)', background: '#f3f4f6' }}
+      />
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted, #6b7280)', fontFamily: 'var(--font-mono, monospace)' }}>
+        {valor ? (
+          <>
+            <span>Lat: {valor.lat.toFixed(6)}</span>
+            <span>Lng: {valor.lng.toFixed(6)}</span>
+          </>
+        ) : (
+          <span>Hacé click en el mapa para ubicar el inmueble.</span>
+        )}
+      </div>
+    </div>
+  );
+}
