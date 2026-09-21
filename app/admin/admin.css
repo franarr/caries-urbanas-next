@@ -47,10 +47,14 @@ body {
 }
 
 /* ---------- ESTRUCTURA GENERAL ---------- */
+/* globals.css deja html/body con overflow hidden (para el mapa público), así
+   que el shell ocupa exactamente el viewport y el scroll vive en .admin-main. */
 .admin-shell {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--bg-page);
 }
 
@@ -58,6 +62,10 @@ body {
 .admin-view-fade {
   animation: adminViewIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 @keyframes adminViewIn {
@@ -80,6 +88,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
+  flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -152,12 +161,15 @@ body {
 }
 
 /* ---------- CONTENEDOR PRINCIPAL ---------- */
+/* min-height: 0 es lo que permite que el flex item se achique y scrollee en
+   vez de crecer con el contenido (y quedar cortado por el overflow del body). */
 .admin-main {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  height: calc(100vh - 48px);
+  -webkit-overflow-scrolling: touch;
   padding: 20px 24px 32px;
   max-width: 1600px;
   width: 100%;
@@ -194,8 +206,6 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 20px;
   flex: 1;
-  height: calc(100vh - 96px);
-  max-height: calc(100vh - 96px);
   min-height: 0;
   overflow: hidden;
 }
@@ -590,6 +600,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  flex-shrink: 0; /* la ficha crece con su contenido y scrollea dentro de .admin-main */
 }
 
 /* Barra de navegación superior de la ficha (atrás + editar) */
@@ -963,6 +974,7 @@ body {
 /* ---------- PIE INSTITUCIONAL ---------- */
 .admin-footer {
   margin-top: auto;
+  flex-shrink: 0;
   border-top: 1px solid var(--border);
   padding: 16px 24px;
   display: flex;
@@ -1299,16 +1311,12 @@ body {
 
   .admin-main {
     padding: 0 !important;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    height: calc(100vh - 48px);
   }
 
   /* El dashboard se convierte en mapa a pantalla completa + drawer inferior */
   .split-dashboard {
     display: block;
     position: relative;
-    height: calc(100vh - 48px);
     overflow: hidden;
   }
 

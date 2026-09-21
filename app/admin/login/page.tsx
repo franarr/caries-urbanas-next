@@ -44,14 +44,15 @@ export default function AdminLoginPage() {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        minHeight: '100vh',
+        height: '100dvh',
+        overflowY: 'auto', // el body tiene overflow hidden (globals.css): el scroll va acá
         background: '#ffffff',
         fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif",
       }}
     >
       <div
         style={{
-          flex: 1,
+          flex: '1 0 auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -236,6 +237,7 @@ export default function AdminLoginPage() {
 
       <footer
         style={{
+          flexShrink: 0,
           borderTop: '1px solid #e5e7eb',
           padding: '14px 24px',
           display: 'flex',
