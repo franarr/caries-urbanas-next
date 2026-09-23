@@ -31,8 +31,9 @@ Dos cosas tienen que pasar antes de que tu primer `fetch` funcione:
    con `pnpm usuario:crear` (el script imprime una contraseña aleatoria una
    sola vez). Decime qué rol querés: `admin`, `tecnico` o `lectura`.
 
-Métodos habilitados por CORS: **GET, POST y PATCH**. No hay DELETE en ningún
-lado (§8.7) ni PUT. `credentials: false`: el navegador no manda cookies
+Métodos habilitados por CORS: **GET, POST, PATCH, PUT y DELETE**. PUT y
+DELETE existen solo en el panel: marcar datos pendientes (§8.12) y quitar
+vínculos o contactos (§8.13–§8.15). Un relevamiento nunca se borra (§8.7). `credentials: false`: el navegador no manda cookies
 cross-origin, la sesión viaja siempre en el header `Authorization`.
 
 ---
@@ -382,6 +383,10 @@ Query params, todos opcionales:
 | `estado` | enum | — | `carga` \| `en_revision` \| `confirmada` \| `eliminada` |
 | `tipo` | string | — | nombre del tipo: `carie` \| `vacancia` |
 | `distrito_id` | entero | — | id numérico, no el nombre: lo da §8.2 |
+| `vecinal_id` | entero | — | id de §8.2 |
+| `zona_inmobiliaria_id` | entero | — | id de §8.2 |
+| `con_pendientes` | `true` \| `false` | — | `true`: solo casos con algún dato `pendiente`; `false`: solo los completos |
+| `campo_pendiente` | enum | — | solo casos a los que les falta ESE campo: `partida` \| `padron` \| `titulares` \| `direccion` |
 | `q` | string ≤ 100 | — | busca en nombre, dirección o nro de relevamiento |
 
 ```json
@@ -397,8 +402,11 @@ Query params, todos opcionales:
       "nombre": "Ex frigorífico",
       "direccion": "San Martín 1234",
       "distrito": "CENTRO",
+      "vecinal": "Barrio Sur",
+      "zona_inmobiliaria": "Z12",
       "estado_registro": "carga",
       "patrimonio": false,
+      "pendientes": 1,
       "lat": -31.63822,
       "lng": -60.70241,
       "actualizado_en": "2026-09-01T18:22:10.481Z"
@@ -417,6 +425,10 @@ cliente por ahora, o pedime el cambio (es una línea).
 
 Trae `lat`/`lng`, así que podés dibujar el mapa del panel con el mismo
 listado, sin pedir el geojson público.
+
+`pendientes` es la cantidad de datos en estado `pendiente` (§8.12): ya viene
+contada, no hace falta abrir la ficha para pintar el "faltan X". Las marcas
+`no_aplica` / `inexistente` no suman.
 
 ### 8.2 `GET /api/admin/catalogos` — listas de selección
 
@@ -489,10 +501,11 @@ lectura. Pedilo cuando una persona abre la ficha, no antes (§2.3).
   "padrones": ["11588"],
   "partidas": ["1010203040506070"],
   "proyectos": [
-    { "id": 3, "numero_expediente": "CM-2025-0412", "titulo": "…", "estado": "Comisión de Gobierno", "numero_resolucion": null }
+    { "id": 3, "numero_expediente": "CM-2025-0412", "titulo": "…", "estado": "Comisión de Gobierno", "numero_resolucion": null, "fecha_presentacion": "2025-04-12" }
   ],
   "datos_pendientes": [
-    { "campo": "partida_inmobiliaria", "estado": "pendiente", "nota": null }
+    { "campo": "partida", "estado": "no_aplica", "nota": "Blanco parcelario." },
+    { "campo": "titulares", "estado": "pendiente", "nota": null }
   ],
   "historial_estados": [
     { "estado": "carga", "fecha": "2026-08-28T00:00:00.000Z", "nota": "Alta desde el panel.", "usuario": "Solange" }
@@ -500,6 +513,7 @@ lectura. Pedilo cuando una persona abre la ficha, no antes (§2.3).
 
   "titulares": [
     {
+      "vinculo_id": 301,
       "titular_id": 88,
       "nombre": "PÉREZ JUAN",
       "tipo": "fisica",
@@ -542,9 +556,15 @@ Cosas que hay que entender para mostrarla bien:
 - **`estado_supervivencia: "fallecido"` es información operativa, no un
   detalle**: son sucesiones y no admiten notificación común. Merece un
   badge visible.
-- `datos_pendientes[].estado` distingue `pendiente` de `no_aplica` e
-  `inexistente`. **Solo `pendiente` cuenta** en un contador de "faltan X
-  datos". Los otros dos ya están resueltos.
+- `datos_pendientes` **se deriva de los datos** (§8.12): lista solo lo que
+  hoy falta. `estado` distingue `pendiente` de `no_aplica` e `inexistente`.
+  **Solo `pendiente` cuenta** en un contador de "faltan X datos"; los otros
+  dos son marcas que puso una persona.
+- `vinculo_id` identifica la fila de titularidad (titular + rol + fuente):
+  es lo que usás para editar o quitar ese vínculo (§8.14). `titular_id` es
+  la persona, que puede estar en varias caries.
+- `proyectos` son los proyectos de ordenanza que el panel llama
+  "expedientes" (§8.13).
 - `padrones` es municipal (hasta 10 caracteres), `partidas` es provincial
   (16 dígitos). **Los dos son texto, siempre.** No los conviertas a número
   ni para ordenar: las partidas de 16 dígitos ya rompieron el Excel original
@@ -581,8 +601,41 @@ Tipo desconocido → `400`. Coordenada fuera de la caja de Santa Fe → `400`.
 
 ### 8.5 `PATCH /api/admin/relevamientos/:id` — editar
 
-Rol `admin` o `tecnico`. Solo estos cuatro campos, todos opcionales:
-`nombre`, `direccion`, `descripcion`, `manzana`. Devuelve la ficha completa.
+Rol `admin` o `tecnico`. Todos los campos son opcionales; mandá solo los
+que cambian. Devuelve la ficha completa.
+
+```json
+{
+  "nombre": "…", "direccion": "…", "descripcion": "…", "manzana": "…",
+  "patrimonio": true, "patrimonio_tipo": "cautelar",
+  "superficie_terreno_m2": 480, "sup_construida_m2": 312.5,
+  "plano_registrado_anio": 1974,
+  "padrones": ["11588"],
+  "partidas": ["1010203040506070"]
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `nombre`, `direccion`, `descripcion`, `manzana` | texto; `null` lo borra |
+| `patrimonio` | booleano, **no admite `null`** |
+| `patrimonio_tipo` | enum (§9), no admite `null` (`ninguno` es "sin protección") |
+| `superficie_terreno_m2`, `sup_construida_m2` | **número** ≥ 0, hasta 2 decimales; `null` lo borra. En la respuesta vuelven como string (§3) |
+| `plano_registrado_anio` | entero 1850–2100; `null` = sin plano registrado |
+| `padrones` | array de strings (1–10 caracteres), sin repetidos, máx. 50 |
+| `partidas` | array de strings (1–16 caracteres), sin repetidos, máx. 50 |
+
+- **`padrones` y `partidas` REEMPLAZAN el conjunto entero.** Para agregar
+  uno, mandá los que ya tenía más el nuevo; `[]` lo deja sin ninguno. Si no
+  querés tocarlos, no mandes la clave. Van como **texto** (se recortan
+  espacios, se respetan ceros a la izquierda); un código que no existía se
+  crea, uno que sale del conjunto solo se desvincula (sus deudas quedan).
+- **Patrimonio coherente**: un `patrimonio_tipo` distinto de `ninguno` exige
+  `patrimonio: true`. Se valida contra el valor resultante: mandar solo
+  `patrimonio: false` en un caso `cautelar` → `400`. Al revés
+  (`patrimonio: true` + `ninguno`) se permite: son los casos "SI sin tipo"
+  que el equipo tiene que completar.
+- Todo el PATCH es una transacción: si algo falla, no se aplica nada.
 
 Lo geográfico y el estado tienen endpoints propios a propósito: un PATCH
 genérico termina con el frontend pisando el estado sin querer.
@@ -620,9 +673,12 @@ Rol `admin` o `tecnico`.
   estado sin su fila de historial es un cambio que después nadie puede
   explicar.
 
-**No hay DELETE en ninguna parte de la API.** Dar de baja es esto. No es una
-convención: la conexión del panel no tiene el privilegio de DELETE en
-Postgres, así que el borrado accidental es imposible, no improbable.
+**Un relevamiento no se borra nunca.** Dar de baja es esto. No es una
+convención: la conexión del panel no tiene DELETE sobre las entidades
+(relevamiento, titular, padrón, partida, proyecto), así que el borrado
+accidental es imposible, no improbable. Los únicos `DELETE` de la API
+quitan **vínculos** (un padrón de una carie, un titular de una carie, un
+proyecto de una carie) o un contacto (§8.13–§8.15).
 
 ### 8.8 `POST /api/admin/relevamientos/agregados/refrescar`
 
@@ -657,10 +713,9 @@ Params: `pagina`, `tamanio`, `estado` (`pendiente` | `en_curso` |
 }
 ```
 
-`tiene_contacto` es un booleano, no el contacto. El dato del vecino existe
-en la base y **no sale por la API**: mostrá "dejó contacto" y nada más.
-Cuando el equipo necesite llamarlo hará falta un endpoint puntual y
-auditado, igual que con los titulares.
+`tiene_contacto` es un booleano, no el contacto. El dato del vecino **no
+viaja en el listado**: mostrá "dejó contacto" y un botón "ver contacto" que
+llame a §8.11 cuando una persona lo pida.
 
 Ordenadas por fecha descendente. `origen` puede ser `web` (formulario) o
 `linea_0800` (carga interna).
@@ -674,6 +729,204 @@ denuncia actualizada.
 Asociar una denuncia a un relevamiento existente es el trabajo de
 moderación. Un `relevamiento_id` inexistente viola una FK y hoy sale como
 `500`: validá contra el listado antes de mandar.
+
+### 8.11 `GET /api/admin/denuncias/:id/contacto` — contacto del vecino
+
+Rol `admin` o `tecnico` (`lectura` → `403`). **Auditado**: cada llamada deja
+una fila en `acceso_log` con la denuncia, igual que abrir una ficha.
+
+```json
+{ "denuncia_id": 7, "contacto_reportante": "342-555-1234 / vecino@correo.com" }
+```
+
+- Pedilo **solo cuando la persona hace clic** en "ver contacto", nunca al
+  cargar la grilla (§2.3).
+- Denuncia sin contacto → `404 "Esa denuncia no dejó contacto."` (usá
+  `tiene_contacto` del listado para no mostrar el botón en ese caso).
+- No lo guardes en estado global ni en `localStorage`.
+
+### 8.12 Datos pendientes
+
+Lo que le falta a cada carie **se calcula solo** a partir de los datos. No
+hay que cargarlo ni cerrarlo a mano: cuando el dato se carga (un padrón en
+el PATCH, un titular en §8.14), el campo deja de aparecer.
+
+Campos que se derivan (lista cerrada):
+
+| `campo` | Falta cuando… |
+|---|---|
+| `partida` | la carie no tiene ninguna partida |
+| `padron` | no tiene ningún padrón |
+| `titulares` | no tiene ningún titular vinculado (de ninguna fuente) |
+| `direccion` | la dirección está vacía |
+
+Las caries dadas de baja (`eliminada`) no tienen pendientes.
+
+#### `PUT /api/admin/relevamientos/:id/datos-pendientes/:campo`
+
+Rol `admin` o `tecnico`. Es para decir "esto falta pero **no se va a
+conseguir**", que es distinto de "falta":
+
+```json
+{ "estado": "no_aplica", "nota": "Blanco parcelario: tierra fiscal sin partida." }
+```
+
+- `no_aplica`: no existe para este caso (ej. los ~17 blancos parcelarios
+  sin partida). `inexistente`: se buscó y no hay. Los dos **salen del
+  contador**.
+- `pendiente`: quita la marca (vuelve a contar).
+- `campo` fuera de la lista → `400`. Devuelve la ficha completa.
+- La marca queda guardada aunque el dato después se cargue; solo se ve
+  mientras el campo falte.
+
+### 8.13 Proyectos de ordenanza ("expedientes")
+
+Lo que el panel llama "expedientes" son los **proyectos de ordenanza**
+(ej. `CO-0062-02023526-3`). Un proyecto puede cubrir varias caries (hay uno
+con 8), así que se crean una vez y se **vinculan** a cada carie.
+
+#### `GET /api/admin/proyectos`
+
+Cualquier rol. Todos los proyectos (son ~18), con los nros de carie que
+cubren:
+
+```json
+[{
+  "id": 3,
+  "numero_expediente": "CO-0062-02023526-3",
+  "titulo": "…",
+  "estado": "Juzgado de Faltas N°7",
+  "numero_resolucion": "25344",
+  "fecha_presentacion": "2025-04-12",
+  "nota": null,
+  "relevamientos": [27, 37, 54, 55, 56, 57, 58, 59],
+  "actualizado_en": "2026-09-22T18:00:00.000Z"
+}]
+```
+
+#### `POST /api/admin/proyectos` · `PATCH /api/admin/proyectos/:id`
+
+Rol `admin` o `tecnico`. Mismos campos en los dos, todos opcionales:
+`numero_expediente`, `titulo`, `estado` (radicación actual, texto libre),
+`numero_resolucion`, `fecha_presentacion` (`AAAA-MM-DD`), `nota`. Devuelven
+el proyecto.
+
+- `numero_expediente` repetido → `409`.
+- Fecha imposible (`2026-02-31`) → `400`.
+- Un proyecto no se borra.
+
+#### `POST /api/admin/relevamientos/:id/proyectos` · `DELETE /api/admin/relevamientos/:id/proyectos/:proyectoId`
+
+Rol `admin` o `tecnico`. Vincular: `{ "proyecto_id": 3 }` → `201` con la
+ficha. Ya vinculado → `409`. Desvincular → `200` con la ficha; si no
+estaba vinculado → `404`. El proyecto sigue existiendo.
+
+### 8.14 Titulares
+
+**Todo esto es dato personal.** Solo `admin` y `tecnico` (`lectura` → `403`
+en todas estas rutas), y **cada lectura o escritura queda en `acceso_log`**.
+Los endpoints que tocan una carie devuelven su ficha completa.
+
+La titularidad tiene dos niveles: la **persona** (`titular_id`: nombre, DNI,
+CUIT…) y el **vínculo** con la carie (`vinculo_id`: porcentaje, rol,
+fuente). Una persona puede estar en varias caries y, en la misma carie, en
+varias fuentes.
+
+#### `GET /api/admin/titulares?q=…`
+
+Busca personas ya cargadas para **vincular la existente en vez de crear un
+duplicado**. `q` de 3 a 100 caracteres: nombre (sin importar acentos ni
+mayúsculas), o el comienzo de un CUIT/DNI. Hasta 20 resultados.
+
+```json
+[{ "id": 88, "nombre": "PÉREZ JUAN", "tipo": "fisica", "dni": "12345678",
+   "cuit": "20123456789", "domicilio_fiscal": "…", "estado_supervivencia": "en_vida",
+   "relevamientos": [17, 203] }]
+```
+
+Cada persona devuelta deja una fila en `acceso_log`: buscá con un término
+concreto, no dispares la búsqueda en cada tecla.
+
+#### `POST /api/admin/relevamientos/:id/titulares` — vincular
+
+Una persona **existente**:
+
+```json
+{ "titular_id": 88, "porcentaje": 50, "rol": "condomino", "fuente": "municipal" }
+```
+
+o una **nueva**:
+
+```json
+{
+  "titular": {
+    "nombre": "Pérez Juan", "tipo": "fisica", "dni": "12.345.678",
+    "cuit": "20-12345678-9", "domicilio_fiscal": "…", "estado_supervivencia": "en_vida"
+  },
+  "porcentaje": 50, "rol": "condomino", "fuente": "relevamiento_propio"
+}
+```
+
+- Exactamente uno de `titular_id` / `titular`; los dos o ninguno → `400`.
+- `fuente` es **obligatoria** (la titularidad se valida por fuente).
+  `rol` default `titular`. `porcentaje` opcional, 0–100, hasta 4 decimales.
+- CUIT y DNI se guardan **solo con dígitos** (podés mandarlos con guiones o
+  puntos). Un CUIT que no tenga 11 dígitos → `400`. Un CUIT de solo ceros
+  se trata como vacío.
+- **Si la persona ya existe** (mismo CUIT; si no hay CUIT, mismo DNI; si no
+  hay ninguno, mismo nombre normalizado) → **`409` con el `titular_id` de la
+  existente**:
+
+  ```json
+  { "estado": 409, "mensaje": "Ya existe un titular con ese CUIT, DNI o nombre. Si es la misma persona, vinculá el existente.", "titular_id": 88 }
+  ```
+
+  Mostrale a la persona la ficha existente y, si confirma que es la misma,
+  reintentá con `titular_id`. **El backend nunca fusiona solo**: la
+  unificación de titulares la confirma una persona.
+- Mismo titular + rol + fuente ya vinculado → `409`.
+
+#### `PATCH /api/admin/relevamientos/:id/titulares/:vinculoId`
+
+`{ "porcentaje": 33.33, "rol": "condomino", "fuente": "provincial_scit" }`,
+todos opcionales. Cargar un porcentaje acá lo marca `porcentaje_valido:
+true`: es la forma de corregir a mano los 17 porcentajes inválidos que
+trajo el Excel. Chocar con otro vínculo igual → `409`.
+
+#### `DELETE /api/admin/relevamientos/:id/titulares/:vinculoId`
+
+Quita el vínculo. **La persona no se borra** (puede estar en otras caries)
+y sus contactos en esta carie quedan. Vínculo inexistente → `404`.
+
+#### `PATCH /api/admin/titulares/:titularId` — ficha de la persona
+
+`nombre`, `tipo`, `dni`, `cuit`, `domicilio_fiscal`,
+`estado_supervivencia`, todos opcionales. Devuelve la persona (como en la
+búsqueda). Cambia en **todas** las caries donde figura: dejalo claro en la
+UI. Si el nuevo CUIT/DNI ya es de otra persona → `409` con su
+`titular_id`.
+
+### 8.15 Contactos
+
+Mismas reglas que §8.14: `admin`/`tecnico`, auditado, devuelven la ficha.
+
+#### `POST /api/admin/relevamientos/:id/contactos`
+
+```json
+{ "titular_id": 88, "vinculo": "titular", "tipo": "telefono", "valor": "342-…", "nota": null }
+{ "nombre": "Vecina del 1236", "vinculo": "vecino", "tipo": "telefono", "valor": "342-…" }
+```
+
+- **O `titular_id` o `nombre`**: sin ninguno → `400`. El `titular_id` tiene
+  que estar vinculado a **esta** carie (si no → `400`).
+- `vinculo` default `otro`. `tipo`: `telefono` | `email` | `domicilio`.
+
+#### `PATCH /api/admin/relevamientos/:id/contactos/:contactoId` · `DELETE …/contactos/:contactoId`
+
+PATCH con los mismos campos, opcionales (`null` borra, salvo `vinculo`).
+Vaciar el `nombre` de un contacto sin titular → `400`. DELETE lo borra de
+verdad (queda registrado en `acceso_log`). Contacto de otra carie o
+inexistente → `404`.
 
 ---
 
@@ -701,6 +954,7 @@ denuncia.origen          linea_0800 | web
 denuncia.estado          pendiente | en_curso | resuelta
 
 dato_pendiente.estado    pendiente | no_aplica | inexistente
+dato_pendiente.campo     partida | padron | titulares | direccion
 ```
 
 **Los 8 distritos**: `NORTE`, `NOROESTE`, `ESTE`, `NORESTE`, `SUROESTE`,
@@ -719,8 +973,7 @@ No diseñes contra esto sin avisarme; cuando haga falta lo priorizamos.
 | Subida de fotos (`POST /admin/media/presign`) | Bloqueado: el bucket S3 privado no existe todavía |
 | Ficha PDF (`GET /admin/relevamientos/:id/ficha.pdf`) | Pendiente. Hay un ejemplo del formato esperado |
 | Street View (`GET /admin/streetview/check`) | Falta la API key de Google |
-| CRUD de visitas, expedientes y eventos | Las tablas existen, los endpoints no |
-| **Editar** titulares y contactos | La ficha los muestra; escribir en `restringido` merece su propio repaso de permisos |
+| CRUD de visitas y eventos | Las tablas existen, los endpoints no. (Los "expedientes" del panel son los proyectos de ordenanza, §8.13) |
 | Ordenar el listado por columna | Hoy el orden es fijo |
 | Refresh token | No hay. El JWT vence a las 8 h y se vuelve a loguear |
 | Módulo del procedimiento legal (notificaciones, plazos, sanciones) | **Diseñado, no implementado**: depende de que se apruebe la ordenanza |
