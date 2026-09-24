@@ -157,8 +157,11 @@ export interface RelevamientoResumen {
   nombre: string | null;
   direccion: string | null;
   distrito: string | null;
+  vecinal: string | null;
+  zona_inmobiliaria: string | null;
   estado_registro: string;
   patrimonio: boolean;
+  pendientes: number;
   lat: number | null;
   lng: number | null;
   actualizado_en: string;
@@ -213,6 +216,7 @@ export async function fetchTodosRelevamientos(): Promise<RelevamientoResumen[]> 
 
 // ─── Ficha completa (auditado) ──────────────────────────
 export interface Titular {
+  vinculo_id: number;
   titular_id: number;
   nombre: string;
   tipo: string;
@@ -255,6 +259,7 @@ export interface Proyecto {
   titulo: string;
   estado: string;
   numero_resolucion: string | null;
+  fecha_presentacion: string | null;
 }
 
 export interface TitularidadCalidad {
@@ -318,8 +323,11 @@ export function fichaAResumen(f: FichaCompleta): RelevamientoResumen {
     nombre: f.nombre,
     direccion: f.direccion,
     distrito: f.distrito,
+    vecinal: f.vecinal,
+    zona_inmobiliaria: f.zona_inmobiliaria,
     estado_registro: f.estado_registro,
     patrimonio: f.patrimonio,
+    pendientes: f.datos_pendientes.filter((d) => d.estado === 'pendiente').length,
     lat: f.lat,
     lng: f.lng,
     actualizado_en: f.actualizado_en,
