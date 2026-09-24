@@ -32,6 +32,9 @@ export function AdminFigmaDashboard({
   const [selectedDistrito, setSelectedDistrito] = useState<string>('todos');
   const [selectedTipo, setSelectedTipo] = useState<string>('todos');
   const [selectedPatrimonio, setSelectedPatrimonio] = useState<string>('todos');
+  const [selectedVecinal, setSelectedVecinal] = useState<string>('todos');
+  const [selectedZona, setSelectedZona] = useState<string>('todos');
+  const [soloPendientes, setSoloPendientes] = useState(false);
   const [mostrarBajas, setMostrarBajas] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
@@ -96,6 +99,9 @@ export function AdminFigmaDashboard({
     if (selectedPatrimonio === 'patrimonio') {
       if (!item.patrimonio) return false;
     }
+    if (selectedVecinal !== 'todos' && (item.vecinal || '') !== selectedVecinal) return false;
+    if (selectedZona !== 'todos' && (item.zona_inmobiliaria || '') !== selectedZona) return false;
+    if (soloPendientes && !(item.pendientes > 0)) return false;
     return true;
   });
 
@@ -132,6 +138,16 @@ export function AdminFigmaDashboard({
     );
   };
 
+  const getPendientesBadge = (item: RelevamientoResumen) => {
+    if (!(item.pendientes > 0)) return null;
+    return (
+      <span className="status-badge" style={{ color: '#b45309' }}>
+        <span className="legend-dot" style={{ background: '#b45309' }} />
+        {item.pendientes === 1 ? 'Falta 1' : `Faltan ${item.pendientes}`}
+      </span>
+    );
+  };
+
   // Conteos sobre los datos cargados
   const totalCaries = items.filter((i) => (i.tipo || 'carie') === 'carie').length;
   const totalVacancias = items.filter((i) => i.tipo === 'vacancia').length;
@@ -141,6 +157,14 @@ export function AdminFigmaDashboard({
     nombre,
     cantidad: items.filter((i) => (i.distrito || '').toUpperCase() === nombre.toUpperCase()).length,
   }));
+
+  const vecinales = Array.from(new Set(items.map((i) => i.vecinal).filter((v): v is string => Boolean(v))))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((nombre) => ({ nombre, cantidad: items.filter((i) => i.vecinal === nombre).length }));
+
+  const zonas = Array.from(new Set(items.map((i) => i.zona_inmobiliaria).filter((v): v is string => Boolean(v))))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((nombre) => ({ nombre, cantidad: items.filter((i) => i.zona_inmobiliaria === nombre).length }));
 
   return (
     <div className="split-dashboard">
@@ -218,10 +242,11 @@ export function AdminFigmaDashboard({
             <div className="category-chips-group">
               <button
                 type="button"
-                className={`filter-chip ${selectedTipo === 'todos' && selectedPatrimonio === 'todos' ? 'active' : ''}`}
+                className={`filter-chip ${selectedTipo === 'todos' && selectedPatrimonio === 'todos' && !soloPendientes ? 'active' : ''}`}
                 onClick={() => {
                   setSelectedTipo('todos');
                   setSelectedPatrimonio('todos');
+                  setSoloPendientes(false);
                   setCurrentPage(1);
                 }}
               >
@@ -263,23 +288,69 @@ export function AdminFigmaDashboard({
                 <span className="legend-dot" style={{ background: '#d97706' }} />
                 Patrimonio ({totalPatrimonio})
               </button>
-            </div>
 
-            {/* Selector de Distrito con diseño limpio e integrado */}
-            <div className="district-select-wrap">
-              <select
-                value={selectedDistrito}
-                onChange={(e) => {
-                  setSelectedDistrito(e.target.value);
+              <button
+                type="button"
+                className={`filter-chip chip-pendientes ${soloPendientes ? 'active' : ''}`}
+                onClick={() => {
+                  setSoloPendientes(!soloPendientes);
                   setCurrentPage(1);
                 }}
-                className="clean-select"
               >
-                <option value="todos">Distrito: Todos ({distritos.length} distritos)</option>
-                {distritos.map((d) => (
-                  <option key={d.nombre} value={d.nombre}>{capitalizar(d.nombre)} ({d.cantidad})</option>
-                ))}
-              </select>
+                <span className="legend-dot" style={{ background: '#b45309' }} />
+                Con pendientes ({items.filter((i) => i.pendientes > 0).length})
+              </button>
+            </div>
+
+            {/* Selectores de Distrito, Vecinal y Zona con diseño limpio e integrado */}
+            <div className="filters-select-group">
+              <div className="district-select-wrap">
+                <select
+                  value={selectedDistrito}
+                  onChange={(e) => {
+                    setSelectedDistrito(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="clean-select"
+                >
+                  <option value="todos">Distrito: Todos</option>
+                  {distritos.map((d) => (
+                    <option key={d.nombre} value={d.nombre}>{capitalizar(d.nombre)} ({d.cantidad})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="district-select-wrap">
+                <select
+                  value={selectedVecinal}
+                  onChange={(e) => {
+                    setSelectedVecinal(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="clean-select"
+                >
+                  <option value="todos">Vecinal: Todas</option>
+                  {vecinales.map((v) => (
+                    <option key={v.nombre} value={v.nombre}>{capitalizar(v.nombre)} ({v.cantidad})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="district-select-wrap">
+                <select
+                  value={selectedZona}
+                  onChange={(e) => {
+                    setSelectedZona(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="clean-select"
+                >
+                  <option value="todos">Zona: Todas</option>
+                  {zonas.map((z) => (
+                    <option key={z.nombre} value={z.nombre}>Zona {z.nombre} ({z.cantidad})</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -323,7 +394,7 @@ export function AdminFigmaDashboard({
                       <td className="case-id">{caseNum}</td>
                       <td className="case-addr">{item.direccion || item.nombre || 'Sin dirección registrada'}</td>
                       <td className="case-district">{item.distrito || 'Santa Fe'}</td>
-                      <td>{getStatusBadge(item)}</td>
+                      <td>{getStatusBadge(item)}{getPendientesBadge(item)}</td>
                       <td style={{ textAlign: 'right' }}>
                         <button
                           type="button"
@@ -362,6 +433,7 @@ export function AdminFigmaDashboard({
                   <div className="card-top">
                     <span className="case-id">Caso {caseNum}</span>
                     {getStatusBadge(item)}
+                    {getPendientesBadge(item)}
                   </div>
                   <div className="case-addr">
                     {item.direccion || item.nombre || 'Sin dirección registrada'}

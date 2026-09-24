@@ -77,6 +77,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
               tipo: i.tipo || 'carie',
               patrimonio: Boolean(i.patrimonio),
               estado: i.estado_registro || 'carga',
+              pendientes: i.pendientes,
             },
           })),
         },
@@ -180,6 +181,8 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
           const distrito = props?.distrito || '';
           const tipo: string = props?.tipo || 'carie';
           const patrimonio: boolean = props?.patrimonio === true || props?.patrimonio === 'true';
+          const pendientes = Number(props?.pendientes) || 0;
+          const pendientesLabel = pendientes === 1 ? 'Falta 1' : `Faltan ${pendientes}`;
 
           const headerColor = tipoColor(tipo);
           const label = estadoLabel(tipo, patrimonio);
@@ -195,6 +198,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
               <div style="font-size:12px;color:#4b5563;line-height:1.3;margin-bottom:4px;">${address}</div>
               ${distrito ? `<div style="font-size:11px;color:#9ca3af;margin-bottom:6px;">${distrito}</div>` : ''}
               <span style="background:${pillColor};color:#fff;border-radius:100px;padding:2px 7px;font-size:10px;font-weight:600;display:inline-block;line-height:1.5;margin-bottom:2px;">${label}</span>
+              ${pendientes > 0 ? `<span style="background:#b45309;color:#fff;border-radius:100px;padding:2px 7px;font-size:10px;font-weight:600;display:inline-block;line-height:1.5;margin-bottom:2px;margin-left:4px;">${pendientesLabel}</span>` : ''}
               <button id="btn-open-detail-${id}" class="btn-black" style="margin-top:10px;width:100%;height:32px;font-size:11.5px;">
                 Ver archivo completo &rarr;
               </button>
@@ -256,6 +260,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
               tipo: i.tipo || 'carie',
               patrimonio: Boolean(i.patrimonio),
               estado: i.estado_registro || 'carga',
+              pendientes: i.pendientes,
             },
           })),
         });
