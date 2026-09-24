@@ -14,11 +14,14 @@ import {
   fetchFichaCompleta,
   fetchTodosRelevamientos,
   fichaAResumen,
+  marcarDatoPendiente,
   mensajeDeError,
   puedeEscribir,
   refrescarAgregados,
   type CambiarEstadoDto,
+  type CampoPendiente,
   type FichaCompleta,
+  type MarcarDatoPendienteDto,
   type RelevamientoResumen,
   useUsuarioSesion,
 } from '@/lib/api-admin';
@@ -138,6 +141,12 @@ export default function AdminPage() {
     onError: alError,
   });
 
+  const mutDatoPendiente = useMutation({
+    mutationFn: ({ id, campo, dto }: { id: number; campo: CampoPendiente; dto: MarcarDatoPendienteDto }) =>
+      marcarDatoPendiente(id, campo, dto),
+    onSuccess: (ficha) => aplicarFicha(ficha),
+  });
+
   // ─── Handlers ─────────────────────────────────────────
   const handleSelectCase = (id: number) => {
     setSelectedCaseId(id);
@@ -220,6 +229,7 @@ export default function AdminPage() {
               onEdit={() => { if (fichaQuery.data) { setModalError(null); setModal({ tipo: 'editar', ficha: fichaQuery.data }); } }}
               onCambiarEstado={() => fichaQuery.data && setModal({ tipo: 'estado', ficha: fichaQuery.data })}
               onReintentar={() => fichaQuery.refetch()}
+              onMarcarDato={(id, campo, dto) => mutDatoPendiente.mutateAsync({ id, campo, dto })}
             />
           </div>
         )}

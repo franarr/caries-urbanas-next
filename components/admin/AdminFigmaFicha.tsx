@@ -10,10 +10,13 @@ import {
   formatearPorcentaje,
   mensajeDeError,
   motivoBajaLabel,
+  type CampoPendiente,
   type Contacto,
   type FichaCompleta,
+  type MarcarDatoPendienteDto,
   type Titular,
 } from '@/lib/api-admin';
+import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -28,6 +31,7 @@ interface AdminFigmaFichaProps {
   onEdit: () => void;
   onCambiarEstado: () => void;
   onReintentar: () => void;
+  onMarcarDato: (id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto) => Promise<unknown>;
 }
 
 const TIPO_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -124,10 +128,12 @@ export function AdminFigmaFicha({
   onEdit,
   onCambiarEstado,
   onReintentar,
+  onMarcarDato,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
   const [activeTab, setActiveTab] = useState<'datos' | 'titulares' | 'expedientes'>('datos');
+  const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
   const formattedId = nro != null ? `#${String(nro).padStart(4, '0')}` : '#0000';
@@ -175,6 +181,7 @@ export function AdminFigmaFicha({
   }, [lat, lng]);
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
+  const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
   const tieneTitulares = ficha ? 'titulares' in ficha : false;
   const grupos = ficha?.titulares ? agruparPorFuente(ficha.titulares) : [];
   const calidadPor = (fuente: string) => ficha?.titularidad_calidad?.find((c) => c.fuente === fuente);
@@ -231,7 +238,7 @@ export function AdminFigmaFicha({
           </span>
           {pendientes.length > 0 && (
             <span style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', padding: '4px 8px', borderRadius: '4px', border: '1px solid #fde68a' }}>
-              Faltan {pendientes.length} dato{pendientes.length === 1 ? '' : 's'}
+              {pendientes.length === 1 ? 'Falta 1 dato' : `Faltan ${pendientes.length} datos`}
             </span>
           )}
         </div>
@@ -326,15 +333,42 @@ export function AdminFigmaFicha({
                         {ficha.descripcion || 'Sin descripción cargada.'}
                       </span>
                     </div>
-                    {pendientes.length > 0 && (
-                      <div className="data-pair" style={{ gridColumn: '1 / -1' }}>
-                        <span className="data-label">Datos pendientes</span>
-                        <span className="data-value" style={{ fontWeight: 500, fontSize: '12px', color: '#b45309' }}>
-                          {pendientes.map((p) => (CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)) + (p.nota ? ` (${p.nota})` : '')).join(' · ')}
-                        </span>
-                      </div>
-                    )}
                   </div>
+
+                  {pendientes.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+                      <span className="card-heading" style={{ border: 'none', padding: 0 }}>Datos pendientes</span>
+                      {pendientes.map((p) => (
+                        <AdminDatoPendienteRow
+                          key={p.campo}
+                          campo={p.campo}
+                          dato={p}
+                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          puedeEscribir={puedeEscribir}
+                          accionAbierta={campoAbierto?.campo === p.campo ? campoAbierto.accion : null}
+                          onAbrir={(accion) => setCampoAbierto({ campo: p.campo, accion })}
+                          onCerrar={() => setCampoAbierto(null)}
+                          onMarcar={(campo, dto) => onMarcarDato(ficha.id, campo, dto)}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {marcados.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+                      <span className="card-heading" style={{ border: 'none', padding: 0 }}>Datos marcados</span>
+                      {marcados.map((p) => (
+                        <AdminDatoPendienteRow
+                          key={p.campo}
+                          campo={p.campo}
+                          dato={p}
+                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          puedeEscribir={puedeEscribir}
+                          onMarcar={(campo, dto) => onMarcarDato(ficha.id, campo, dto)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

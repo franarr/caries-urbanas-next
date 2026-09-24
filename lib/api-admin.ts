@@ -17,6 +17,7 @@ import {
   denunciasDemo,
   editarRelevamientoDemo,
   fichaDemo,
+  marcarDatoPendienteDemo,
   relevamientosDemo,
 } from './api-admin-demo';
 
@@ -248,9 +249,12 @@ export interface HistorialEstado {
   usuario: string;
 }
 
+export type CampoPendiente = 'partida' | 'padron' | 'titulares' | 'direccion';
+export type EstadoDatoPendiente = 'pendiente' | 'no_aplica' | 'inexistente';
+
 export interface DatoPendiente {
-  campo: string;
-  estado: string;
+  campo: CampoPendiente;
+  estado: EstadoDatoPendiente;
   nota: string | null;
 }
 
@@ -395,6 +399,20 @@ export interface CambiarEstadoDto {
 export function cambiarEstado(id: number, dto: CambiarEstadoDto): Promise<FichaCompleta> {
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/estado`, {
     method: 'PATCH',
+    body: JSON.stringify(dto),
+  });
+}
+
+export interface MarcarDatoPendienteDto {
+  estado: EstadoDatoPendiente;
+  nota?: string;
+}
+
+/** Marca (o deshace, con `estado: 'pendiente'`) un dato pendiente puntual (§8.12). */
+export function marcarDatoPendiente(id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto): Promise<FichaCompleta> {
+  if (esDemo()) return marcarDatoPendienteDemo(id, campo, dto);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/datos-pendientes/${campo}`, {
+    method: 'PUT',
     body: JSON.stringify(dto),
   });
 }

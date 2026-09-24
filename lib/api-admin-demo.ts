@@ -6,12 +6,15 @@
  * `api-admin.ts`; este módulo existe para que aquel quede limpio.
  */
 import type {
+  CampoPendiente,
   Catalogos,
+  DatoPendiente,
   DenunciasResponse,
   EditarRelevamientoDto,
   FichaCompleta,
   ListadoParams,
   ListadoResponse,
+  MarcarDatoPendienteDto,
   RelevamientoResumen,
 } from './api-admin';
 import { setToken, setUser } from './sesion';
@@ -49,6 +52,15 @@ interface FeatureDemo {
 }
 
 let geojsonCache: { features: FeatureDemo[] } | null = null;
+
+const DATOS_PENDIENTES_FIXTURE: DatoPendiente[] = [
+  { campo: 'partida', estado: 'pendiente', nota: null },
+  { campo: 'padron', estado: 'pendiente', nota: null },
+  { campo: 'titulares', estado: 'no_aplica', nota: 'Blanco parcelario: tierra fiscal sin partida.' },
+  { campo: 'direccion', estado: 'pendiente', nota: null },
+];
+
+const datosPendientesOverrides = new Map<number, DatoPendiente[]>();
 
 const texto = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
@@ -130,7 +142,7 @@ export function fichaDemo(id: number): FichaCompleta {
     padrones: ['11588'],
     partidas: ['1010203040506070'],
     proyectos: [],
-    datos_pendientes: [{ campo: 'partida', estado: 'pendiente', nota: null }],
+    datos_pendientes: datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE,
     historial_estados: [{ estado: 'carga', fecha: '2026-08-28T00:00:00.000Z', nota: 'Alta de demostración.', usuario: 'Demo' }],
     titulares: [
       {
@@ -157,6 +169,17 @@ export async function editarRelevamientoDemo(id: number, dto: EditarRelevamiento
     ...(sup_construida_m2 !== undefined && { sup_construida_m2: sup_construida_m2 == null ? null : sup_construida_m2.toFixed(2) }),
     actualizado_en: new Date().toISOString(),
   };
+}
+
+/** Simula el PUT de marcar/deshacer un dato pendiente: guarda el cambio en un mapa en memoria para que se pueda probar marcar + deshacer en secuencia. */
+export async function marcarDatoPendienteDemo(id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto): Promise<FichaCompleta> {
+  const actual = datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE;
+  const notaLimpia = dto.nota?.trim() || null;
+  const actualizada = actual.map((d) =>
+    d.campo === campo ? { campo, estado: dto.estado, nota: dto.estado === 'pendiente' ? null : notaLimpia } : d,
+  );
+  datosPendientesOverrides.set(id, actualizada);
+  return fichaDemo(id);
 }
 
 export function denunciasDemo(): DenunciasResponse {
