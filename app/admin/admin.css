@@ -119,6 +119,10 @@ body {
   letter-spacing: 0.05em;
 }
 
+.header-tag-demo {
+  color: #d97706;
+}
+
 .header-summary {
   display: flex;
   align-items: center;
@@ -1299,6 +1303,10 @@ body {
     background: #f3f4f6;
     border-radius: 3px;
     color: var(--text-secondary);
+  }
+
+  .header-tag-demo {
+    color: #d97706;
   }
 
   .header-summary {

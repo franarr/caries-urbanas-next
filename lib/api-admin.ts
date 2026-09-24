@@ -15,6 +15,7 @@ import {
   DEMO_TOKEN,
   catalogosDemo,
   denunciasDemo,
+  editarRelevamientoDemo,
   fichaDemo,
   relevamientosDemo,
 } from './api-admin-demo';
@@ -24,7 +25,7 @@ export type { RolUsuario, UsuarioSesion } from './sesion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
 
-const esDemo = () => DEMO_HABILITADO && getToken() === DEMO_TOKEN;
+export const esDemo = () => DEMO_HABILITADO && getToken() === DEMO_TOKEN;
 
 // ─── Errores tipados ────────────────────────────────────
 export class SesionVencida extends Error {
@@ -358,10 +359,18 @@ export interface EditarRelevamientoDto {
   direccion?: string | null;
   descripcion?: string | null;
   manzana?: string | null;
+  patrimonio?: boolean;
+  patrimonio_tipo?: string;
+  superficie_terreno_m2?: number | null;
+  sup_construida_m2?: number | null;
+  plano_registrado_anio?: number | null;
+  padrones?: string[];
+  partidas?: string[];
 }
 
-/** Solo los cuatro campos del DTO; mandar solo lo que cambió (§8.5). */
+/** Campos del DTO editables; mandar solo lo que cambió (§8.5). Padrones/partidas siempre completos si cambiaron. */
 export function editarRelevamiento(id: number, dto: EditarRelevamientoDto): Promise<FichaCompleta> {
+  if (esDemo()) return editarRelevamientoDemo(id, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(dto),

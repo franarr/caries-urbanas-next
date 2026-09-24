@@ -8,6 +8,7 @@
 import type {
   Catalogos,
   DenunciasResponse,
+  EditarRelevamientoDto,
   FichaCompleta,
   ListadoParams,
   ListadoResponse,
@@ -142,6 +143,19 @@ export function fichaDemo(id: number): FichaCompleta {
     titularidad_calidad: [
       { fuente: 'provincial_scit', cantidad_titulares: 1, suma_porcentaje: '100.0000', suma_valida: true, porcentajes_validos: true },
     ],
+  };
+}
+
+/** Simula el PATCH de edición: fusiona el DTO sobre la ficha demo base y devuelve el resultado. */
+export async function editarRelevamientoDemo(id: number, dto: EditarRelevamientoDto): Promise<FichaCompleta> {
+  const base = fichaDemo(id);
+  const { superficie_terreno_m2, sup_construida_m2, ...resto } = dto;
+  return {
+    ...base,
+    ...resto,
+    ...(superficie_terreno_m2 !== undefined && { superficie_terreno_m2: superficie_terreno_m2 == null ? null : superficie_terreno_m2.toFixed(2) }),
+    ...(sup_construida_m2 !== undefined && { sup_construida_m2: sup_construida_m2 == null ? null : sup_construida_m2.toFixed(2) }),
+    actualizado_en: new Date().toISOString(),
   };
 }
 
