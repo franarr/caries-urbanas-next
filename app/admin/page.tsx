@@ -9,15 +9,19 @@ import {
   corregirGeo,
   crearRelevamiento,
   editarRelevamiento,
+  esDemo,
   fetchCatalogos,
   fetchFichaCompleta,
   fetchTodosRelevamientos,
   fichaAResumen,
+  marcarDatoPendiente,
   mensajeDeError,
   puedeEscribir,
   refrescarAgregados,
   type CambiarEstadoDto,
+  type CampoPendiente,
   type FichaCompleta,
+  type MarcarDatoPendienteDto,
   type RelevamientoResumen,
   useUsuarioSesion,
 } from '@/lib/api-admin';
@@ -45,6 +49,7 @@ export default function AdminPage() {
   const usuario = useUsuarioSesion();
   const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
   const [toast, setToast] = useState<Toast | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Toast auto-cierre
   useEffect(() => {
@@ -106,7 +111,7 @@ export default function AdminPage() {
       setSelectedCaseId(ficha.id);
       setCurrentView('caso');
     },
-    onError: alError,
+    onError: (err) => setModalError(mensajeDeError(err)),
   });
 
   const mutEditar = useMutation({
@@ -122,7 +127,7 @@ export default function AdminPage() {
       setToast({ texto: movioPin ? `Guardado. Pin corregido: distrito ${ficha.distrito ?? '—'}.` : 'Cambios guardados.' });
       if (movioPin) refrescarAgregados();
     },
-    onError: alError,
+    onError: (err) => setModalError(mensajeDeError(err)),
   });
 
   const mutEstado = useMutation({
@@ -134,6 +139,12 @@ export default function AdminPage() {
       if (dto.estado === 'eliminada') refrescarAgregados();
     },
     onError: alError,
+  });
+
+  const mutDatoPendiente = useMutation({
+    mutationFn: ({ id, campo, dto }: { id: number; campo: CampoPendiente; dto: MarcarDatoPendienteDto }) =>
+      marcarDatoPendiente(id, campo, dto),
+    onSuccess: (ficha) => aplicarFicha(ficha),
   });
 
   // ─── Handlers ─────────────────────────────────────────
@@ -149,6 +160,7 @@ export default function AdminPage() {
   };
 
   const handleCrudSave = (r: CrudResultado) => {
+    setModalError(null);
     if (modal.tipo === 'alta') mutCrear.mutate(r);
     else if (modal.tipo === 'editar') mutEditar.mutate({ id: modal.ficha.id, r });
   };
@@ -163,6 +175,7 @@ export default function AdminPage() {
         <div className="header-left">
           <span className="header-brand">Caries Urbanas</span>
           <span className="header-tag">Admin</span>
+          {esDemo() && <span className="header-tag header-tag-demo">Modo demo</span>}
         </div>
 
         <div className="header-summary">
@@ -199,7 +212,7 @@ export default function AdminPage() {
               isLoading={cargandoListado}
               selectedId={selectedCaseId}
               onSelectCase={handleSelectCase}
-              onAddCase={escribe ? () => setModal({ tipo: 'alta' }) : undefined}
+              onAddCase={escribe ? () => { setModalError(null); setModal({ tipo: 'alta' }); } : undefined}
             />
           </div>
         )}
@@ -213,9 +226,10 @@ export default function AdminPage() {
               error={fichaQuery.error}
               puedeEscribir={escribe}
               onBack={() => setCurrentView('dashboard')}
-              onEdit={() => fichaQuery.data && setModal({ tipo: 'editar', ficha: fichaQuery.data })}
+              onEdit={() => { if (fichaQuery.data) { setModalError(null); setModal({ tipo: 'editar', ficha: fichaQuery.data }); } }}
               onCambiarEstado={() => fichaQuery.data && setModal({ tipo: 'estado', ficha: fichaQuery.data })}
               onReintentar={() => fichaQuery.refetch()}
+              onMarcarDato={(id, campo, dto) => mutDatoPendiente.mutateAsync({ id, campo, dto })}
             />
           </div>
         )}
@@ -234,6 +248,7 @@ export default function AdminPage() {
           initialData={modal.tipo === 'editar' ? modal.ficha : undefined}
           catalogos={catalogos}
           guardando={mutCrear.isPending || mutEditar.isPending}
+          saveError={modalError}
           onClose={() => setModal({ tipo: 'ninguno' })}
           onSave={handleCrudSave}
         />
