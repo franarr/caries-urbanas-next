@@ -335,6 +335,14 @@ body {
   flex-shrink: 0;
 }
 
+.filters-select-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
 .clean-select {
   height: 28px;
   padding: 0 12px;
@@ -425,6 +433,17 @@ body {
   background: #d97706;
   color: #ffffff;
   border-color: #d97706;
+}
+
+.filter-chip.chip-pendientes {
+  border-color: rgba(180, 83, 9, 0.3);
+  color: #b45309;
+}
+
+.filter-chip.chip-pendientes.active {
+  background: #b45309;
+  color: #ffffff;
+  border-color: #b45309;
 }
 
 .filter-chip.chip-distrito {
@@ -1407,6 +1426,23 @@ body {
   .table-controls {
     padding: 10px 16px;
     gap: 8px;
+  }
+
+  .filters-select-group {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .filters-select-group .district-select-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filters-select-group .clean-select {
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .desktop-table-wrap {

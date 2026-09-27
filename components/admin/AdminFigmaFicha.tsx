@@ -63,12 +63,16 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
 
 const CAMPO_PENDIENTE_LABEL: Record<string, string> = {
-  partida_inmobiliaria: 'Partida inmobiliaria',
-  padron_municipal: 'Padrón municipal',
-  titularidad: 'Titularidad',
-  superficie: 'Superficie',
-  plano: 'Plano',
+  partida: 'Partida inmobiliaria',
+  padron: 'Padrón municipal',
+  titulares: 'Titulares',
+  direccion: 'Dirección',
 };
+
+function formatCampoPendiente(campo: string): string {
+  const legible = campo.replace(/_/g, ' ');
+  return legible.charAt(0).toUpperCase() + legible.slice(1);
+}
 
 const pill = (bg: string, color: string): React.CSSProperties => ({
   display: 'inline-flex',
@@ -326,7 +330,7 @@ export function AdminFigmaFicha({
                       <div className="data-pair" style={{ gridColumn: '1 / -1' }}>
                         <span className="data-label">Datos pendientes</span>
                         <span className="data-value" style={{ fontWeight: 500, fontSize: '12px', color: '#b45309' }}>
-                          {pendientes.map((p) => (CAMPO_PENDIENTE_LABEL[p.campo] ?? p.campo) + (p.nota ? ` (${p.nota})` : '')).join(' · ')}
+                          {pendientes.map((p) => (CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)) + (p.nota ? ` (${p.nota})` : '')).join(' · ')}
                         </span>
                       </div>
                     )}
