@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { RelevamientoResumen, Catalogos, estadoInfo } from '@/lib/api-admin';
+import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
 
 interface AdminFigmaDashboardProps {
@@ -143,7 +143,7 @@ export function AdminFigmaDashboard({
     return (
       <span className="status-badge" style={{ color: '#b45309' }}>
         <span className="legend-dot" style={{ background: '#b45309' }} />
-        {item.pendientes === 1 ? 'Falta 1' : `Faltan ${item.pendientes}`}
+        {pendientesLabel(item.pendientes)}
       </span>
     );
   };

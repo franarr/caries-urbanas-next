@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import {
+  campoPendienteLabel,
   estadoInfo,
   formatearFechaDate,
   formatearFechaHora,
@@ -10,6 +11,7 @@ import {
   formatearPorcentaje,
   mensajeDeError,
   motivoBajaLabel,
+  pendientesLabel,
   type CampoPendiente,
   type Contacto,
   type FichaCompleta,
@@ -65,18 +67,6 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 };
 
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
-
-const CAMPO_PENDIENTE_LABEL: Record<string, string> = {
-  partida: 'Partida inmobiliaria',
-  padron: 'Padrón municipal',
-  titulares: 'Titulares',
-  direccion: 'Dirección',
-};
-
-function formatCampoPendiente(campo: string): string {
-  const legible = campo.replace(/_/g, ' ');
-  return legible.charAt(0).toUpperCase() + legible.slice(1);
-}
 
 const pill = (bg: string, color: string): React.CSSProperties => ({
   display: 'inline-flex',
@@ -238,7 +228,7 @@ export function AdminFigmaFicha({
           </span>
           {pendientes.length > 0 && (
             <span style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', padding: '4px 8px', borderRadius: '4px', border: '1px solid #fde68a' }}>
-              {pendientes.length === 1 ? 'Falta 1 dato' : `Faltan ${pendientes.length} datos`}
+              {pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}
             </span>
           )}
         </div>
@@ -343,7 +333,7 @@ export function AdminFigmaFicha({
                           key={p.campo}
                           campo={p.campo}
                           dato={p}
-                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          label={campoPendienteLabel(p.campo)}
                           puedeEscribir={puedeEscribir}
                           accionAbierta={campoAbierto?.campo === p.campo ? campoAbierto.accion : null}
                           onAbrir={(accion) => setCampoAbierto({ campo: p.campo, accion })}
@@ -362,7 +352,7 @@ export function AdminFigmaFicha({
                           key={p.campo}
                           campo={p.campo}
                           dato={p}
-                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          label={campoPendienteLabel(p.campo)}
                           puedeEscribir={puedeEscribir}
                           onMarcar={(campo, dto) => onMarcarDato(ficha.id, campo, dto)}
                         />
