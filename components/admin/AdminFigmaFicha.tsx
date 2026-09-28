@@ -12,11 +12,14 @@ import {
   motivoBajaLabel,
   type CampoPendiente,
   type Contacto,
+  type CrearEditarProyectoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
+  type ProyectoCatalogo,
   type Titular,
 } from '@/lib/api-admin';
 import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
+import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -32,6 +35,14 @@ interface AdminFigmaFichaProps {
   onCambiarEstado: () => void;
   onReintentar: () => void;
   onMarcarDato: (id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto) => Promise<unknown>;
+  proyectosCatalogo: ProyectoCatalogo[] | undefined;
+  onVincularProyecto: (proyectoId: number) => Promise<unknown>;
+  onDesvincularProyecto: (proyectoId: number) => void;
+  onCrearProyecto: (dto: CrearEditarProyectoDto) => Promise<unknown>;
+  onEditarProyecto: (id: number, dto: CrearEditarProyectoDto) => Promise<unknown>;
+  vinculandoProyecto: boolean;
+  creandoProyecto: boolean;
+  editandoProyecto: boolean;
 }
 
 const TIPO_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -129,6 +140,14 @@ export function AdminFigmaFicha({
   onCambiarEstado,
   onReintentar,
   onMarcarDato,
+  proyectosCatalogo,
+  onVincularProyecto,
+  onDesvincularProyecto,
+  onCrearProyecto,
+  onEditarProyecto,
+  vinculandoProyecto,
+  creandoProyecto,
+  editandoProyecto,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -461,27 +480,18 @@ export function AdminFigmaFicha({
               )}
 
               {activeTab === 'expedientes' && (
-                <div className="case-card">
-                  <span className="card-heading">Proyectos y expedientes</span>
-                  {ficha.proyectos.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '12px 0' }}>
-                      Sin expedientes asociados.
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {ficha.proyectos.map((p) => (
-                        <div key={p.id} style={{ padding: '10px 12px', background: '#f9fafb', borderRadius: 6, border: '1px solid #f0f0f2' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                            <span>{p.numero_expediente}</span>
-                            <span>{p.numero_resolucion ? `Res. ${p.numero_resolucion}` : p.estado}</span>
-                          </div>
-                          <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 2 }}>{p.titulo}</div>
-                          {p.numero_resolucion && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.estado}</div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <AdminExpedientesPanel
+                  proyectos={ficha.proyectos}
+                  catalogo={proyectosCatalogo}
+                  puedeEscribir={puedeEscribir}
+                  onVincular={onVincularProyecto}
+                  onDesvincular={onDesvincularProyecto}
+                  onCrear={onCrearProyecto}
+                  onEditar={onEditarProyecto}
+                  vinculando={vinculandoProyecto}
+                  creando={creandoProyecto}
+                  editando={editandoProyecto}
+                />
               )}
 
               {/* Cronología real: historial de estados */}

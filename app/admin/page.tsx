@@ -7,21 +7,28 @@ import {
   cambiarEstado,
   clearSession,
   corregirGeo,
+  crearProyecto,
   crearRelevamiento,
+  desvincularProyecto,
+  editarProyecto,
   editarRelevamiento,
   esDemo,
   fetchCatalogos,
   fetchFichaCompleta,
+  fetchProyectos,
   fetchTodosRelevamientos,
   fichaAResumen,
   marcarDatoPendiente,
   mensajeDeError,
   puedeEscribir,
   refrescarAgregados,
+  vincularProyecto,
   type CambiarEstadoDto,
   type CampoPendiente,
+  type CrearEditarProyectoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
+  type ProyectoCatalogo,
   type RelevamientoResumen,
   useUsuarioSesion,
 } from '@/lib/api-admin';
@@ -36,9 +43,10 @@ type Modal =
   | { tipo: 'editar'; ficha: FichaCompleta }
   | { tipo: 'estado'; ficha: FichaCompleta };
 
-type Toast = { texto: string; error?: boolean };
+type Toast = { texto: string; error?: boolean; onDeshacer?: () => void };
 
 const KEY_LISTADO = ['admin-relevamientos'] as const;
+const KEY_PROYECTOS = ['admin-proyectos'] as const;
 const keyFicha = (id: number) => ['admin-ficha', id] as const;
 
 export default function AdminPage() {
@@ -54,7 +62,7 @@ export default function AdminPage() {
   // Toast auto-cierre
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.error ? 6000 : 3500);
+    const t = setTimeout(() => setToast(null), toast.onDeshacer || toast.error ? 6000 : 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -71,6 +79,13 @@ export default function AdminPage() {
   const { data: items = [], isLoading: cargandoListado, error: errorListado } = useQuery({
     queryKey: KEY_LISTADO,
     queryFn: fetchTodosRelevamientos,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  // Catálogo de proyectos de ordenanza ("expedientes", §8.13). No es auditado ni dato personal.
+  const { data: proyectosCatalogo } = useQuery({
+    queryKey: KEY_PROYECTOS,
+    queryFn: fetchProyectos,
     staleTime: 1000 * 60 * 2,
   });
 
@@ -145,6 +160,84 @@ export default function AdminPage() {
     mutationFn: ({ id, campo, dto }: { id: number; campo: CampoPendiente; dto: MarcarDatoPendienteDto }) =>
       marcarDatoPendiente(id, campo, dto),
     onSuccess: (ficha) => aplicarFicha(ficha),
+  });
+
+  // ─── Expedientes (proyectos de ordenanza, §8.13) ───────
+  const actualizarRelevamientosDelProyecto = (proyectoId: number, fichaId: number, agregar: boolean) => {
+    queryClient.setQueryData<ProyectoCatalogo[]>(KEY_PROYECTOS, (prev) =>
+      prev?.map((p) =>
+        p.id !== proyectoId
+          ? p
+          : { ...p, relevamientos: agregar ? (p.relevamientos.includes(fichaId) ? p.relevamientos : [...p.relevamientos, fichaId]) : p.relevamientos.filter((r) => r !== fichaId) },
+      ),
+    );
+  };
+
+  // Sin onError: se usa desde modales que muestran el error inline, o desde el "Deshacer" del toast (que agrega su propio onError puntual).
+  const mutVincularProyecto = useMutation({
+    mutationFn: ({ proyectoId }: { proyectoId: number }) => vincularProyecto(selectedCaseId!, proyectoId),
+    onSuccess: (ficha, { proyectoId }) => {
+      aplicarFicha(ficha);
+      actualizarRelevamientosDelProyecto(proyectoId, ficha.id, true);
+      setToast({ texto: 'Expediente vinculado.' });
+    },
+  });
+
+  const mutDesvincularProyecto = useMutation({
+    mutationFn: ({ proyectoId }: { proyectoId: number }) => desvincularProyecto(selectedCaseId!, proyectoId),
+    onSuccess: (ficha, { proyectoId }) => {
+      aplicarFicha(ficha);
+      actualizarRelevamientosDelProyecto(proyectoId, ficha.id, false);
+      setToast({
+        texto: 'Expediente desvinculado.',
+        onDeshacer: () => mutVincularProyecto.mutate({ proyectoId }, { onError: alError }),
+      });
+    },
+    onError: alError,
+  });
+
+  const mutCrearProyecto = useMutation({
+    mutationFn: async (dto: CrearEditarProyectoDto) => {
+      const proyecto = await crearProyecto(dto);
+      const ficha = await vincularProyecto(selectedCaseId!, proyecto.id);
+      return { proyecto, ficha };
+    },
+    onSuccess: ({ proyecto, ficha }) => {
+      aplicarFicha(ficha);
+      queryClient.setQueryData<ProyectoCatalogo[]>(KEY_PROYECTOS, (prev) => [...(prev ?? []), { ...proyecto, relevamientos: [ficha.id] }]);
+      setToast({ texto: 'Expediente creado y vinculado.' });
+    },
+  });
+
+  const mutEditarProyecto = useMutation({
+    mutationFn: ({ id, dto }: { id: number; dto: CrearEditarProyectoDto }) => editarProyecto(id, dto),
+    onSuccess: (proyecto, { id }) => {
+      queryClient.setQueryData<ProyectoCatalogo[]>(KEY_PROYECTOS, (prev) => prev?.map((p) => (p.id === id ? proyecto : p)));
+      if (selectedCaseId != null) {
+        queryClient.setQueryData<FichaCompleta | undefined>(keyFicha(selectedCaseId), (prev) =>
+          prev
+            ? {
+                ...prev,
+                proyectos: prev.proyectos.map((p) =>
+                  p.id !== id
+                    ? p
+                    : {
+                        id: proyecto.id,
+                        numero_expediente: proyecto.numero_expediente,
+                        titulo: proyecto.titulo,
+                        estado: proyecto.estado,
+                        numero_resolucion: proyecto.numero_resolucion,
+                        fecha_presentacion: proyecto.fecha_presentacion,
+                      },
+                ),
+              }
+            : prev,
+        );
+      }
+      // El proyecto puede estar en otras caries: esas fichas en caché quedan obsoletas.
+      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'admin-ficha' && q.queryKey[1] !== selectedCaseId });
+      setToast({ texto: 'Expediente actualizado.' });
+    },
   });
 
   // ─── Handlers ─────────────────────────────────────────
@@ -230,6 +323,14 @@ export default function AdminPage() {
               onCambiarEstado={() => fichaQuery.data && setModal({ tipo: 'estado', ficha: fichaQuery.data })}
               onReintentar={() => fichaQuery.refetch()}
               onMarcarDato={(id, campo, dto) => mutDatoPendiente.mutateAsync({ id, campo, dto })}
+              proyectosCatalogo={proyectosCatalogo}
+              onVincularProyecto={(proyectoId) => mutVincularProyecto.mutateAsync({ proyectoId })}
+              onDesvincularProyecto={(proyectoId) => mutDesvincularProyecto.mutate({ proyectoId })}
+              onCrearProyecto={(dto) => mutCrearProyecto.mutateAsync(dto)}
+              onEditarProyecto={(id, dto) => mutEditarProyecto.mutateAsync({ id, dto })}
+              vinculandoProyecto={mutVincularProyecto.isPending}
+              creandoProyecto={mutCrearProyecto.isPending}
+              editandoProyecto={mutEditarProyecto.isPending}
             />
           </div>
         )}
@@ -264,8 +365,17 @@ export default function AdminPage() {
       )}
 
       {toast && (
-        <div className="toast-success" style={toast.error ? { background: '#b91c1c' } : undefined}>
-          {toast.texto}
+        <div className={`toast-success${toast.error ? ' toast-error' : ''}`}>
+          <span>{toast.texto}</span>
+          {toast.onDeshacer && (
+            <button
+              type="button"
+              className="toast-undo-btn"
+              onClick={() => { const deshacer = toast.onDeshacer; setToast(null); deshacer?.(); }}
+            >
+              Deshacer
+            </button>
+          )}
         </div>
       )}
     </div>

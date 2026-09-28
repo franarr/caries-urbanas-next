@@ -8,6 +8,7 @@
 import type {
   CampoPendiente,
   Catalogos,
+  CrearEditarProyectoDto,
   DatoPendiente,
   DenunciasResponse,
   EditarRelevamientoDto,
@@ -15,8 +16,11 @@ import type {
   ListadoParams,
   ListadoResponse,
   MarcarDatoPendienteDto,
+  Proyecto,
+  ProyectoCatalogo,
   RelevamientoResumen,
 } from './api-admin';
+import { ErrorApi } from './api-admin';
 import { setToken, setUser } from './sesion';
 
 export const DEMO_HABILITADO = process.env.NEXT_PUBLIC_DEMO === '1';
@@ -61,6 +65,58 @@ const DATOS_PENDIENTES_FIXTURE: DatoPendiente[] = [
 ];
 
 const datosPendientesOverrides = new Map<number, DatoPendiente[]>();
+
+let proyectosStore: ProyectoCatalogo[] = [
+  {
+    id: 1,
+    numero_expediente: 'CO-0062-02023526-3',
+    titulo: 'Demolición y saneamiento de predio (demostración)',
+    estado: 'Comisión de Gobierno',
+    numero_resolucion: null,
+    fecha_presentacion: '2025-04-12',
+    nota: null,
+    relevamientos: [],
+    actualizado_en: '2026-09-01T12:00:00.000Z',
+  },
+  {
+    id: 2,
+    numero_expediente: 'CM-2025-0412',
+    titulo: 'Intimación a propietario (demostración)',
+    estado: 'Juzgado de Faltas N°7',
+    numero_resolucion: '25344',
+    fecha_presentacion: '2025-01-20',
+    nota: null,
+    relevamientos: [],
+    actualizado_en: '2026-08-15T09:30:00.000Z',
+  },
+  {
+    id: 3,
+    numero_expediente: null,
+    titulo: 'Proyecto recién presentado, sin número aún (demostración)',
+    estado: 'Mesa de entradas',
+    numero_resolucion: null,
+    fecha_presentacion: null,
+    nota: 'Nota interna de demostración.',
+    relevamientos: [],
+    actualizado_en: '2026-09-20T15:00:00.000Z',
+  },
+];
+let proyectosNextId = 4;
+
+const aEmbebido = (p: ProyectoCatalogo): Proyecto => ({
+  id: p.id,
+  numero_expediente: p.numero_expediente,
+  titulo: p.titulo,
+  estado: p.estado,
+  numero_resolucion: p.numero_resolucion,
+  fecha_presentacion: p.fecha_presentacion,
+});
+
+function buscarProyectoDemo(id: number): ProyectoCatalogo {
+  const p = proyectosStore.find((x) => x.id === id);
+  if (!p) throw new ErrorApi(404, ['El proyecto no existe.']);
+  return p;
+}
 
 const texto = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
@@ -141,7 +197,7 @@ export function fichaDemo(id: number): FichaCompleta {
     actualizado_en: new Date().toISOString(),
     padrones: ['11588'],
     partidas: ['1010203040506070'],
-    proyectos: [],
+    proyectos: proyectosStore.filter((p) => p.relevamientos.includes(id)).map(aEmbebido),
     datos_pendientes: datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE,
     historial_estados: [{ estado: 'carga', fecha: '2026-08-28T00:00:00.000Z', nota: 'Alta de demostración.', usuario: 'Demo' }],
     titulares: [
@@ -180,6 +236,72 @@ export async function marcarDatoPendienteDemo(id: number, campo: CampoPendiente,
   );
   datosPendientesOverrides.set(id, actualizada);
   return fichaDemo(id);
+}
+
+export async function proyectosDemo(): Promise<ProyectoCatalogo[]> {
+  return proyectosStore.map((p) => ({ ...p }));
+}
+
+const normalizarExpediente = (v: string | null | undefined): string | null => {
+  const t = v?.trim();
+  return t ? t : null;
+};
+
+export async function crearProyectoDemo(dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
+  const numeroExpediente = normalizarExpediente(dto.numero_expediente);
+  if (numeroExpediente && proyectosStore.some((p) => p.numero_expediente?.toLowerCase() === numeroExpediente.toLowerCase())) {
+    throw new ErrorApi(409, ['Ya existe un proyecto con ese número de expediente.']);
+  }
+  const nuevo: ProyectoCatalogo = {
+    id: proyectosNextId++,
+    numero_expediente: numeroExpediente,
+    titulo: dto.titulo?.trim() || '',
+    estado: dto.estado?.trim() || '',
+    numero_resolucion: dto.numero_resolucion?.trim() || null,
+    fecha_presentacion: dto.fecha_presentacion || null,
+    nota: dto.nota?.trim() || null,
+    relevamientos: [],
+    actualizado_en: new Date().toISOString(),
+  };
+  proyectosStore.push(nuevo);
+  return { ...nuevo };
+}
+
+export async function editarProyectoDemo(id: number, dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
+  const actual = buscarProyectoDemo(id);
+  const numeroExpediente = dto.numero_expediente !== undefined ? normalizarExpediente(dto.numero_expediente) : actual.numero_expediente;
+  if (
+    numeroExpediente &&
+    proyectosStore.some((p) => p.id !== id && p.numero_expediente?.toLowerCase() === numeroExpediente.toLowerCase())
+  ) {
+    throw new ErrorApi(409, ['Ya existe un proyecto con ese número de expediente.']);
+  }
+  const actualizado: ProyectoCatalogo = {
+    ...actual,
+    numero_expediente: numeroExpediente,
+    titulo: dto.titulo !== undefined ? dto.titulo.trim() : actual.titulo,
+    estado: dto.estado !== undefined ? dto.estado.trim() : actual.estado,
+    numero_resolucion: dto.numero_resolucion !== undefined ? (dto.numero_resolucion.trim() || null) : actual.numero_resolucion,
+    fecha_presentacion: dto.fecha_presentacion !== undefined ? dto.fecha_presentacion : actual.fecha_presentacion,
+    nota: dto.nota !== undefined ? (dto.nota.trim() || null) : actual.nota,
+    actualizado_en: new Date().toISOString(),
+  };
+  proyectosStore = proyectosStore.map((p) => (p.id === id ? actualizado : p));
+  return { ...actualizado };
+}
+
+export async function vincularProyectoDemo(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
+  const p = buscarProyectoDemo(proyectoId);
+  if (p.relevamientos.includes(relevamientoId)) throw new ErrorApi(409, ['Ya está vinculado a este caso.']);
+  proyectosStore = proyectosStore.map((x) => (x.id === proyectoId ? { ...x, relevamientos: [...x.relevamientos, relevamientoId] } : x));
+  return fichaDemo(relevamientoId);
+}
+
+export async function desvincularProyectoDemo(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
+  const p = buscarProyectoDemo(proyectoId);
+  if (!p.relevamientos.includes(relevamientoId)) throw new ErrorApi(404, ['Ese proyecto no estaba vinculado a este caso.']);
+  proyectosStore = proyectosStore.map((x) => (x.id === proyectoId ? { ...x, relevamientos: x.relevamientos.filter((r) => r !== relevamientoId) } : x));
+  return fichaDemo(relevamientoId);
 }
 
 export function denunciasDemo(): DenunciasResponse {
