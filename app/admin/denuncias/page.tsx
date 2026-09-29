@@ -1,0 +1,247 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ESTADOS_DENUNCIA,
+  estadoDenunciaLabel,
+  fetchDenuncias,
+  fetchTodosRelevamientos,
+  formatearFechaHora,
+  mensajeDeError,
+  moderarDenuncia,
+  puedeEscribir,
+  tipoDenunciaLabel,
+  useUsuarioSesion,
+  type Denuncia,
+  type EstadoDenuncia,
+} from '@/lib/api-admin';
+import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminAsociarCasoModal } from '@/components/admin/AdminAsociarCasoModal';
+import { AdminDenunciaContacto } from '@/components/admin/AdminDenunciaContacto';
+
+const KEY_LISTADO = ['admin-relevamientos'] as const;
+const TAMANIO = 20;
+
+type Toast = { texto: string; error?: boolean };
+type Modal = { tipo: 'ninguno' } | { tipo: 'asociar'; denuncia: Denuncia };
+
+function ubicacionDenuncia(d: Denuncia): string {
+  if (d.direccion) return d.direccion;
+  if (d.lat != null && d.lng != null) return `${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}`;
+  return 'Sin ubicación';
+}
+
+export default function AdminDenunciasPage() {
+  const queryClient = useQueryClient();
+  const usuario = useUsuarioSesion();
+  const escribe = puedeEscribir(usuario?.rol);
+
+  const [estadoFiltro, setEstadoFiltro] = useState<EstadoDenuncia | 'todas'>('todas');
+  const [pagina, setPagina] = useState(1);
+  const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [pendingId, setPendingId] = useState<number | null>(null);
+
+  const handleFiltro = (valor: EstadoDenuncia | 'todas') => {
+    setEstadoFiltro(valor);
+    setPagina(1);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.error ? 6000 : 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const denunciasQuery = useQuery({
+    queryKey: ['admin-denuncias', estadoFiltro, pagina] as const,
+    queryFn: () => fetchDenuncias({ estado: estadoFiltro === 'todas' ? undefined : estadoFiltro, pagina, tamanio: TAMANIO }),
+    staleTime: 1000 * 30,
+  });
+
+  // Mismo listado que ya carga el panel: si el dashboard lo pidió antes, reusa la caché.
+  const relevamientosQuery = useQuery({
+    queryKey: KEY_LISTADO,
+    queryFn: fetchTodosRelevamientos,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const alError = (err: unknown) => setToast({ texto: mensajeDeError(err), error: true });
+
+  const mutModerar = useMutation({
+    mutationFn: ({ id, dto }: { id: number; dto: { estado?: EstadoDenuncia; relevamiento_id?: number } }) => moderarDenuncia(id, dto),
+    onSuccess: (_denuncia, { dto }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
+      setPendingId(null);
+      setModal({ tipo: 'ninguno' });
+      setToast({ texto: dto.relevamiento_id !== undefined ? 'Denuncia asociada al caso.' : 'Estado actualizado.' });
+    },
+    onError: (err) => {
+      setPendingId(null);
+      alError(err);
+    },
+  });
+
+  const handleCambiarEstado = (id: number, estado: EstadoDenuncia) => {
+    setPendingId(id);
+    mutModerar.mutate({ id, dto: { estado } });
+  };
+
+  const handleAsociar = (relevamientoId: number) => {
+    if (modal.tipo !== 'asociar') return Promise.resolve();
+    return mutModerar.mutateAsync({ id: modal.denuncia.id, dto: { relevamiento_id: relevamientoId } });
+  };
+
+  const data = denunciasQuery.data;
+  const totalPaginas = data ? Math.max(1, Math.ceil(data.total / TAMANIO)) : 1;
+
+  return (
+    <div className="admin-shell">
+      <AdminHeader activeSection="denuncias" centro={<span>Moderación de denuncias ciudadanas</span>} />
+
+      <main className="admin-main">
+        <div className="admin-view-fade">
+          <div className="table-panel">
+            <div className="table-controls">
+              <div className="denuncias-toolbar">
+                <div className="category-chips-group">
+                  <button
+                    type="button"
+                    className={`filter-chip ${estadoFiltro === 'todas' ? 'active' : ''}`}
+                    onClick={() => handleFiltro('todas')}
+                  >
+                    Todas
+                  </button>
+                  {ESTADOS_DENUNCIA.map((e) => (
+                    <button
+                      key={e.valor}
+                      type="button"
+                      className={`filter-chip ${estadoFiltro === e.valor ? 'active' : ''}`}
+                      onClick={() => handleFiltro(e.valor)}
+                    >
+                      {e.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="desktop-table-wrap">
+              {denunciasQuery.error ? (
+                <div className="form-hint-empty">No se pudo cargar el listado: {mensajeDeError(denunciasQuery.error)}</div>
+              ) : denunciasQuery.isLoading ? (
+                <div className="form-hint-empty">Cargando denuncias…</div>
+              ) : !data || data.items.length === 0 ? (
+                <div className="form-hint-empty">No hay denuncias para este filtro.</div>
+              ) : (
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Motivo</th>
+                      <th>Ubicación</th>
+                      <th>Estado</th>
+                      <th>Carie asociada</th>
+                      <th>Contacto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((d) => (
+                      <tr key={d.id}>
+                        <td>{formatearFechaHora(d.creado_en)}</td>
+                        <td>
+                          {tipoDenunciaLabel(d.tipo)}
+                          <div className="case-district">{d.descripcion}</div>
+                        </td>
+                        <td>{ubicacionDenuncia(d)}</td>
+                        <td>
+                          {escribe ? (
+                            <select
+                              className="form-select"
+                              value={d.estado}
+                              disabled={mutModerar.isPending && pendingId === d.id}
+                              onChange={(e) => handleCambiarEstado(d.id, e.target.value as EstadoDenuncia)}
+                            >
+                              {ESTADOS_DENUNCIA.map((e) => (
+                                <option key={e.valor} value={e.valor}>{e.label}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="badge-neutral">{estadoDenunciaLabel(d.estado)}</span>
+                          )}
+                        </td>
+                        <td>
+                          {d.relevamiento_id != null ? (
+                            <Link href={`/admin?caso=${d.relevamiento_id}`} className="action-btn-link">
+                              Ver caso #{String(d.relevamiento_id).padStart(4, '0')}
+                            </Link>
+                          ) : (
+                            <span className="text-muted-inline">Sin asociar</span>
+                          )}
+                          {escribe && (
+                            <div>
+                              <button type="button" className="action-btn-link" onClick={() => setModal({ tipo: 'asociar', denuncia: d })}>
+                                {d.relevamiento_id != null ? 'Reasociar' : 'Asociar caso'}
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {d.tiene_contacto && escribe ? (
+                            <AdminDenunciaContacto denunciaId={d.id} />
+                          ) : (
+                            <span className="text-muted-inline">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {data && data.total > 0 && (
+              <div className="table-pagination">
+                <span>
+                  {(pagina - 1) * TAMANIO + 1} a {Math.min(pagina * TAMANIO, data.total)} de {data.total} denuncias
+                </span>
+                <div className="pagination-controls">
+                  <button type="button" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="page-btn">
+                    Anterior
+                  </button>
+                  <button type="button" disabled={pagina >= totalPaginas} onClick={() => setPagina((p) => p + 1)} className="page-btn">
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <footer className="admin-footer">
+        <span>Municipalidad de la Ciudad de Santa Fe · Observatorio Urbano</span>
+        <span>Dirección General de Catastro y Planeamiento</span>
+      </footer>
+
+      {modal.tipo === 'asociar' && (
+        <AdminAsociarCasoModal
+          items={relevamientosQuery.data ?? []}
+          cargando={relevamientosQuery.isLoading}
+          guardando={mutModerar.isPending}
+          error={mutModerar.isError ? mensajeDeError(mutModerar.error) : null}
+          onClose={() => setModal({ tipo: 'ninguno' })}
+          onAsociar={handleAsociar}
+        />
+      )}
+
+      {toast && (
+        <div className={`toast-success${toast.error ? ' toast-error' : ''}`}>
+          {toast.texto}
+        </div>
+      )}
+    </div>
+  );
+}

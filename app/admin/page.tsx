@@ -1,18 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cambiarEstado,
-  clearSession,
   corregirGeo,
   crearProyecto,
   crearRelevamiento,
   desvincularProyecto,
   editarProyecto,
   editarRelevamiento,
-  esDemo,
   fetchCatalogos,
   fetchFichaCompleta,
   fetchProyectos,
@@ -32,6 +30,7 @@ import {
   type RelevamientoResumen,
   useUsuarioSesion,
 } from '@/lib/api-admin';
+import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
 import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
 import { AdminCrudModal, type CrudResultado } from '@/components/admin/AdminCrudModal';
@@ -49,15 +48,31 @@ const KEY_LISTADO = ['admin-relevamientos'] as const;
 const KEY_PROYECTOS = ['admin-proyectos'] as const;
 const keyFicha = (id: number) => ['admin-ficha', id] as const;
 
+/** Ficha pedida por URL al entrar (ej. desde /admin/denuncias): ?caso=<id>. */
+function casoDesdeUrl(searchParams: ReturnType<typeof useSearchParams>): number | null {
+  const caso = searchParams.get('caso');
+  if (!caso) return null;
+  const id = Number(caso);
+  return Number.isFinite(id) ? id : null;
+}
+
 export default function AdminPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [currentView, setCurrentView] = useState<'dashboard' | 'caso'>('dashboard');
-  const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
+  const [currentView, setCurrentView] = useState<'dashboard' | 'caso'>(() => (casoDesdeUrl(searchParams) != null ? 'caso' : 'dashboard'));
+  const [selectedCaseId, setSelectedCaseId] = useState<number | null>(() => casoDesdeUrl(searchParams));
   const usuario = useUsuarioSesion();
   const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
   const [toast, setToast] = useState<Toast | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  // El ?caso= ya se aplicó al estado inicial arriba; se limpia de la URL acá
+  // para que "atrás" no lo vuelva a abrir.
+  useEffect(() => {
+    if (searchParams.get('caso')) router.replace('/admin');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Toast auto-cierre
   useEffect(() => {
@@ -246,12 +261,6 @@ export default function AdminPage() {
     setCurrentView('caso');
   };
 
-  const handleLogout = () => {
-    clearSession();
-    queryClient.clear();
-    router.push('/admin/login');
-  };
-
   const handleCrudSave = (r: CrudResultado) => {
     setModalError(null);
     if (modal.tipo === 'alta') mutCrear.mutate(r);
@@ -264,29 +273,16 @@ export default function AdminPage() {
   return (
     <div className="admin-shell">
       {/* Cabecera Institucional Superior */}
-      <header className="admin-header">
-        <div className="header-left">
-          <span className="header-brand">Caries Urbanas</span>
-          <span className="header-tag">Admin</span>
-          {esDemo() && <span className="header-tag header-tag-demo">Modo demo</span>}
-        </div>
-
-        <div className="header-summary">
-          <span>Total: <strong>{cargandoListado ? '…' : totalActivos}</strong></span>
-          <span className="sep">·</span>
-          <span>Santa Fe</span>
-        </div>
-
-        <div className="header-right">
-          <span className="header-user">
-            <strong>{usuario?.nombre ?? '—'}</strong>
-            {usuario?.rol && <span style={{ marginLeft: 6, color: 'var(--text-muted)' }}>({usuario.rol})</span>}
-          </span>
-          <button type="button" onClick={handleLogout} className="header-logout-btn">
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
+      <AdminHeader
+        activeSection="panel"
+        centro={
+          <>
+            <span>Total: <strong>{cargandoListado ? '…' : totalActivos}</strong></span>
+            <span className="sep">·</span>
+            <span>Santa Fe</span>
+          </>
+        }
+      />
 
       {/* Contenedor Central Dinámico según la vista activa */}
       <main className="admin-main">
