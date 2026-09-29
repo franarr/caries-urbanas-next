@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-admin';
 import { dentroDeSantaFe } from '@/lib/api-admin';
+import { detectarCambiosRelevamiento, validarChip } from '@/lib/relevamiento-form';
 import { MapaSelectorPin, type Coordenada } from './MapaSelectorPin';
 
 /** Lo que el modal entrega al guardar. Solo lo que cambió respecto del inicial. */
@@ -33,16 +34,6 @@ const PATRIMONIO_TIPO_LABEL: Record<string, string> = {
   integral: 'Protección integral',
   monumento: 'Monumento',
 };
-
-/** Valida y arma la lista con el chip nuevo. `{}` significa "nada que agregar" (draft vacío). */
-function validarChip(draft: string, values: string[], maxLen: number, label: string): { next?: string[]; error?: string } {
-  const v = draft.trim();
-  if (!v) return {};
-  if (v.length > maxLen) return { error: `"${v}" supera los ${maxLen} caracteres permitidos para ${label}.` };
-  if (values.includes(v)) return { error: `"${v}" ya está en la lista de ${label}.` };
-  if (values.length >= 50) return { error: `Ya llegaste al máximo de 50 valores en ${label}.` };
-  return { next: [...values, v] };
-}
 
 interface ChipListFieldProps {
   label: string;
@@ -184,31 +175,19 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
     }
 
     // Solo campos que cambiaron: un PATCH con el objeto entero es 400 (§3).
-    const limpiar = (v: string) => v.trim();
-    const campos: EditarRelevamientoDto = {};
-    const inicial = {
-      nombre: initialData?.nombre ?? '',
-      direccion: initialData?.direccion ?? '',
-      descripcion: initialData?.descripcion ?? '',
-      manzana: initialData?.manzana ?? '',
-    };
-    const actual = { nombre: limpiar(nombre), direccion: limpiar(direccion), descripcion: limpiar(descripcion), manzana: limpiar(manzana) };
-    for (const k of ['nombre', 'direccion', 'descripcion', 'manzana'] as const) {
-      if (mode === 'add' ? actual[k] !== '' : actual[k] !== inicial[k]) campos[k] = actual[k] === '' ? null : actual[k];
-    }
-
-    const numOrNull = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
-    const setsIguales = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-
-    if (mode === 'edit') {
-      if (patrimonio !== (initialData?.patrimonio ?? false)) campos.patrimonio = patrimonio;
-      if (patrimonioTipo !== (initialData?.patrimonio_tipo ?? 'ninguno')) campos.patrimonio_tipo = patrimonioTipo;
-      if (numOrNull(superficieTerreno) !== numOrNull(initialData?.superficie_terreno_m2 ?? '')) campos.superficie_terreno_m2 = numOrNull(superficieTerreno);
-      if (numOrNull(supConstruida) !== numOrNull(initialData?.sup_construida_m2 ?? '')) campos.sup_construida_m2 = numOrNull(supConstruida);
-      if (numOrNull(planoAnio) !== (initialData?.plano_registrado_anio ?? null)) campos.plano_registrado_anio = numOrNull(planoAnio);
-      if (!setsIguales(padronesFinal, initialData?.padrones ?? [])) campos.padrones = padronesFinal;
-      if (!setsIguales(partidasFinal, initialData?.partidas ?? [])) campos.partidas = partidasFinal;
-    }
+    const campos = detectarCambiosRelevamiento(mode, initialData, {
+      nombre,
+      direccion,
+      descripcion,
+      manzana,
+      patrimonio,
+      patrimonioTipo,
+      superficieTerreno,
+      supConstruida,
+      planoAnio,
+      padronesFinal,
+      partidasFinal,
+    });
 
     const geoCambio =
       mode === 'add' ||

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { RelevamientoResumen } from '@/lib/api-admin';
+import { RelevamientoResumen, pendientesLabel as calcPendientesLabel } from '@/lib/api-admin';
 
 // Worker para Turbopack
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -182,7 +182,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
           const tipo: string = props?.tipo || 'carie';
           const patrimonio: boolean = props?.patrimonio === true || props?.patrimonio === 'true';
           const pendientes = Number(props?.pendientes) || 0;
-          const pendientesLabel = pendientes === 1 ? 'Falta 1' : `Faltan ${pendientes}`;
+          const pendientesLabel = calcPendientesLabel(pendientes);
 
           const headerColor = tipoColor(tipo);
           const label = estadoLabel(tipo, patrimonio);

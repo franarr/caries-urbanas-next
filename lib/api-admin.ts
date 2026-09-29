@@ -549,3 +549,27 @@ export function formatearPorcentaje(valor: string | null | undefined): string {
   if (Number.isNaN(n)) return valor;
   return `${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
 }
+
+/**
+ * Texto "Falta 1" / "Faltan N" para un contador de pendientes. Sin `unidad`
+ * reproduce el formato de mapa/dashboard; con `unidad` agrega el sustantivo
+ * (formato de la ficha, ej. "Falta 1 dato" / "Faltan 3 datos").
+ */
+export function pendientesLabel(n: number, unidad?: { singular: string; plural: string }): string {
+  if (unidad) return n === 1 ? `Falta 1 ${unidad.singular}` : `Faltan ${n} ${unidad.plural}`;
+  return n === 1 ? 'Falta 1' : `Faltan ${n}`;
+}
+
+const CAMPO_PENDIENTE_LABEL: Record<string, string> = {
+  partida: 'Partida inmobiliaria',
+  padron: 'Padrón municipal',
+  titulares: 'Titulares',
+  direccion: 'Dirección',
+};
+
+/** Label legible de un campo pendiente; sin entrada conocida, capitaliza y cambia `_` por espacios. */
+export function campoPendienteLabel(campo: string): string {
+  if (CAMPO_PENDIENTE_LABEL[campo]) return CAMPO_PENDIENTE_LABEL[campo];
+  const legible = campo.replace(/_/g, ' ');
+  return legible.charAt(0).toUpperCase() + legible.slice(1);
+}
