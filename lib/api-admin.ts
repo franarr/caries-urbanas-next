@@ -14,11 +14,16 @@ import {
   DEMO_HABILITADO,
   DEMO_TOKEN,
   catalogosDemo,
+  crearProyectoDemo,
   denunciasDemo,
+  desvincularProyectoDemo,
+  editarProyectoDemo,
   editarRelevamientoDemo,
   fichaDemo,
   marcarDatoPendienteDemo,
+  proyectosDemo,
   relevamientosDemo,
+  vincularProyectoDemo,
 } from './api-admin-demo';
 
 export { getToken, setToken, clearSession, getUser, setUser, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
@@ -260,11 +265,18 @@ export interface DatoPendiente {
 
 export interface Proyecto {
   id: number;
-  numero_expediente: string;
+  numero_expediente: string | null;
   titulo: string;
   estado: string;
   numero_resolucion: string | null;
   fecha_presentacion: string | null;
+}
+
+/** Forma completa de `GET /admin/proyectos` (§8.13): trae además la nota y todas las caries que cubre. */
+export interface ProyectoCatalogo extends Proyecto {
+  nota: string | null;
+  relevamientos: number[];
+  actualizado_en: string;
 }
 
 export interface TitularidadCalidad {
@@ -425,6 +437,49 @@ export function marcarDatoPendiente(id: number, campo: CampoPendiente, dto: Marc
 export function refrescarAgregados(): void {
   void apiAdmin<{ refrescado: boolean }>('/admin/relevamientos/agregados/refrescar', { method: 'POST' })
     .catch(() => undefined);
+}
+
+// ─── Proyectos de ordenanza / "expedientes" (§8.13) ─────
+/** Cualquier rol. Un proyecto puede cubrir varias caries: `relevamientos` trae sus IDs. */
+export function fetchProyectos(): Promise<ProyectoCatalogo[]> {
+  if (esDemo()) return proyectosDemo();
+  return apiAdmin<ProyectoCatalogo[]>('/admin/proyectos');
+}
+
+export interface CrearEditarProyectoDto {
+  numero_expediente?: string;
+  titulo?: string;
+  estado?: string;
+  numero_resolucion?: string;
+  fecha_presentacion?: string;
+  nota?: string;
+}
+
+/** Rol admin o tecnico. `numero_expediente` repetido → 409 (ErrorApi). */
+export function crearProyecto(dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
+  if (esDemo()) return crearProyectoDemo(dto);
+  return apiAdmin<ProyectoCatalogo>('/admin/proyectos', { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/** Rol admin o tecnico. Edita el proyecto en sí: si cubre varias caries, el cambio se ve en todas. */
+export function editarProyecto(id: number, dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
+  if (esDemo()) return editarProyectoDemo(id, dto);
+  return apiAdmin<ProyectoCatalogo>(`/admin/proyectos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+/** Rol admin o tecnico. Vincular un proyecto existente a esta carie. Ya vinculado → 409. */
+export function vincularProyecto(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
+  if (esDemo()) return vincularProyectoDemo(relevamientoId, proyectoId);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/proyectos`, {
+    method: 'POST',
+    body: JSON.stringify({ proyecto_id: proyectoId }),
+  });
+}
+
+/** Rol admin o tecnico. Quita el vínculo; el proyecto sigue existiendo. No vinculado → 404. */
+export function desvincularProyecto(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
+  if (esDemo()) return desvincularProyectoDemo(relevamientoId, proyectoId);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/proyectos/${proyectoId}`, { method: 'DELETE' });
 }
 
 // ─── Denuncias ──────────────────────────────────────────
