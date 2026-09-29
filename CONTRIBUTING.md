@@ -38,6 +38,7 @@ feat/xxx, fix/xxx  →  PR  →  staging  →  (cuando está probado)  →  PR  
 - Antes de abrir un PR, revisar que el **base branch** sea el correcto (`staging`, no `main`). Este fue justamente el error que tuvimos con el PR de `feat/edicion-caso`, que se mergeó contra la rama equivocada y no llegó a producción hasta corregirlo a mano.
 - `staging` puede tener commits "en preparación" que todavía no están 100% probados — está bien, para eso existe. `main` no.
 - Si `staging` tiene código roto, se arregla con un `fix/` normal (PR a `staging`), no se parchea directo.
+- Antes de abrir un PR, correr `npm test` (ver `TESTING.md`) además de `tsc`, `lint` y `build`.
 
 ## Deploy de staging (recomendado)
 

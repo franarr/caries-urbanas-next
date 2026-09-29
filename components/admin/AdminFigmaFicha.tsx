@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import {
+  campoPendienteLabel,
   estadoInfo,
   formatearFechaDate,
   formatearFechaHora,
@@ -10,13 +11,17 @@ import {
   formatearPorcentaje,
   mensajeDeError,
   motivoBajaLabel,
+  pendientesLabel,
   type CampoPendiente,
   type Contacto,
+  type CrearEditarProyectoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
+  type ProyectoCatalogo,
   type Titular,
 } from '@/lib/api-admin';
 import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
+import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -32,6 +37,14 @@ interface AdminFigmaFichaProps {
   onCambiarEstado: () => void;
   onReintentar: () => void;
   onMarcarDato: (id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto) => Promise<unknown>;
+  proyectosCatalogo: ProyectoCatalogo[] | undefined;
+  onVincularProyecto: (proyectoId: number) => Promise<unknown>;
+  onDesvincularProyecto: (proyectoId: number) => void;
+  onCrearProyecto: (dto: CrearEditarProyectoDto) => Promise<unknown>;
+  onEditarProyecto: (id: number, dto: CrearEditarProyectoDto) => Promise<unknown>;
+  vinculandoProyecto: boolean;
+  creandoProyecto: boolean;
+  editandoProyecto: boolean;
 }
 
 const TIPO_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -65,18 +78,6 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 };
 
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
-
-const CAMPO_PENDIENTE_LABEL: Record<string, string> = {
-  partida: 'Partida inmobiliaria',
-  padron: 'Padrón municipal',
-  titulares: 'Titulares',
-  direccion: 'Dirección',
-};
-
-function formatCampoPendiente(campo: string): string {
-  const legible = campo.replace(/_/g, ' ');
-  return legible.charAt(0).toUpperCase() + legible.slice(1);
-}
 
 const pill = (bg: string, color: string): React.CSSProperties => ({
   display: 'inline-flex',
@@ -129,6 +130,14 @@ export function AdminFigmaFicha({
   onCambiarEstado,
   onReintentar,
   onMarcarDato,
+  proyectosCatalogo,
+  onVincularProyecto,
+  onDesvincularProyecto,
+  onCrearProyecto,
+  onEditarProyecto,
+  vinculandoProyecto,
+  creandoProyecto,
+  editandoProyecto,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -238,7 +247,7 @@ export function AdminFigmaFicha({
           </span>
           {pendientes.length > 0 && (
             <span style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', padding: '4px 8px', borderRadius: '4px', border: '1px solid #fde68a' }}>
-              {pendientes.length === 1 ? 'Falta 1 dato' : `Faltan ${pendientes.length} datos`}
+              {pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}
             </span>
           )}
         </div>
@@ -343,7 +352,7 @@ export function AdminFigmaFicha({
                           key={p.campo}
                           campo={p.campo}
                           dato={p}
-                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          label={campoPendienteLabel(p.campo)}
                           puedeEscribir={puedeEscribir}
                           accionAbierta={campoAbierto?.campo === p.campo ? campoAbierto.accion : null}
                           onAbrir={(accion) => setCampoAbierto({ campo: p.campo, accion })}
@@ -362,7 +371,7 @@ export function AdminFigmaFicha({
                           key={p.campo}
                           campo={p.campo}
                           dato={p}
-                          label={CAMPO_PENDIENTE_LABEL[p.campo] ?? formatCampoPendiente(p.campo)}
+                          label={campoPendienteLabel(p.campo)}
                           puedeEscribir={puedeEscribir}
                           onMarcar={(campo, dto) => onMarcarDato(ficha.id, campo, dto)}
                         />
@@ -461,27 +470,18 @@ export function AdminFigmaFicha({
               )}
 
               {activeTab === 'expedientes' && (
-                <div className="case-card">
-                  <span className="card-heading">Proyectos y expedientes</span>
-                  {ficha.proyectos.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '12px 0' }}>
-                      Sin expedientes asociados.
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {ficha.proyectos.map((p) => (
-                        <div key={p.id} style={{ padding: '10px 12px', background: '#f9fafb', borderRadius: 6, border: '1px solid #f0f0f2' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                            <span>{p.numero_expediente}</span>
-                            <span>{p.numero_resolucion ? `Res. ${p.numero_resolucion}` : p.estado}</span>
-                          </div>
-                          <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 2 }}>{p.titulo}</div>
-                          {p.numero_resolucion && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.estado}</div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <AdminExpedientesPanel
+                  proyectos={ficha.proyectos}
+                  catalogo={proyectosCatalogo}
+                  puedeEscribir={puedeEscribir}
+                  onVincular={onVincularProyecto}
+                  onDesvincular={onDesvincularProyecto}
+                  onCrear={onCrearProyecto}
+                  onEditar={onEditarProyecto}
+                  vinculando={vinculandoProyecto}
+                  creando={creandoProyecto}
+                  editando={editandoProyecto}
+                />
               )}
 
               {/* Cronología real: historial de estados */}
