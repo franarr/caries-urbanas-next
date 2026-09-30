@@ -13,6 +13,8 @@ npm run test:watch  # modo watch mientras desarrollás
 
 Reglas de negocio de un panel admin-demo (Caries Urbanas): el conteo y las etiquetas de "datos pendientes", la validación de padrones/partidas, qué campos manda el PATCH de edición de un caso (incluida la coherencia patrimonio/patrimonio_tipo), y los simuladores del modo demo (editar, marcar/deshacer un dato pendiente). Son reglas fáciles de romper sin querer en un refactor y caras de volver a probar a mano en las 3 superficies que las usan (mapa, dashboard, ficha).
 
+Navegación del panel (`lib/admin-nav.ts`, `lib/filtros-listado.ts`): cómo se leen `?caso=` y `?tab=` de la URL (qué valores son válidos y qué cae en el listado o en la pestaña `datos`), cómo se arma la URL, y que cambiar un filtro del listado vuelve a la primera página mientras que cambiar solo la página no.
+
 Explícitamente afuera: componentes (se prueban a mano en el navegador), el cliente HTTP real (`apiAdmin`/`fetch` y las ramas no-demo), y E2E.
 
 **Gap conocido:** los simuladores demo de proyectos/expedientes (`ProyectoCatalogo`, `crearProyecto`, `vincularProyecto`, `desvincularProyecto`, el 409 por número de expediente repetido) todavía no tienen tests: ese código vive solo en la rama `feat/expedientes`, sin mergear a `staging`. Agregar esos tests cuando se mergee.
