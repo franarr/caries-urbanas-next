@@ -8,20 +8,18 @@ import {
   formatearFechaDate,
   formatearFechaHora,
   formatearM2,
-  formatearPorcentaje,
   mensajeDeError,
   motivoBajaLabel,
   pendientesLabel,
   type CampoPendiente,
-  type Contacto,
   type CrearEditarProyectoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
   type ProyectoCatalogo,
-  type Titular,
 } from '@/lib/api-admin';
 import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
 import { AdminExpedientesPanel } from './AdminExpedientesPanel';
+import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -45,29 +43,13 @@ interface AdminFigmaFichaProps {
   vinculandoProyecto: boolean;
   creandoProyecto: boolean;
   editandoProyecto: boolean;
+  titularidad: AccionesTitularidad;
 }
 
 const TIPO_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   carie: { label: 'Carie urbana', color: '#B5451B', bg: 'rgba(181,69,27,0.08)' },
   vacancia: { label: 'Vacancia', color: '#4b5563', bg: '#f3f4f6' },
 };
-
-const FUENTE_LABEL: Record<string, string> = {
-  provincial_scit: 'Registro provincial (SCIT)',
-  municipal: 'Registro municipal',
-  relevamiento_propio: 'Relevamiento propio',
-  vecino: 'Aporte vecinal',
-  otro: 'Otra fuente',
-};
-
-const ROL_TITULAR_LABEL: Record<string, string> = {
-  titular: 'Titular',
-  condomino: 'Condómino',
-  sucesion: 'Sucesión',
-  otro: 'Otro',
-};
-
-const TIPO_TITULAR_LABEL: Record<string, string> = { fisica: 'Persona física', juridica: 'Persona jurídica', estatal: 'Estatal' };
 
 const PATRIMONIO_LABEL: Record<string, string> = {
   ninguno: 'No catalogado',
@@ -91,34 +73,6 @@ const pill = (bg: string, color: string): React.CSSProperties => ({
   whiteSpace: 'nowrap',
 });
 
-function agruparPorFuente(titulares: Titular[]): { fuente: string; titulares: Titular[] }[] {
-  // Ya vienen ordenados por precedencia de fuente; se respeta el orden de llegada.
-  const grupos: { fuente: string; titulares: Titular[] }[] = [];
-  for (const t of titulares) {
-    const g = grupos.find((x) => x.fuente === t.fuente);
-    if (g) g.titulares.push(t);
-    else grupos.push({ fuente: t.fuente, titulares: [t] });
-  }
-  return grupos;
-}
-
-function ContactoItem({ c }: { c: Contacto }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: '12.5px' }}>
-      <div>
-        <div style={{ fontWeight: 600 }}>{c.nombre}</div>
-        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-          {c.vinculo}{c.nota ? ` · ${c.nota}` : ''}
-        </div>
-      </div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, textAlign: 'right' }}>
-        <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{c.tipo}</div>
-        {c.valor}
-      </div>
-    </div>
-  );
-}
-
 export function AdminFigmaFicha({
   resumen,
   ficha,
@@ -138,6 +92,7 @@ export function AdminFigmaFicha({
   vinculandoProyecto,
   creandoProyecto,
   editandoProyecto,
+  titularidad,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -192,8 +147,6 @@ export function AdminFigmaFicha({
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
   const tieneTitulares = ficha ? 'titulares' in ficha : false;
-  const grupos = ficha?.titulares ? agruparPorFuente(ficha.titulares) : [];
-  const calidadPor = (fuente: string) => ficha?.titularidad_calidad?.find((c) => c.fuente === fuente);
 
   return (
     <div className="case-view">
@@ -382,91 +335,20 @@ export function AdminFigmaFicha({
               )}
 
               {activeTab === 'titulares' && (
-                <div className="case-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <span className="card-heading" style={{ border: 'none', padding: 0 }}>Titularidad</span>
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Acceso auditado · Ley 25.326</span>
+                // La UI de titulares es solo para admin/tecnico; `lectura` ni siquiera recibe las claves (§8.3).
+                tieneTitulares && puedeEscribir && ficha.titulares && ficha.contactos ? (
+                  <AdminTitularidadPanel
+                    titulares={ficha.titulares}
+                    contactos={ficha.contactos}
+                    calidad={ficha.titularidad_calidad}
+                    acciones={titularidad}
+                  />
+                ) : (
+                  <div className="case-card">
+                    <span className="card-heading">Titularidad</span>
+                    <div className="tit-empty">Tu rol no accede a los datos de titulares y contactos.</div>
                   </div>
-
-                  {!tieneTitulares && (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '12px 0' }}>
-                      Tu rol no accede a los datos de titulares y contactos.
-                    </div>
-                  )}
-
-                  {tieneTitulares && grupos.length === 0 && (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '12px 0' }}>
-                      Sin titulares registrados para este inmueble.
-                    </div>
-                  )}
-
-                  {grupos.map((g) => {
-                    const calidad = calidadPor(g.fuente);
-                    const revisar = calidad && (!calidad.suma_valida || !calidad.porcentajes_validos);
-                    return (
-                      <div key={g.fuente} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          <span>{FUENTE_LABEL[g.fuente] ?? g.fuente}</span>
-                          {calidad && (
-                            <span style={{ fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: revisar ? '#b91c1c' : 'var(--text-muted)' }}>
-                              {revisar ? '⚠ Revisar · ' : ''}suma {formatearPorcentaje(calidad.suma_porcentaje)}
-                            </span>
-                          )}
-                        </div>
-                        {g.titulares.map((t) => {
-                          const fallecido = t.estado_supervivencia === 'fallecido';
-                          const alerta = fallecido || !t.porcentaje_valido;
-                          return (
-                            <div
-                              key={`${g.fuente}-${t.titular_id}`}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: 12,
-                                padding: '10px 12px',
-                                background: alerta ? '#fff8f6' : '#f9fafb',
-                                borderRadius: '6px',
-                                border: `1px solid ${alerta ? 'rgba(181,69,27,0.2)' : '#f0f0f2'}`,
-                              }}
-                            >
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 600, fontSize: '12.5px', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                                  {t.nombre}
-                                  {fallecido && <span style={pill('rgba(181,69,27,0.12)', '#B5451B')}>Fallecido · sucesión</span>}
-                                  {t.estado_supervivencia === 'desconocido' && <span style={pill('#f3f4f6', '#6b7280')}>Supervivencia desconocida</span>}
-                                </div>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
-                                  {t.dni ? `DNI ${t.dni}` : t.cuit ? `CUIT ${t.cuit}` : 'Sin documento'}
-                                  {t.dni && t.cuit ? ` · CUIT ${t.cuit}` : ''}
-                                  {' · '}{ROL_TITULAR_LABEL[t.rol] ?? t.rol}
-                                  {' · '}{TIPO_TITULAR_LABEL[t.tipo] ?? t.tipo}
-                                </div>
-                                {t.domicilio_fiscal && (
-                                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Dom. fiscal: {t.domicilio_fiscal}</div>
-                                )}
-                              </div>
-                              <div style={{ fontWeight: 700, fontSize: '13px', color: t.porcentaje_valido ? 'var(--text)' : '#b91c1c', flexShrink: 0 }}>
-                                {formatearPorcentaje(t.porcentaje)}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-
-                  {tieneTitulares && (
-                    <div style={{ marginTop: 6 }}>
-                      <span className="card-heading" style={{ display: 'block' }}>Contactos ({ficha.contactos?.length ?? 0})</span>
-                      {ficha.contactos && ficha.contactos.length > 0 ? (
-                        ficha.contactos.map((c) => <ContactoItem key={c.id} c={c} />)
-                      ) : (
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', paddingTop: 8 }}>Sin contactos registrados.</div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                )
               )}
 
               {activeTab === 'expedientes' && (
