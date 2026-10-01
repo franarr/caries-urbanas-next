@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { keyFicha, parseCasoParam, parseTabParam, urlAdmin } from './admin-nav';
+
+describe('parseCasoParam', () => {
+  it('un entero positivo es el id del caso', () => {
+    expect(parseCasoParam('27')).toBe(27);
+    expect(parseCasoParam('1')).toBe(1);
+  });
+
+  it('sin parámetro no hay caso', () => {
+    expect(parseCasoParam(null)).toBeNull();
+    expect(parseCasoParam(undefined)).toBeNull();
+    expect(parseCasoParam('')).toBeNull();
+  });
+
+  it('texto, cero, negativos y decimales no son un caso', () => {
+    expect(parseCasoParam('abc')).toBeNull();
+    expect(parseCasoParam('0')).toBeNull();
+    expect(parseCasoParam('-3')).toBeNull();
+    expect(parseCasoParam('2.5')).toBeNull();
+  });
+
+  it('número con texto de más, ceros a la izquierda o notación científica no son un caso', () => {
+    expect(parseCasoParam('27abc')).toBeNull();
+    expect(parseCasoParam('027')).toBeNull();
+    expect(parseCasoParam('1e3')).toBeNull();
+    expect(parseCasoParam(' 27')).toBeNull();
+  });
+
+  it('un número más grande que un entero seguro no es un caso', () => {
+    expect(parseCasoParam('99999999999999999999')).toBeNull();
+  });
+});
+
+describe('parseTabParam', () => {
+  it('reconoce las tres pestañas', () => {
+    expect(parseTabParam('datos')).toBe('datos');
+    expect(parseTabParam('titularidad')).toBe('titularidad');
+    expect(parseTabParam('expedientes')).toBe('expedientes');
+  });
+
+  it('una pestaña ausente o desconocida cae en `datos`', () => {
+    expect(parseTabParam(null)).toBe('datos');
+    expect(parseTabParam(undefined)).toBe('datos');
+    expect(parseTabParam('titulares')).toBe('datos');
+    expect(parseTabParam('')).toBe('datos');
+  });
+});
+
+describe('urlAdmin', () => {
+  it('sin caso es el listado', () => {
+    expect(urlAdmin()).toBe('/admin');
+    expect(urlAdmin({ caso: null })).toBe('/admin');
+  });
+
+  it('con caso agrega ?caso=', () => {
+    expect(urlAdmin({ caso: 27 })).toBe('/admin?caso=27');
+  });
+
+  it('la pestaña viaja en &tab= y `datos` se omite', () => {
+    expect(urlAdmin({ caso: 27, tab: 'titularidad' })).toBe('/admin?caso=27&tab=titularidad');
+    expect(urlAdmin({ caso: 27, tab: 'expedientes' })).toBe('/admin?caso=27&tab=expedientes');
+    expect(urlAdmin({ caso: 27, tab: 'datos' })).toBe('/admin?caso=27');
+  });
+
+  it('una pestaña sin caso se ignora', () => {
+    expect(urlAdmin({ tab: 'titularidad' })).toBe('/admin');
+  });
+
+  it('lo que genera urlAdmin se lee igual con los parsers', () => {
+    const url = new URL(urlAdmin({ caso: 27, tab: 'titularidad' }), 'http://localhost');
+    expect(parseCasoParam(url.searchParams.get('caso'))).toBe(27);
+    expect(parseTabParam(url.searchParams.get('tab'))).toBe('titularidad');
+  });
+});
+
+describe('keyFicha', () => {
+  it('es estable por id', () => {
+    expect(keyFicha(27)).toEqual(['admin-ficha', 27]);
+  });
+});

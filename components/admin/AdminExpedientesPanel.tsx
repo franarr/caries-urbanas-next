@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { formatearFechaDate, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
 import { AdminProyectoModal } from './AdminProyectoModal';
+import { AdminRowMenu } from './AdminRowMenu';
 import { AdminVincularProyectoModal } from './AdminVincularProyectoModal';
 
 interface AdminExpedientesPanelProps {
@@ -23,38 +24,6 @@ type ModalState =
   | { tipo: 'vincular' }
   | { tipo: 'crear' }
   | { tipo: 'editar'; proyecto: Proyecto };
-
-function RowMenu({ onEditar, onDesvincular }: { onEditar: () => void; onDesvincular: () => void }) {
-  const [abierto, setAbierto] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!abierto) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [abierto]);
-
-  return (
-    <div className="row-menu" ref={ref}>
-      <button type="button" className="row-menu-btn" aria-label="Más acciones" onClick={() => setAbierto((v) => !v)}>
-        ⋯
-      </button>
-      {abierto && (
-        <div className="row-menu-panel" role="menu">
-          <button type="button" className="row-menu-item" role="menuitem" onClick={() => { setAbierto(false); onEditar(); }}>
-            Editar
-          </button>
-          <button type="button" className="row-menu-item row-menu-item-danger" role="menuitem" onClick={() => { setAbierto(false); onDesvincular(); }}>
-            Desvincular
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function AdminExpedientesPanel({
   proyectos,
@@ -147,9 +116,11 @@ export function AdminExpedientesPanel({
                 <td>{formatearFechaDate(p.fecha_presentacion)}</td>
                 {puedeEscribir && (
                   <td className="exp-col-actions">
-                    <RowMenu
-                      onEditar={() => { setError(null); setModal({ tipo: 'editar', proyecto: p }); }}
-                      onDesvincular={() => onDesvincular(p.id)}
+                    <AdminRowMenu
+                      items={[
+                        { label: 'Editar', onClick: () => { setError(null); setModal({ tipo: 'editar', proyecto: p }); } },
+                        { label: 'Desvincular', onClick: () => onDesvincular(p.id), danger: true },
+                      ]}
                     />
                   </td>
                 )}

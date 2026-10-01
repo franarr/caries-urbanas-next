@@ -13,17 +13,27 @@ import { getToken, clearSession, setToken, setUser, type RolUsuario } from './se
 import {
   DEMO_HABILITADO,
   DEMO_TOKEN,
+  borrarContactoDemo,
+  buscarTitularesDemo,
   catalogosDemo,
+  contactoDenunciaDemo,
+  crearContactoDemo,
   crearProyectoDemo,
   denunciasDemo,
   desvincularProyectoDemo,
+  editarContactoDemo,
+  editarPersonaDemo,
   editarProyectoDemo,
   editarRelevamientoDemo,
+  editarVinculoDemo,
   fichaDemo,
   marcarDatoPendienteDemo,
+  moderarDenunciaDemo,
   proyectosDemo,
+  quitarVinculoDemo,
   relevamientosDemo,
   vincularProyectoDemo,
+  vincularTitularDemo,
 } from './api-admin-demo';
 
 export { getToken, setToken, clearSession, getUser, setUser, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
@@ -41,11 +51,14 @@ export class SesionVencida extends Error {
 export class ErrorApi extends Error {
   status: number;
   detalles: string[];
-  constructor(status: number, detalles: string[]) {
+  /** Solo en el 409 de "esa persona ya existe" (§8.14): el id de la persona existente. */
+  titularId?: number;
+  constructor(status: number, detalles: string[], titularId?: number) {
     super(detalles.join('. '));
     this.name = 'ErrorApi';
     this.status = status;
     this.detalles = detalles;
+    if (titularId !== undefined) this.titularId = titularId;
   }
 }
 
@@ -84,7 +97,8 @@ export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Pro
     const cuerpo = await respuesta.json().catch(() => ({}));
     // `message` puede ser string o string[]; `mensaje` aparece en 429 y 500.
     const detalle = cuerpo.message ?? cuerpo.mensaje ?? 'Error inesperado';
-    throw new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle]);
+    const titularId = typeof cuerpo.titular_id === 'number' ? cuerpo.titular_id : undefined;
+    throw new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle], titularId);
   }
 
   return respuesta.json() as Promise<T>;
@@ -222,6 +236,55 @@ export async function fetchTodosRelevamientos(): Promise<RelevamientoResumen[]> 
 }
 
 // ─── Ficha completa (auditado) ──────────────────────────
+export type TipoTitular = 'fisica' | 'juridica' | 'estatal';
+export type EstadoSupervivencia = 'en_vida' | 'fallecido' | 'desconocido';
+export type RolTitular = 'titular' | 'condomino' | 'sucesion' | 'otro';
+export type FuenteTitular = 'provincial_scit' | 'municipal' | 'relevamiento_propio' | 'vecino' | 'otro';
+export type VinculoContacto = 'titular' | 'familiar' | 'vecino' | 'vecinal' | 'otro';
+export type TipoContacto = 'telefono' | 'email' | 'domicilio';
+
+/** Orden de precedencia de fuentes (§8.3): el registro provincial siempre es el mejor dato. */
+export const FUENTES: { valor: FuenteTitular; label: string }[] = [
+  { valor: 'provincial_scit', label: 'Registro provincial (SCIT)' },
+  { valor: 'municipal', label: 'Registro municipal' },
+  { valor: 'relevamiento_propio', label: 'Relevamiento propio' },
+  { valor: 'vecino', label: 'Aporte vecinal' },
+  { valor: 'otro', label: 'Otra fuente' },
+];
+export const ROLES_TITULAR: { valor: RolTitular; label: string }[] = [
+  { valor: 'titular', label: 'Titular' },
+  { valor: 'condomino', label: 'Condómino' },
+  { valor: 'sucesion', label: 'Sucesión' },
+  { valor: 'otro', label: 'Otro' },
+];
+export const TIPOS_TITULAR: { valor: TipoTitular; label: string }[] = [
+  { valor: 'fisica', label: 'Persona física' },
+  { valor: 'juridica', label: 'Persona jurídica' },
+  { valor: 'estatal', label: 'Estatal' },
+];
+export const SUPERVIVENCIAS: { valor: EstadoSupervivencia; label: string }[] = [
+  { valor: 'en_vida', label: 'En vida' },
+  { valor: 'fallecido', label: 'Fallecido' },
+  { valor: 'desconocido', label: 'Desconocida' },
+];
+export const VINCULOS_CONTACTO: { valor: VinculoContacto; label: string }[] = [
+  { valor: 'titular', label: 'Titular' },
+  { valor: 'familiar', label: 'Familiar' },
+  { valor: 'vecino', label: 'Vecino' },
+  { valor: 'vecinal', label: 'Vecinal' },
+  { valor: 'otro', label: 'Otro' },
+];
+export const TIPOS_CONTACTO: { valor: TipoContacto; label: string }[] = [
+  { valor: 'telefono', label: 'Teléfono' },
+  { valor: 'email', label: 'Email' },
+  { valor: 'domicilio', label: 'Domicilio' },
+];
+
+/** Label legible de un valor de enum; sin coincidencia devuelve el valor tal cual. */
+export function labelDe(lista: { valor: string; label: string }[], valor: string | null | undefined): string {
+  return lista.find((x) => x.valor === valor)?.label ?? (valor ?? '');
+}
+
 export interface Titular {
   vinculo_id: number;
   titular_id: number;
@@ -231,7 +294,8 @@ export interface Titular {
   cuit: string | null;
   domicilio_fiscal: string | null;
   estado_supervivencia: string;
-  porcentaje: string;
+  /** null = el vínculo se cargó sin porcentaje (es opcional al vincular). */
+  porcentaje: string | null;
   porcentaje_valido: boolean;
   rol: string;
   fuente: string;
@@ -482,12 +546,130 @@ export function desvincularProyecto(relevamientoId: number, proyectoId: number):
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/proyectos/${proyectoId}`, { method: 'DELETE' });
 }
 
-// ─── Denuncias ──────────────────────────────────────────
+// ─── Titulares y contactos (§8.14, §8.15) ───────────────
+// Todo esto es dato personal: solo admin/tecnico y cada llamada queda en acceso_log.
+
+/** Persona tal como la devuelven la búsqueda y el PATCH de persona. */
+export interface PersonaTitular {
+  id: number;
+  nombre: string;
+  tipo: TipoTitular;
+  dni: string | null;
+  cuit: string | null;
+  domicilio_fiscal: string | null;
+  estado_supervivencia: EstadoSupervivencia;
+  relevamientos: number[];
+}
+
+export interface DatosPersonaNueva {
+  nombre: string;
+  tipo: TipoTitular;
+  dni?: string;
+  cuit?: string;
+  domicilio_fiscal?: string;
+  estado_supervivencia?: EstadoSupervivencia;
+}
+
+/** Exactamente uno de `titular_id` / `titular`. `fuente` es obligatoria; `rol` default `titular`. */
+export interface VincularTitularDto {
+  titular_id?: number;
+  titular?: DatosPersonaNueva;
+  porcentaje?: number;
+  rol?: RolTitular;
+  fuente: FuenteTitular;
+}
+
+export interface EditarVinculoDto {
+  porcentaje?: number;
+  rol?: RolTitular;
+  fuente?: FuenteTitular;
+}
+
+export interface EditarPersonaDto {
+  nombre?: string;
+  tipo?: TipoTitular;
+  dni?: string;
+  cuit?: string;
+  domicilio_fiscal?: string;
+  estado_supervivencia?: EstadoSupervivencia;
+}
+
+/** O `titular_id` (vinculado a ESTA carie) o `nombre`. En PATCH, `null` borra (salvo `vinculo`). */
+export interface CrearContactoDto {
+  titular_id?: number;
+  nombre?: string;
+  vinculo?: VinculoContacto;
+  tipo: TipoContacto;
+  valor: string;
+  nota?: string | null;
+}
+
+export interface EditarContactoDto {
+  nombre?: string;
+  vinculo?: VinculoContacto;
+  tipo?: TipoContacto;
+  valor?: string;
+  nota?: string | null;
+}
+
+/**
+ * Busca personas ya cargadas (3–100 caracteres). AUDITADO: cada persona devuelta
+ * deja una fila en acceso_log. Llamar solo al enviar la búsqueda, nunca por tecla.
+ */
+export function buscarTitulares(q: string): Promise<PersonaTitular[]> {
+  if (esDemo()) return buscarTitularesDemo(q);
+  return apiAdmin<PersonaTitular[]>(`/admin/titulares?q=${encodeURIComponent(q)}`);
+}
+
+/** 409 con `titularId` = la persona nueva ya existe; 409 sin `titularId` = ya vinculado con ese rol y fuente. */
+export function vincularTitular(relevamientoId: number, dto: VincularTitularDto): Promise<FichaCompleta> {
+  if (esDemo()) return vincularTitularDemo(relevamientoId, dto);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+export function editarVinculo(relevamientoId: number, vinculoId: number, dto: EditarVinculoDto): Promise<FichaCompleta> {
+  if (esDemo()) return editarVinculoDemo(relevamientoId, vinculoId, dto);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares/${vinculoId}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+/** Quita el vínculo; la persona y sus contactos quedan. */
+export function quitarVinculo(relevamientoId: number, vinculoId: number): Promise<FichaCompleta> {
+  if (esDemo()) return quitarVinculoDemo(relevamientoId, vinculoId);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares/${vinculoId}`, { method: 'DELETE' });
+}
+
+/** Cambia la persona en TODAS las caries donde figura. Devuelve la persona, no la ficha. */
+export function editarPersona(titularId: number, dto: EditarPersonaDto): Promise<PersonaTitular> {
+  if (esDemo()) return editarPersonaDemo(titularId, dto);
+  return apiAdmin<PersonaTitular>(`/admin/titulares/${titularId}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+export function crearContacto(relevamientoId: number, dto: CrearContactoDto): Promise<FichaCompleta> {
+  if (esDemo()) return crearContactoDemo(relevamientoId, dto);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+export function editarContacto(relevamientoId: number, contactoId: number, dto: EditarContactoDto): Promise<FichaCompleta> {
+  if (esDemo()) return editarContactoDemo(relevamientoId, contactoId, dto);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos/${contactoId}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+/** Borra de verdad; queda registrado en acceso_log. */
+export function borrarContacto(relevamientoId: number, contactoId: number): Promise<FichaCompleta> {
+  if (esDemo()) return borrarContactoDemo(relevamientoId, contactoId);
+  return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos/${contactoId}`, { method: 'DELETE' });
+}
+
+// ─── Denuncias (§8.9-8.11) ───────────────────────────────
+export type EstadoDenuncia = 'pendiente' | 'en_curso' | 'resuelta';
+export type TipoDenuncia = 'baldio' | 'casa_abandonada' | 'ambiental';
+export type OrigenDenuncia = 'web' | 'linea_0800';
+
 export interface Denuncia {
   id: number;
-  origen: string;
-  tipo: string;
-  estado: string;
+  origen: OrigenDenuncia;
+  tipo: TipoDenuncia;
+  estado: EstadoDenuncia;
   direccion: string | null;
   descripcion: string;
   lat: number | null;
@@ -504,8 +686,15 @@ export interface DenunciasResponse {
   items: Denuncia[];
 }
 
-export async function fetchDenuncias(params: { pagina?: number; tamanio?: number; estado?: string } = {}): Promise<DenunciasResponse> {
-  if (esDemo()) return denunciasDemo();
+export interface DenunciasParams {
+  pagina?: number;
+  tamanio?: number;
+  estado?: EstadoDenuncia;
+}
+
+/** Cualquier rol autenticado. Ordenadas por fecha descendente (§8.9). */
+export async function fetchDenuncias(params: DenunciasParams = {}): Promise<DenunciasResponse> {
+  if (esDemo()) return denunciasDemo(params);
 
   const query = new URLSearchParams();
   if (params.pagina) query.set('pagina', String(params.pagina));
@@ -513,6 +702,61 @@ export async function fetchDenuncias(params: { pagina?: number; tamanio?: number
   if (params.estado) query.set('estado', params.estado);
   const qs = query.toString();
   return apiAdmin<DenunciasResponse>(`/admin/denuncias${qs ? `?${qs}` : ''}`);
+}
+
+export const ESTADOS_DENUNCIA: { valor: EstadoDenuncia; label: string }[] = [
+  { valor: 'pendiente', label: 'Pendiente' },
+  { valor: 'en_curso', label: 'En curso' },
+  { valor: 'resuelta', label: 'Resuelta' },
+];
+
+export function estadoDenunciaLabel(estado: string): string {
+  return ESTADOS_DENUNCIA.find((e) => e.valor === estado)?.label ?? estado;
+}
+
+const TIPO_DENUNCIA_LABEL: Record<string, string> = {
+  baldio: 'Baldío',
+  casa_abandonada: 'Casa abandonada',
+  ambiental: 'Ambiental',
+};
+
+export function tipoDenunciaLabel(tipo: string): string {
+  return TIPO_DENUNCIA_LABEL[tipo] ?? tipo;
+}
+
+export const ORIGEN_DENUNCIA_LABEL: Record<string, string> = {
+  web: 'Formulario web',
+  linea_0800: 'Línea 0800',
+};
+
+export interface ModerarDenunciaDto {
+  estado?: EstadoDenuncia;
+  relevamiento_id?: number;
+}
+
+/**
+ * Rol admin o tecnico. Asociar una carie a una denuncia es moderación
+ * (§8.10). Un `relevamiento_id` inexistente viola una FK y sale `500`:
+ * validar contra el listado ya cargado antes de mandar.
+ */
+export function moderarDenuncia(id: number, dto: ModerarDenunciaDto): Promise<Denuncia> {
+  if (esDemo()) return moderarDenunciaDemo(id, dto);
+  return apiAdmin<Denuncia>(`/admin/denuncias/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+export interface ContactoDenuncia {
+  denuncia_id: number;
+  contacto_reportante: string;
+}
+
+/**
+ * Rol admin o tecnico (`lectura` → 403). Auditado: pedir solo al hacer clic
+ * en "ver contacto", nunca al cargar la grilla. No guardar el resultado en
+ * estado global ni en localStorage (§8.11).
+ */
+export function fetchContactoDenuncia(id: number): Promise<ContactoDenuncia> {
+  if (esDemo()) return contactoDenunciaDemo(id);
+  return apiAdmin<ContactoDenuncia>(`/admin/denuncias/${id}/contacto`);
 }
 
 // ─── Utilidades de presentación ─────────────────────────
