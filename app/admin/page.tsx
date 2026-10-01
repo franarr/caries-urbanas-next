@@ -1,18 +1,21 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  borrarContacto,
   cambiarEstado,
-  clearSession,
   corregirGeo,
+  crearContacto,
   crearProyecto,
   crearRelevamiento,
   desvincularProyecto,
+  editarContacto,
+  editarPersona,
   editarProyecto,
   editarRelevamiento,
-  esDemo,
+  editarVinculo,
   fetchCatalogos,
   fetchFichaCompleta,
   fetchProyectos,
@@ -21,21 +24,31 @@ import {
   marcarDatoPendiente,
   mensajeDeError,
   puedeEscribir,
+  quitarVinculo,
   refrescarAgregados,
   vincularProyecto,
+  vincularTitular,
   type CambiarEstadoDto,
   type CampoPendiente,
+  type CrearContactoDto,
   type CrearEditarProyectoDto,
+  type EditarContactoDto,
+  type EditarPersonaDto,
+  type EditarVinculoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
   type ProyectoCatalogo,
   type RelevamientoResumen,
+  type VincularTitularDto,
   useUsuarioSesion,
 } from '@/lib/api-admin';
+import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
 import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
 import { AdminCrudModal, type CrudResultado } from '@/components/admin/AdminCrudModal';
 import { AdminEstadoModal } from '@/components/admin/AdminEstadoModal';
+import { keyFicha, parseCasoParam, parseTabParam, urlAdmin, type TabFicha } from '@/lib/admin-nav';
+import { FILTROS_INICIALES, aplicarFiltros, type FiltrosListado } from '@/lib/filtros-listado';
 
 type Modal =
   | { tipo: 'ninguno' }
@@ -47,13 +60,35 @@ type Toast = { texto: string; error?: boolean; onDeshacer?: () => void };
 
 const KEY_LISTADO = ['admin-relevamientos'] as const;
 const KEY_PROYECTOS = ['admin-proyectos'] as const;
-const keyFicha = (id: number) => ['admin-ficha', id] as const;
 
+/**
+ * La ficha completa es una lectura auditada. Se guarda en memoria unos minutos
+ * (nunca en disco) para que "atrás" y "adelante" no la pidan de nuevo; abrir un
+ * caso con un clic sí la vuelve a pedir (ver `handleSelectCase`).
+ */
+const GC_FICHA_MS = 1000 * 60 * 5;
+
+// useSearchParams necesita un Suspense por encima (guía de Next: use-search-params).
 export default function AdminPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminPanel />
+    </Suspense>
+  );
+}
+
+function AdminPanel() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [currentView, setCurrentView] = useState<'dashboard' | 'caso'>('dashboard');
-  const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
+  // La vista sale de la URL: sin ?caso= es el listado, con ?caso=<id> es la ficha.
+  const casoId = parseCasoParam(searchParams.get('caso'));
+  const tab = parseTabParam(searchParams.get('tab'));
+  // Último caso abierto: sigue resaltado en el mapa al volver al listado.
+  const [ultimoCasoId, setUltimoCasoId] = useState<number | null>(casoId);
+  // ¿Se abrió la ficha desde el listado, dentro de la app? Decide si "volver" hace back() o replace().
+  const abiertoDesdeListado = useRef(false);
+  const [filtros, setFiltros] = useState<FiltrosListado>(FILTROS_INICIALES);
   const usuario = useUsuarioSesion();
   const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
   const [toast, setToast] = useState<Toast | null>(null);
@@ -89,14 +124,15 @@ export default function AdminPage() {
     staleTime: 1000 * 60 * 2,
   });
 
-  // Ficha completa: auditada. Se pide solo cuando una persona abre el caso,
-  // no se cachea entre aperturas ni se reintenta sola (§2.3).
+  // Ficha completa: auditada. Se pide solo cuando una persona abre el caso, sin
+  // reintentos ni revalidación (§2.3). Queda unos minutos en memoria para que
+  // atrás/adelante y el cambio de pestaña no generen otro acceso en la auditoría.
   const fichaQuery = useQuery({
-    queryKey: keyFicha(selectedCaseId ?? 0),
-    queryFn: () => fetchFichaCompleta(selectedCaseId!),
-    enabled: currentView === 'caso' && selectedCaseId != null,
+    queryKey: keyFicha(casoId ?? 0),
+    queryFn: () => fetchFichaCompleta(casoId!),
+    enabled: casoId != null,
     staleTime: Infinity,
-    gcTime: 0,
+    gcTime: GC_FICHA_MS,
     retry: false,
   });
 
@@ -123,8 +159,7 @@ export default function AdminPage() {
       setModal({ tipo: 'ninguno' });
       setToast({ texto: `Caso #${String(ficha.nro_relevamiento).padStart(4, '0')} creado en ${ficha.distrito ?? 'sin distrito'}.` });
       refrescarAgregados();
-      setSelectedCaseId(ficha.id);
-      setCurrentView('caso');
+      navegarACaso(ficha.id);
     },
     onError: (err) => setModalError(mensajeDeError(err)),
   });
@@ -175,7 +210,7 @@ export default function AdminPage() {
 
   // Sin onError: se usa desde modales que muestran el error inline, o desde el "Deshacer" del toast (que agrega su propio onError puntual).
   const mutVincularProyecto = useMutation({
-    mutationFn: ({ proyectoId }: { proyectoId: number }) => vincularProyecto(selectedCaseId!, proyectoId),
+    mutationFn: ({ proyectoId }: { proyectoId: number }) => vincularProyecto(casoId!, proyectoId),
     onSuccess: (ficha, { proyectoId }) => {
       aplicarFicha(ficha);
       actualizarRelevamientosDelProyecto(proyectoId, ficha.id, true);
@@ -184,7 +219,7 @@ export default function AdminPage() {
   });
 
   const mutDesvincularProyecto = useMutation({
-    mutationFn: ({ proyectoId }: { proyectoId: number }) => desvincularProyecto(selectedCaseId!, proyectoId),
+    mutationFn: ({ proyectoId }: { proyectoId: number }) => desvincularProyecto(casoId!, proyectoId),
     onSuccess: (ficha, { proyectoId }) => {
       aplicarFicha(ficha);
       actualizarRelevamientosDelProyecto(proyectoId, ficha.id, false);
@@ -199,7 +234,7 @@ export default function AdminPage() {
   const mutCrearProyecto = useMutation({
     mutationFn: async (dto: CrearEditarProyectoDto) => {
       const proyecto = await crearProyecto(dto);
-      const ficha = await vincularProyecto(selectedCaseId!, proyecto.id);
+      const ficha = await vincularProyecto(casoId!, proyecto.id);
       return { proyecto, ficha };
     },
     onSuccess: ({ proyecto, ficha }) => {
@@ -213,8 +248,8 @@ export default function AdminPage() {
     mutationFn: ({ id, dto }: { id: number; dto: CrearEditarProyectoDto }) => editarProyecto(id, dto),
     onSuccess: (proyecto, { id }) => {
       queryClient.setQueryData<ProyectoCatalogo[]>(KEY_PROYECTOS, (prev) => prev?.map((p) => (p.id === id ? proyecto : p)));
-      if (selectedCaseId != null) {
-        queryClient.setQueryData<FichaCompleta | undefined>(keyFicha(selectedCaseId), (prev) =>
+      if (casoId != null) {
+        queryClient.setQueryData<FichaCompleta | undefined>(keyFicha(casoId), (prev) =>
           prev
             ? {
                 ...prev,
@@ -235,22 +270,104 @@ export default function AdminPage() {
         );
       }
       // El proyecto puede estar en otras caries: esas fichas en caché quedan obsoletas.
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'admin-ficha' && q.queryKey[1] !== selectedCaseId });
+      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'admin-ficha' && q.queryKey[1] !== casoId });
       setToast({ texto: 'Expediente actualizado.' });
     },
   });
 
+  // ─── Titularidad y contactos (§8.14, §8.15) ────────────
+  // Sin onError: los modales muestran el error inline (mutateAsync + catch). Las que
+  // devuelven la ficha la pisan en cache: no se vuelve a pedir /completo (auditado).
+  const mutVincularTitular = useMutation({
+    mutationFn: (dto: VincularTitularDto) => vincularTitular(casoId!, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Titular vinculado.' }); },
+  });
+
+  const mutEditarVinculo = useMutation({
+    mutationFn: ({ vinculoId, dto }: { vinculoId: number; dto: EditarVinculoDto }) => editarVinculo(casoId!, vinculoId, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Vínculo actualizado.' }); },
+  });
+
+  const mutQuitarVinculo = useMutation({
+    mutationFn: (vinculoId: number) => quitarVinculo(casoId!, vinculoId),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Titular quitado del inmueble.' }); },
+  });
+
+  // Devuelve la persona, no la ficha: se parchea la ficha en cache en vez de volver a pedirla.
+  const mutEditarPersona = useMutation({
+    mutationFn: ({ titularId, dto }: { titularId: number; dto: EditarPersonaDto }) => editarPersona(titularId, dto),
+    onSuccess: (persona) => {
+      if (casoId != null) {
+        queryClient.setQueryData<FichaCompleta | undefined>(keyFicha(casoId), (prev) =>
+          prev
+            ? {
+                ...prev,
+                titulares: prev.titulares?.map((t) =>
+                  t.titular_id !== persona.id
+                    ? t
+                    : {
+                        ...t,
+                        nombre: persona.nombre,
+                        tipo: persona.tipo,
+                        dni: persona.dni,
+                        cuit: persona.cuit,
+                        domicilio_fiscal: persona.domicilio_fiscal,
+                        estado_supervivencia: persona.estado_supervivencia,
+                      },
+                ),
+                contactos: prev.contactos?.map((c) => (c.titular_id === persona.id ? { ...c, nombre: persona.nombre } : c)),
+              }
+            : prev,
+        );
+      }
+      setToast({ texto: 'Datos de la persona actualizados.' });
+    },
+  });
+
+  const mutCrearContacto = useMutation({
+    mutationFn: (dto: CrearContactoDto) => crearContacto(casoId!, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto agregado.' }); },
+  });
+
+  const mutEditarContacto = useMutation({
+    mutationFn: ({ id, dto }: { id: number; dto: EditarContactoDto }) => editarContacto(casoId!, id, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto actualizado.' }); },
+  });
+
+  const mutBorrarContacto = useMutation({
+    mutationFn: (id: number) => borrarContacto(casoId!, id),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto borrado.' }); },
+  });
+
   // ─── Handlers ─────────────────────────────────────────
-  const handleSelectCase = (id: number) => {
-    setSelectedCaseId(id);
-    setCurrentView('caso');
+  // `push`: abrir un caso queda en el historial, así "atrás" vuelve al listado.
+  const navegarACaso = (id: number) => {
+    abiertoDesdeListado.current = true;
+    setUltimoCasoId(id);
+    router.push(urlAdmin({ caso: id }));
   };
 
-  const handleLogout = () => {
-    clearSession();
-    queryClient.clear();
-    router.push('/admin/login');
+  // Abrir un caso con un clic es una apertura nueva y auditada: no se reutiliza
+  // una ficha vieja del cache. Atrás, adelante y las pestañas sí la reutilizan.
+  const handleSelectCase = (id: number) => {
+    queryClient.removeQueries({ queryKey: keyFicha(id), exact: true });
+    navegarACaso(id);
   };
+
+  // Desde el listado, volver es "atrás" (y "adelante" reabre la ficha). Con la
+  // ficha abierta por recarga o link directo no hay a dónde volver dentro de la
+  // app: se reemplaza la URL por el listado.
+  const handleVolver = () => {
+    if (abiertoDesdeListado.current) router.back();
+    else router.replace(urlAdmin());
+  };
+
+  // `replace`: cambiar de pestaña no llena el historial.
+  const handleTab = (nueva: TabFicha) => {
+    router.replace(urlAdmin({ caso: casoId, tab: nueva }), { scroll: false });
+  };
+
+  const handleFiltros = (parche: Partial<FiltrosListado>) => setFiltros((prev) => aplicarFiltros(prev, parche));
 
   const handleCrudSave = (r: CrudResultado) => {
     setModalError(null);
@@ -258,35 +375,25 @@ export default function AdminPage() {
     else if (modal.tipo === 'editar') mutEditar.mutate({ id: modal.ficha.id, r });
   };
 
-  const activeResumen = items.find((i) => i.id === selectedCaseId);
+  // Si "atrás" o "adelante" cambian el caso con un modal de la ficha abierto, el modal se cierra.
+  if ((modal.tipo === 'editar' || modal.tipo === 'estado') && modal.ficha.id !== casoId) setModal({ tipo: 'ninguno' });
+
+  const activeResumen = items.find((i) => i.id === casoId);
   const totalActivos = items.filter((i) => i.estado_registro !== 'eliminada').length;
 
   return (
     <div className="admin-shell">
       {/* Cabecera Institucional Superior */}
-      <header className="admin-header">
-        <div className="header-left">
-          <span className="header-brand">Caries Urbanas</span>
-          <span className="header-tag">Admin</span>
-          {esDemo() && <span className="header-tag header-tag-demo">Modo demo</span>}
-        </div>
-
-        <div className="header-summary">
-          <span>Total: <strong>{cargandoListado ? '…' : totalActivos}</strong></span>
-          <span className="sep">·</span>
-          <span>Santa Fe</span>
-        </div>
-
-        <div className="header-right">
-          <span className="header-user">
-            <strong>{usuario?.nombre ?? '—'}</strong>
-            {usuario?.rol && <span style={{ marginLeft: 6, color: 'var(--text-muted)' }}>({usuario.rol})</span>}
-          </span>
-          <button type="button" onClick={handleLogout} className="header-logout-btn">
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
+      <AdminHeader
+        activeSection="panel"
+        centro={
+          <>
+            <span>Total: <strong>{cargandoListado ? '…' : totalActivos}</strong></span>
+            <span className="sep">·</span>
+            <span>Santa Fe</span>
+          </>
+        }
+      />
 
       {/* Contenedor Central Dinámico según la vista activa */}
       <main className="admin-main">
@@ -297,20 +404,22 @@ export default function AdminPage() {
           </div>
         )}
 
-        {currentView === 'dashboard' && (
+        {casoId == null && (
           <div className="admin-view-fade">
             <AdminFigmaDashboard
               items={items}
               catalogos={catalogos}
               isLoading={cargandoListado}
-              selectedId={selectedCaseId}
+              selectedId={ultimoCasoId}
+              filtros={filtros}
+              onFiltros={handleFiltros}
               onSelectCase={handleSelectCase}
               onAddCase={escribe ? () => { setModalError(null); setModal({ tipo: 'alta' }); } : undefined}
             />
           </div>
         )}
 
-        {currentView === 'caso' && (
+        {casoId != null && (
           <div className="admin-view-fade">
             <AdminFigmaFicha
               resumen={activeResumen}
@@ -318,7 +427,9 @@ export default function AdminPage() {
               isLoading={fichaQuery.isLoading}
               error={fichaQuery.error}
               puedeEscribir={escribe}
-              onBack={() => setCurrentView('dashboard')}
+              tab={tab}
+              onTabChange={handleTab}
+              onBack={handleVolver}
               onEdit={() => { if (fichaQuery.data) { setModalError(null); setModal({ tipo: 'editar', ficha: fichaQuery.data }); } }}
               onCambiarEstado={() => fichaQuery.data && setModal({ tipo: 'estado', ficha: fichaQuery.data })}
               onReintentar={() => fichaQuery.refetch()}
@@ -331,6 +442,15 @@ export default function AdminPage() {
               vinculandoProyecto={mutVincularProyecto.isPending}
               creandoProyecto={mutCrearProyecto.isPending}
               editandoProyecto={mutEditarProyecto.isPending}
+              titularidad={{
+                onVincular: (dto) => mutVincularTitular.mutateAsync(dto),
+                onEditarVinculo: (vinculoId, dto) => mutEditarVinculo.mutateAsync({ vinculoId, dto }),
+                onEditarPersona: (titularId, dto) => mutEditarPersona.mutateAsync({ titularId, dto }),
+                onQuitar: (vinculoId) => mutQuitarVinculo.mutateAsync(vinculoId),
+                onCrearContacto: (dto) => mutCrearContacto.mutateAsync(dto),
+                onEditarContacto: (id, dto) => mutEditarContacto.mutateAsync({ id, dto }),
+                onBorrarContacto: (id) => mutBorrarContacto.mutateAsync(id),
+              }}
             />
           </div>
         )}

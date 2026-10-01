@@ -3,12 +3,17 @@
 import React, { useState, useRef } from 'react';
 import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
+import type { FiltrosListado } from '@/lib/filtros-listado';
 
 interface AdminFigmaDashboardProps {
   items: RelevamientoResumen[];
   catalogos: Catalogos | undefined;
   isLoading?: boolean;
   selectedId: number | null;
+  /** Filtros y página del listado: viven en el padre para conservarse al abrir una ficha y volver. */
+  filtros: FiltrosListado;
+  /** Aplica un parche; si cambia un filtro, la página vuelve a 1. */
+  onFiltros: (parche: Partial<FiltrosListado>) => void;
   onSelectCase: (id: number) => void;
   /** Ausente cuando el rol no puede escribir: no se muestra el FAB. */
   onAddCase?: () => void;
@@ -25,18 +30,22 @@ export function AdminFigmaDashboard({
   catalogos,
   isLoading = false,
   selectedId,
+  filtros,
+  onFiltros,
   onSelectCase,
   onAddCase,
 }: AdminFigmaDashboardProps) {
-  const [search, setSearch] = useState('');
-  const [selectedDistrito, setSelectedDistrito] = useState<string>('todos');
-  const [selectedTipo, setSelectedTipo] = useState<string>('todos');
-  const [selectedPatrimonio, setSelectedPatrimonio] = useState<string>('todos');
-  const [selectedVecinal, setSelectedVecinal] = useState<string>('todos');
-  const [selectedZona, setSelectedZona] = useState<string>('todos');
-  const [soloPendientes, setSoloPendientes] = useState(false);
-  const [mostrarBajas, setMostrarBajas] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const {
+    search,
+    distrito: selectedDistrito,
+    tipo: selectedTipo,
+    patrimonio: selectedPatrimonio,
+    vecinal: selectedVecinal,
+    zona: selectedZona,
+    soloPendientes,
+    mostrarBajas,
+    pagina: currentPage,
+  } = filtros;
   const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
   const pageSize = 20;
 
@@ -229,10 +238,7 @@ export function AdminFigmaDashboard({
               type="text"
               placeholder="Buscar por dirección o número de caso..."
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
+              onChange={(e) => onFiltros({ search: e.target.value })}
               className="clean-input"
             />
           </div>
@@ -243,12 +249,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip ${selectedTipo === 'todos' && selectedPatrimonio === 'todos' && !soloPendientes ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedTipo('todos');
-                  setSelectedPatrimonio('todos');
-                  setSoloPendientes(false);
-                  setCurrentPage(1);
-                }}
+                onClick={() => onFiltros({ tipo: 'todos', patrimonio: 'todos', soloPendientes: false })}
               >
                 Todos ({items.length})
               </button>
@@ -256,10 +257,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-carie ${selectedTipo === 'carie' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedTipo(selectedTipo === 'carie' ? 'todos' : 'carie');
-                  setCurrentPage(1);
-                }}
+                onClick={() => onFiltros({ tipo: selectedTipo === 'carie' ? 'todos' : 'carie' })}
               >
                 <span className="legend-dot" style={{ background: '#111827' }} />
                 Caries ({totalCaries})
@@ -268,10 +266,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-vacancia ${selectedTipo === 'vacancia' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedTipo(selectedTipo === 'vacancia' ? 'todos' : 'vacancia');
-                  setCurrentPage(1);
-                }}
+                onClick={() => onFiltros({ tipo: selectedTipo === 'vacancia' ? 'todos' : 'vacancia' })}
               >
                 <span className="legend-dot" style={{ background: '#6b7280' }} />
                 Vacancias ({totalVacancias})
@@ -280,10 +275,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-patrimonio ${selectedPatrimonio === 'patrimonio' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedPatrimonio(selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio');
-                  setCurrentPage(1);
-                }}
+                onClick={() => onFiltros({ patrimonio: selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio' })}
               >
                 <span className="legend-dot" style={{ background: '#d97706' }} />
                 Patrimonio ({totalPatrimonio})
@@ -292,10 +284,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-pendientes ${soloPendientes ? 'active' : ''}`}
-                onClick={() => {
-                  setSoloPendientes(!soloPendientes);
-                  setCurrentPage(1);
-                }}
+                onClick={() => onFiltros({ soloPendientes: !soloPendientes })}
               >
                 <span className="legend-dot" style={{ background: '#b45309' }} />
                 Con pendientes ({items.filter((i) => i.pendientes > 0).length})
@@ -307,10 +296,7 @@ export function AdminFigmaDashboard({
               <div className="district-select-wrap">
                 <select
                   value={selectedDistrito}
-                  onChange={(e) => {
-                    setSelectedDistrito(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => onFiltros({ distrito: e.target.value })}
                   className="clean-select"
                 >
                   <option value="todos">Distrito: Todos</option>
@@ -323,10 +309,7 @@ export function AdminFigmaDashboard({
               <div className="district-select-wrap">
                 <select
                   value={selectedVecinal}
-                  onChange={(e) => {
-                    setSelectedVecinal(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => onFiltros({ vecinal: e.target.value })}
                   className="clean-select"
                 >
                   <option value="todos">Vecinal: Todas</option>
@@ -339,10 +322,7 @@ export function AdminFigmaDashboard({
               <div className="district-select-wrap">
                 <select
                   value={selectedZona}
-                  onChange={(e) => {
-                    setSelectedZona(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => onFiltros({ zona: e.target.value })}
                   className="clean-select"
                 >
                   <option value="todos">Zona: Todas</option>
@@ -359,7 +339,7 @@ export function AdminFigmaDashboard({
               <input
                 type="checkbox"
                 checked={mostrarBajas}
-                onChange={(e) => { setMostrarBajas(e.target.checked); setCurrentPage(1); }}
+                onChange={(e) => onFiltros({ mostrarBajas: e.target.checked })}
                 style={{ accentColor: '#B5451B' }}
               />
               Mostrar casos dados de baja ({totalBajas})
@@ -458,7 +438,7 @@ export function AdminFigmaDashboard({
             <button
               type="button"
               disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
+              onClick={() => onFiltros({ pagina: currentPage - 1 })}
               className="page-btn"
             >
               Anterior
@@ -466,7 +446,7 @@ export function AdminFigmaDashboard({
             <button
               type="button"
               disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
+              onClick={() => onFiltros({ pagina: currentPage + 1 })}
               className="page-btn"
             >
               Siguiente

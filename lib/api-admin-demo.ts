@@ -8,20 +8,38 @@
 import type {
   CampoPendiente,
   Catalogos,
+  Contacto,
+  ContactoDenuncia,
+  CrearContactoDto,
   CrearEditarProyectoDto,
   DatoPendiente,
+  DatosPersonaNueva,
+  Denuncia,
+  DenunciasParams,
   DenunciasResponse,
+  EditarContactoDto,
+  EditarPersonaDto,
   EditarRelevamientoDto,
+  EditarVinculoDto,
   FichaCompleta,
+  FuenteTitular,
   ListadoParams,
   ListadoResponse,
   MarcarDatoPendienteDto,
+  ModerarDenunciaDto,
+  PersonaTitular,
   Proyecto,
   ProyectoCatalogo,
   RelevamientoResumen,
+  RolTitular,
+  Titular,
+  TipoContacto,
+  VincularTitularDto,
+  VinculoContacto,
 } from './api-admin';
 import { ErrorApi } from './api-admin';
-import { setToken, setUser } from './sesion';
+import { getUser, setToken, setUser } from './sesion';
+import { agruparPorFuente, calidadDeGrupo, normalizarNombre, soloDigitos, validarCuit } from './titularidad';
 
 export const DEMO_HABILITADO = process.env.NEXT_PUBLIC_DEMO === '1';
 export const DEMO_TOKEN = 'demo-token';
@@ -120,6 +138,129 @@ function buscarProyectoDemo(id: number): ProyectoCatalogo {
 
 const texto = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
+// ─── Titulares y contactos (§8.14, §8.15): datos FICTICIOS ─────
+// Las personas son globales (una persona puede estar en varias caries); los
+// vínculos y contactos son por caso y se siembran la primera vez que se abre
+// la ficha. Nada de esto se loguea ni se persiste fuera de la memoria.
+type PersonaDemo = Omit<PersonaTitular, 'relevamientos'>;
+
+interface VinculoDemo {
+  vinculo_id: number;
+  titular_id: number;
+  porcentaje: number | null;
+  porcentaje_valido: boolean;
+  rol: RolTitular;
+  fuente: FuenteTitular;
+}
+
+interface ContactoDemo {
+  id: number;
+  titular_id: number | null;
+  nombre: string | null;
+  vinculo: VinculoContacto;
+  tipo: TipoContacto;
+  valor: string;
+  nota: string | null;
+}
+
+interface CasoTitularidad {
+  vinculos: VinculoDemo[];
+  contactos: ContactoDemo[];
+}
+
+let personasStore: PersonaDemo[] = [
+  { id: 101, nombre: 'GARCÍA MARÍA (DEMO)', tipo: 'fisica', dni: '10000001', cuit: '27100000014', domicilio_fiscal: 'Calle Falsa 100 (demostración)', estado_supervivencia: 'en_vida' },
+  { id: 102, nombre: 'RODRÍGUEZ CARLOS (DEMO)', tipo: 'fisica', dni: '10000002', cuit: null, domicilio_fiscal: null, estado_supervivencia: 'fallecido' },
+  { id: 103, nombre: 'INMOBILIARIA EJEMPLO S.A. (DEMO)', tipo: 'juridica', dni: null, cuit: '30000000001', domicilio_fiscal: 'Av. Ficticia 200 (demostración)', estado_supervivencia: 'en_vida' },
+  { id: 104, nombre: 'LÓPEZ ANA (DEMO)', tipo: 'fisica', dni: '10000004', cuit: null, domicilio_fiscal: null, estado_supervivencia: 'desconocido' },
+  // Sin vínculos: sirve para probar "vincular existente" y el 409 al crear un duplicado.
+  { id: 105, nombre: 'PÉREZ JUAN (DEMO)', tipo: 'fisica', dni: '10000005', cuit: '20100000059', domicilio_fiscal: null, estado_supervivencia: 'en_vida' },
+];
+let vinculoNextId = 1000;
+let contactoNextId = 1000;
+
+const titularidadPorCaso = new Map<number, CasoTitularidad>();
+
+/** SCIT suma 100% (incluye un fallecido); el municipal suma 80% y debe verse como "Revisar". */
+function sembrarTitularidad(): CasoTitularidad {
+  const v = (titular_id: number, porcentaje: number, rol: RolTitular, fuente: FuenteTitular): VinculoDemo => ({
+    vinculo_id: vinculoNextId++, titular_id, porcentaje, porcentaje_valido: true, rol, fuente,
+  });
+  return {
+    vinculos: [
+      v(101, 50, 'titular', 'provincial_scit'),
+      v(102, 50, 'condomino', 'provincial_scit'),
+      v(103, 60, 'titular', 'municipal'),
+      v(104, 20, 'condomino', 'municipal'),
+    ],
+    contactos: [
+      { id: contactoNextId++, titular_id: 101, nombre: null, vinculo: 'titular', tipo: 'telefono', valor: '342-555-0101', nota: 'Solo por la tarde (demostración)' },
+      { id: contactoNextId++, titular_id: null, nombre: 'Vecina del 1236 (DEMO)', vinculo: 'vecino', tipo: 'telefono', valor: '342-555-0102', nota: null },
+    ],
+  };
+}
+
+function casoTitularidad(relevamientoId: number): CasoTitularidad {
+  let caso = titularidadPorCaso.get(relevamientoId);
+  if (!caso) {
+    caso = sembrarTitularidad();
+    titularidadPorCaso.set(relevamientoId, caso);
+  }
+  return caso;
+}
+
+function buscarPersonaDemo(id: number): PersonaDemo {
+  const p = personasStore.find((x) => x.id === id);
+  if (!p) throw new ErrorApi(404, ['La persona no existe.']);
+  return p;
+}
+
+const personaConRelevamientos = (p: PersonaDemo): PersonaTitular => ({
+  ...p,
+  relevamientos: [...titularidadPorCaso].filter(([, c]) => c.vinculos.some((x) => x.titular_id === p.id)).map(([id]) => id),
+});
+
+/** Mismo criterio que el backend: CUIT; si no hay CUIT, DNI; si no hay ninguno, nombre normalizado. */
+function encontrarDuplicada(datos: { nombre?: string; dni?: string | null; cuit?: string | null }, ignorarId?: number): PersonaDemo | undefined {
+  const cuit = soloDigitos(datos.cuit ?? '');
+  const dni = soloDigitos(datos.dni ?? '');
+  const otras = personasStore.filter((p) => p.id !== ignorarId);
+  if (cuit) return otras.find((p) => p.cuit === cuit);
+  if (dni) return otras.find((p) => p.dni === dni);
+  const nombre = normalizarNombre(datos.nombre ?? '');
+  return nombre ? otras.find((p) => normalizarNombre(p.nombre) === nombre) : undefined;
+}
+
+const MENSAJE_PERSONA_EXISTE = 'Ya existe un titular con ese CUIT, DNI o nombre. Si es la misma persona, vinculá el existente.';
+
+function validarPorcentajeDemo(p: number | undefined) {
+  if (p !== undefined && (typeof p !== 'number' || Number.isNaN(p) || p < 0 || p > 100)) {
+    throw new ErrorApi(400, ['porcentaje debe estar entre 0 y 100']);
+  }
+}
+
+/** Ordena los vínculos por precedencia de fuente, igual que la API real. */
+function titularesDeFicha(caso: CasoTitularidad): Titular[] {
+  const titulares: Titular[] = caso.vinculos.map((x) => {
+    const p = buscarPersonaDemo(x.titular_id);
+    return {
+      vinculo_id: x.vinculo_id, titular_id: p.id, nombre: p.nombre, tipo: p.tipo, dni: p.dni, cuit: p.cuit,
+      domicilio_fiscal: p.domicilio_fiscal, estado_supervivencia: p.estado_supervivencia,
+      porcentaje: x.porcentaje == null ? null : x.porcentaje.toFixed(4), porcentaje_valido: x.porcentaje_valido, rol: x.rol, fuente: x.fuente,
+    };
+  });
+  return agruparPorFuente(titulares).flatMap((g) => g.titulares);
+}
+
+function contactosDeFicha(caso: CasoTitularidad): Contacto[] {
+  return caso.contactos.map((c) => ({
+    id: c.id,
+    titular_id: c.titular_id,
+    nombre: c.titular_id != null ? buscarPersonaDemo(c.titular_id).nombre : (c.nombre ?? ''),
+    vinculo: c.vinculo, tipo: c.tipo, valor: c.valor, nota: c.nota,
+  }));
+}
+
 export async function relevamientosDemo(params: ListadoParams = {}): Promise<ListadoResponse> {
   if (!geojsonCache) {
     try {
@@ -168,6 +309,10 @@ export async function relevamientosDemo(params: ListadoParams = {}): Promise<Lis
 }
 
 export function fichaDemo(id: number): FichaCompleta {
+  // Igual que la API real: el rol `lectura` no recibe las claves (ausentes, no null).
+  const veTitulares = getUser()?.rol !== 'lectura';
+  const caso = casoTitularidad(id);
+  const titulares = titularesDeFicha(caso);
   return {
     id,
     nro_relevamiento: id,
@@ -200,17 +345,11 @@ export function fichaDemo(id: number): FichaCompleta {
     proyectos: proyectosStore.filter((p) => p.relevamientos.includes(id)).map(aEmbebido),
     datos_pendientes: datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE,
     historial_estados: [{ estado: 'carga', fecha: '2026-08-28T00:00:00.000Z', nota: 'Alta de demostración.', usuario: 'Demo' }],
-    titulares: [
-      {
-        vinculo_id: 1, titular_id: 1, nombre: 'TITULAR DE PRUEBA', tipo: 'fisica', dni: '00000000', cuit: null,
-        domicilio_fiscal: null, estado_supervivencia: 'en_vida', porcentaje: '100.0000',
-        porcentaje_valido: true, rol: 'titular', fuente: 'provincial_scit',
-      },
-    ],
-    contactos: [],
-    titularidad_calidad: [
-      { fuente: 'provincial_scit', cantidad_titulares: 1, suma_porcentaje: '100.0000', suma_valida: true, porcentajes_validos: true },
-    ],
+    ...(veTitulares && {
+      titulares,
+      contactos: contactosDeFicha(caso),
+      titularidad_calidad: agruparPorFuente(titulares).map((g) => calidadDeGrupo(g.fuente, g.titulares)),
+    }),
   };
 }
 
@@ -304,6 +443,288 @@ export async function desvincularProyectoDemo(relevamientoId: number, proyectoId
   return fichaDemo(relevamientoId);
 }
 
-export function denunciasDemo(): DenunciasResponse {
-  return { total: 0, pagina: 1, tamanio: 25, items: [] };
+// ─── Simuladores de titulares y contactos ───────────────
+/** Simula GET /titulares?q=: q de 3 a 100 caracteres; nombre sin acentos ni mayúsculas, o comienzo de CUIT/DNI. Máx. 20. */
+export async function buscarTitularesDemo(q: string): Promise<PersonaTitular[]> {
+  const termino = q.trim();
+  if (termino.length < 3 || termino.length > 100) throw new ErrorApi(400, ['q debe tener entre 3 y 100 caracteres.']);
+  const nombre = normalizarNombre(termino);
+  const digitos = soloDigitos(termino);
+  return personasStore
+    .filter((p) => normalizarNombre(p.nombre).includes(nombre) || (digitos.length >= 3 && ((p.dni ?? '').startsWith(digitos) || (p.cuit ?? '').startsWith(digitos))))
+    .slice(0, 20)
+    .map(personaConRelevamientos);
+}
+
+function crearPersonaDemo(datos: DatosPersonaNueva): PersonaDemo {
+  const nombre = datos.nombre?.trim();
+  if (!nombre) throw new ErrorApi(400, ['nombre should not be empty']);
+  const errorCuit = datos.cuit ? validarCuit(datos.cuit) : null;
+  if (errorCuit) throw new ErrorApi(400, [errorCuit]);
+  const dni = soloDigitos(datos.dni ?? '');
+  const cuit = soloDigitos(datos.cuit ?? '');
+  const existente = encontrarDuplicada({ nombre, dni, cuit });
+  if (existente) throw new ErrorApi(409, [MENSAJE_PERSONA_EXISTE], existente.id);
+  const nueva: PersonaDemo = {
+    id: Math.max(...personasStore.map((p) => p.id)) + 1,
+    nombre,
+    tipo: datos.tipo,
+    dni: dni || null,
+    cuit: cuit || null,
+    domicilio_fiscal: datos.domicilio_fiscal?.trim() || null,
+    estado_supervivencia: datos.estado_supervivencia ?? 'en_vida',
+  };
+  personasStore = [...personasStore, nueva];
+  return nueva;
+}
+
+/** Simula el POST de vincular: exactamente uno de titular_id / titular, y 409 por persona duplicada o vínculo repetido. */
+export async function vincularTitularDemo(relevamientoId: number, dto: VincularTitularDto): Promise<FichaCompleta> {
+  if ((dto.titular_id === undefined) === (dto.titular === undefined)) {
+    throw new ErrorApi(400, ['Mandá titular_id o titular, pero no los dos ni ninguno.']);
+  }
+  if (!dto.fuente) throw new ErrorApi(400, ['fuente should not be empty']);
+  validarPorcentajeDemo(dto.porcentaje);
+
+  const persona = dto.titular_id !== undefined ? buscarPersonaDemo(dto.titular_id) : crearPersonaDemo(dto.titular!);
+  const rol = dto.rol ?? 'titular';
+  const caso = casoTitularidad(relevamientoId);
+  if (caso.vinculos.some((x) => x.titular_id === persona.id && x.rol === rol && x.fuente === dto.fuente)) {
+    throw new ErrorApi(409, ['Esa persona ya está vinculada con ese rol y esa fuente.']);
+  }
+  caso.vinculos.push({
+    vinculo_id: vinculoNextId++, titular_id: persona.id, porcentaje: dto.porcentaje ?? null,
+    porcentaje_valido: dto.porcentaje !== undefined, rol, fuente: dto.fuente,
+  });
+  return fichaDemo(relevamientoId);
+}
+
+function buscarVinculoDemo(caso: CasoTitularidad, vinculoId: number): VinculoDemo {
+  const v = caso.vinculos.find((x) => x.vinculo_id === vinculoId);
+  if (!v) throw new ErrorApi(404, ['El vínculo no existe.']);
+  return v;
+}
+
+/** Simula el PATCH de vínculo: cargar un porcentaje lo marca válido (así se corrigen los porcentajes fuera de escala). */
+export async function editarVinculoDemo(relevamientoId: number, vinculoId: number, dto: EditarVinculoDto): Promise<FichaCompleta> {
+  const caso = casoTitularidad(relevamientoId);
+  const actual = buscarVinculoDemo(caso, vinculoId);
+  if (dto.porcentaje === undefined && dto.rol === undefined && dto.fuente === undefined) {
+    throw new ErrorApi(400, ['Mandá al menos un campo para editar el vínculo.']);
+  }
+  validarPorcentajeDemo(dto.porcentaje);
+  const nuevo: VinculoDemo = {
+    ...actual,
+    ...(dto.rol !== undefined && { rol: dto.rol }),
+    ...(dto.fuente !== undefined && { fuente: dto.fuente }),
+    ...(dto.porcentaje !== undefined && { porcentaje: dto.porcentaje, porcentaje_valido: true }),
+  };
+  if (caso.vinculos.some((x) => x.vinculo_id !== vinculoId && x.titular_id === nuevo.titular_id && x.rol === nuevo.rol && x.fuente === nuevo.fuente)) {
+    throw new ErrorApi(409, ['Esa persona ya está vinculada con ese rol y esa fuente.']);
+  }
+  caso.vinculos = caso.vinculos.map((x) => (x.vinculo_id === vinculoId ? nuevo : x));
+  return fichaDemo(relevamientoId);
+}
+
+/** Simula el DELETE de vínculo: la persona y sus contactos en esta carie quedan. */
+export async function quitarVinculoDemo(relevamientoId: number, vinculoId: number): Promise<FichaCompleta> {
+  const caso = casoTitularidad(relevamientoId);
+  buscarVinculoDemo(caso, vinculoId);
+  caso.vinculos = caso.vinculos.filter((x) => x.vinculo_id !== vinculoId);
+  return fichaDemo(relevamientoId);
+}
+
+/** Simula el PATCH de persona: cambia en todas las caries; CUIT/DNI de otra persona → 409 con su titular_id. */
+export async function editarPersonaDemo(titularId: number, dto: EditarPersonaDto): Promise<PersonaTitular> {
+  const actual = buscarPersonaDemo(titularId);
+  if (Object.keys(dto).length === 0) throw new ErrorApi(400, ['Mandá al menos un campo para editar la persona.']);
+  if (dto.nombre !== undefined && !dto.nombre.trim()) throw new ErrorApi(400, ['nombre should not be empty']);
+  const errorCuit = dto.cuit ? validarCuit(dto.cuit) : null;
+  if (errorCuit) throw new ErrorApi(400, [errorCuit]);
+
+  const dni = dto.dni !== undefined ? soloDigitos(dto.dni) : undefined;
+  const cuit = dto.cuit !== undefined ? soloDigitos(dto.cuit) : undefined;
+  const choqueCuit = cuit ? personasStore.find((p) => p.id !== titularId && p.cuit === cuit) : undefined;
+  const choqueDni = dni ? personasStore.find((p) => p.id !== titularId && p.dni === dni) : undefined;
+  const choque = choqueCuit ?? choqueDni;
+  if (choque) throw new ErrorApi(409, ['Ese CUIT o DNI ya pertenece a otra persona.'], choque.id);
+
+  const nueva: PersonaDemo = {
+    ...actual,
+    ...(dto.nombre !== undefined && { nombre: dto.nombre.trim() }),
+    ...(dto.tipo !== undefined && { tipo: dto.tipo }),
+    ...(dni !== undefined && { dni: dni || null }),
+    ...(cuit !== undefined && { cuit: cuit || null }),
+    ...(dto.domicilio_fiscal !== undefined && { domicilio_fiscal: dto.domicilio_fiscal.trim() || null }),
+    ...(dto.estado_supervivencia !== undefined && { estado_supervivencia: dto.estado_supervivencia }),
+  };
+  personasStore = personasStore.map((p) => (p.id === titularId ? nueva : p));
+  return personaConRelevamientos(nueva);
+}
+
+/** Simula el POST de contacto: o titular_id (vinculado a ESTA carie) o nombre. */
+export async function crearContactoDemo(relevamientoId: number, dto: CrearContactoDto): Promise<FichaCompleta> {
+  const caso = casoTitularidad(relevamientoId);
+  const nombre = dto.nombre?.trim();
+  if (dto.titular_id === undefined && !nombre) throw new ErrorApi(400, ['Mandá titular_id o nombre.']);
+  if (dto.titular_id !== undefined && !caso.vinculos.some((x) => x.titular_id === dto.titular_id)) {
+    throw new ErrorApi(400, ['El titular no está vinculado a este inmueble.']);
+  }
+  const valor = dto.valor?.trim();
+  if (!dto.tipo) throw new ErrorApi(400, ['tipo should not be empty']);
+  if (!valor) throw new ErrorApi(400, ['valor should not be empty']);
+  caso.contactos.push({
+    id: contactoNextId++,
+    titular_id: dto.titular_id ?? null,
+    nombre: dto.titular_id !== undefined ? null : nombre!,
+    vinculo: dto.vinculo ?? 'otro',
+    tipo: dto.tipo,
+    valor,
+    nota: dto.nota?.trim() || null,
+  });
+  return fichaDemo(relevamientoId);
+}
+
+function buscarContactoDemo(caso: CasoTitularidad, contactoId: number): ContactoDemo {
+  const c = caso.contactos.find((x) => x.id === contactoId);
+  if (!c) throw new ErrorApi(404, ['El contacto no existe en este inmueble.']);
+  return c;
+}
+
+/** Simula el PATCH de contacto: `nota: null` borra; vaciar el nombre de un contacto sin titular → 400. */
+export async function editarContactoDemo(relevamientoId: number, contactoId: number, dto: EditarContactoDto): Promise<FichaCompleta> {
+  const caso = casoTitularidad(relevamientoId);
+  const actual = buscarContactoDemo(caso, contactoId);
+  if (Object.keys(dto).length === 0) throw new ErrorApi(400, ['Mandá al menos un campo para editar el contacto.']);
+  if (dto.nombre !== undefined && actual.titular_id == null && !dto.nombre.trim()) {
+    throw new ErrorApi(400, ['Un contacto sin titular necesita un nombre.']);
+  }
+  if (dto.valor !== undefined && !dto.valor.trim()) throw new ErrorApi(400, ['valor should not be empty']);
+  const nuevo: ContactoDemo = {
+    ...actual,
+    ...(dto.nombre !== undefined && actual.titular_id == null && { nombre: dto.nombre.trim() }),
+    ...(dto.vinculo !== undefined && { vinculo: dto.vinculo }),
+    ...(dto.tipo !== undefined && { tipo: dto.tipo }),
+    ...(dto.valor !== undefined && { valor: dto.valor.trim() }),
+    ...(dto.nota !== undefined && { nota: dto.nota?.trim() || null }),
+  };
+  caso.contactos = caso.contactos.map((x) => (x.id === contactoId ? nuevo : x));
+  return fichaDemo(relevamientoId);
+}
+
+/** Simula el DELETE de contacto: lo borra de verdad. */
+export async function borrarContactoDemo(relevamientoId: number, contactoId: number): Promise<FichaCompleta> {
+  const caso = casoTitularidad(relevamientoId);
+  buscarContactoDemo(caso, contactoId);
+  caso.contactos = caso.contactos.filter((x) => x.id !== contactoId);
+  return fichaDemo(relevamientoId);
+}
+
+let denunciasStore: Denuncia[] = [
+  {
+    id: 1,
+    origen: 'web',
+    tipo: 'baldio',
+    estado: 'pendiente',
+    direccion: 'Rivadavia al 3400',
+    descripcion: 'Baldío con pasto alto y acumulación de basura (demostración).',
+    lat: -31.64,
+    lng: -60.70,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-20T09:15:00.000Z',
+  },
+  {
+    id: 2,
+    origen: 'linea_0800',
+    tipo: 'casa_abandonada',
+    estado: 'en_curso',
+    direccion: 'Necochea 2150',
+    descripcion: 'Casa abandonada, riesgo de derrumbe sobre la vereda (demostración).',
+    lat: -31.63,
+    lng: -60.71,
+    relevamiento_id: 1,
+    tiene_contacto: false,
+    creado_en: '2026-09-18T14:40:00.000Z',
+  },
+  {
+    id: 3,
+    origen: 'web',
+    tipo: 'ambiental',
+    estado: 'pendiente',
+    direccion: null,
+    descripcion: 'Quema de basura a cielo abierto, se ve humo todas las tardes (demostración).',
+    lat: -31.65,
+    lng: -60.69,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-15T11:05:00.000Z',
+  },
+  {
+    id: 4,
+    origen: 'web',
+    tipo: 'baldio',
+    estado: 'resuelta',
+    direccion: 'San Jerónimo 3800',
+    descripcion: 'Terreno baldío con roedores (demostración).',
+    lat: -31.62,
+    lng: -60.72,
+    relevamiento_id: 2,
+    tiene_contacto: false,
+    creado_en: '2026-09-10T08:30:00.000Z',
+  },
+  {
+    id: 5,
+    origen: 'linea_0800',
+    tipo: 'casa_abandonada',
+    estado: 'pendiente',
+    direccion: 'Bulevar Gálvez 1200',
+    descripcion: 'Casa tomada, entran y salen personas de noche (demostración).',
+    lat: -31.66,
+    lng: -60.68,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-24T17:50:00.000Z',
+  },
+];
+
+/** Solo para simular §8.11: nunca se expone junto al listado, igual que la API real. */
+const DEMO_CONTACTOS: Record<number, string> = {
+  1: '342-555-1234 / vecino@correo.com',
+  3: 'vecina.zona@correo.com',
+  5: '342-444-9876',
+};
+
+export async function denunciasDemo(params: DenunciasParams = {}): Promise<DenunciasResponse> {
+  let lista = [...denunciasStore].sort((a, b) => b.creado_en.localeCompare(a.creado_en));
+  if (params.estado) lista = lista.filter((d) => d.estado === params.estado);
+
+  const total = lista.length;
+  const pagina = params.pagina || 1;
+  const tamanio = params.tamanio || 25;
+  const items = lista.slice((pagina - 1) * tamanio, pagina * tamanio);
+  return { total, pagina, tamanio, items };
+}
+
+/** Simula el PATCH de moderación: al menos un campo, igual que la API real (§8.10). */
+export async function moderarDenunciaDemo(id: number, dto: ModerarDenunciaDto): Promise<Denuncia> {
+  const actual = denunciasStore.find((d) => d.id === id);
+  if (!actual) throw new ErrorApi(404, ['La denuncia no existe.']);
+  if (dto.estado === undefined && dto.relevamiento_id === undefined) {
+    throw new ErrorApi(400, ['Mandá al menos un campo para moderar.']);
+  }
+  const actualizada: Denuncia = {
+    ...actual,
+    ...(dto.estado !== undefined && { estado: dto.estado }),
+    ...(dto.relevamiento_id !== undefined && { relevamiento_id: dto.relevamiento_id }),
+  };
+  denunciasStore = denunciasStore.map((d) => (d.id === id ? actualizada : d));
+  return { ...actualizada };
+}
+
+/** Simula el GET de contacto (§8.11): 404 si la denuncia no dejó contacto, igual que la API real. */
+export async function contactoDenunciaDemo(id: number): Promise<ContactoDenuncia> {
+  const contacto = DEMO_CONTACTOS[id];
+  if (!contacto) throw new ErrorApi(404, ['Esa denuncia no dejó contacto.']);
+  return { denuncia_id: id, contacto_reportante: contacto };
 }

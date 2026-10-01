@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { login, mensajeDeError } from '@/lib/api-admin';
+import { getToken, login, mensajeDeError } from '@/lib/api-admin';
 import { DEMO_HABILITADO, loginDemo } from '@/lib/api-admin-demo';
 
 export default function AdminLoginPage() {
@@ -12,6 +12,13 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Con sesión abierta el login no tiene sentido (p. ej. al llegar con "atrás"): se
+  // va al panel. Se lee el storage real y no el snapshot, que es null al hidratar.
+  // Si el token venció, la primera llamada da 401, se limpia la sesión y vuelve acá sin ciclo.
+  useEffect(() => {
+    if (getToken() != null) router.replace('/admin');
+  }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -19,7 +26,8 @@ export default function AdminLoginPage() {
 
     try {
       await login(email.trim(), contrasena);
-      router.push('/admin');
+      // replace: el login no queda en el historial, así "atrás" no vuelve a él.
+      router.replace('/admin');
     } catch (err: any) {
       // 401 es el mismo mensaje para email inexistente, inactivo o clave mal (§4).
       if (err?.status === 401) {
@@ -36,7 +44,7 @@ export default function AdminLoginPage() {
 
   const handleDemo = () => {
     loginDemo('admin');
-    router.push('/admin');
+    router.replace('/admin');
   };
 
   return (
