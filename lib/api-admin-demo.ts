@@ -9,10 +9,13 @@ import type {
   CampoPendiente,
   Catalogos,
   Contacto,
+  ContactoDenuncia,
   CrearContactoDto,
   CrearEditarProyectoDto,
   DatoPendiente,
   DatosPersonaNueva,
+  Denuncia,
+  DenunciasParams,
   DenunciasResponse,
   EditarContactoDto,
   EditarPersonaDto,
@@ -23,6 +26,7 @@ import type {
   ListadoParams,
   ListadoResponse,
   MarcarDatoPendienteDto,
+  ModerarDenunciaDto,
   PersonaTitular,
   Proyecto,
   ProyectoCatalogo,
@@ -616,6 +620,111 @@ export async function borrarContactoDemo(relevamientoId: number, contactoId: num
   return fichaDemo(relevamientoId);
 }
 
-export function denunciasDemo(): DenunciasResponse {
-  return { total: 0, pagina: 1, tamanio: 25, items: [] };
+let denunciasStore: Denuncia[] = [
+  {
+    id: 1,
+    origen: 'web',
+    tipo: 'baldio',
+    estado: 'pendiente',
+    direccion: 'Rivadavia al 3400',
+    descripcion: 'Baldío con pasto alto y acumulación de basura (demostración).',
+    lat: -31.64,
+    lng: -60.70,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-20T09:15:00.000Z',
+  },
+  {
+    id: 2,
+    origen: 'linea_0800',
+    tipo: 'casa_abandonada',
+    estado: 'en_curso',
+    direccion: 'Necochea 2150',
+    descripcion: 'Casa abandonada, riesgo de derrumbe sobre la vereda (demostración).',
+    lat: -31.63,
+    lng: -60.71,
+    relevamiento_id: 1,
+    tiene_contacto: false,
+    creado_en: '2026-09-18T14:40:00.000Z',
+  },
+  {
+    id: 3,
+    origen: 'web',
+    tipo: 'ambiental',
+    estado: 'pendiente',
+    direccion: null,
+    descripcion: 'Quema de basura a cielo abierto, se ve humo todas las tardes (demostración).',
+    lat: -31.65,
+    lng: -60.69,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-15T11:05:00.000Z',
+  },
+  {
+    id: 4,
+    origen: 'web',
+    tipo: 'baldio',
+    estado: 'resuelta',
+    direccion: 'San Jerónimo 3800',
+    descripcion: 'Terreno baldío con roedores (demostración).',
+    lat: -31.62,
+    lng: -60.72,
+    relevamiento_id: 2,
+    tiene_contacto: false,
+    creado_en: '2026-09-10T08:30:00.000Z',
+  },
+  {
+    id: 5,
+    origen: 'linea_0800',
+    tipo: 'casa_abandonada',
+    estado: 'pendiente',
+    direccion: 'Bulevar Gálvez 1200',
+    descripcion: 'Casa tomada, entran y salen personas de noche (demostración).',
+    lat: -31.66,
+    lng: -60.68,
+    relevamiento_id: null,
+    tiene_contacto: true,
+    creado_en: '2026-09-24T17:50:00.000Z',
+  },
+];
+
+/** Solo para simular §8.11: nunca se expone junto al listado, igual que la API real. */
+const DEMO_CONTACTOS: Record<number, string> = {
+  1: '342-555-1234 / vecino@correo.com',
+  3: 'vecina.zona@correo.com',
+  5: '342-444-9876',
+};
+
+export async function denunciasDemo(params: DenunciasParams = {}): Promise<DenunciasResponse> {
+  let lista = [...denunciasStore].sort((a, b) => b.creado_en.localeCompare(a.creado_en));
+  if (params.estado) lista = lista.filter((d) => d.estado === params.estado);
+
+  const total = lista.length;
+  const pagina = params.pagina || 1;
+  const tamanio = params.tamanio || 25;
+  const items = lista.slice((pagina - 1) * tamanio, pagina * tamanio);
+  return { total, pagina, tamanio, items };
+}
+
+/** Simula el PATCH de moderación: al menos un campo, igual que la API real (§8.10). */
+export async function moderarDenunciaDemo(id: number, dto: ModerarDenunciaDto): Promise<Denuncia> {
+  const actual = denunciasStore.find((d) => d.id === id);
+  if (!actual) throw new ErrorApi(404, ['La denuncia no existe.']);
+  if (dto.estado === undefined && dto.relevamiento_id === undefined) {
+    throw new ErrorApi(400, ['Mandá al menos un campo para moderar.']);
+  }
+  const actualizada: Denuncia = {
+    ...actual,
+    ...(dto.estado !== undefined && { estado: dto.estado }),
+    ...(dto.relevamiento_id !== undefined && { relevamiento_id: dto.relevamiento_id }),
+  };
+  denunciasStore = denunciasStore.map((d) => (d.id === id ? actualizada : d));
+  return { ...actualizada };
+}
+
+/** Simula el GET de contacto (§8.11): 404 si la denuncia no dejó contacto, igual que la API real. */
+export async function contactoDenunciaDemo(id: number): Promise<ContactoDenuncia> {
+  const contacto = DEMO_CONTACTOS[id];
+  if (!contacto) throw new ErrorApi(404, ['Esa denuncia no dejó contacto.']);
+  return { denuncia_id: id, contacto_reportante: contacto };
 }

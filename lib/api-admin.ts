@@ -16,6 +16,7 @@ import {
   borrarContactoDemo,
   buscarTitularesDemo,
   catalogosDemo,
+  contactoDenunciaDemo,
   crearContactoDemo,
   crearProyectoDemo,
   denunciasDemo,
@@ -27,6 +28,7 @@ import {
   editarVinculoDemo,
   fichaDemo,
   marcarDatoPendienteDemo,
+  moderarDenunciaDemo,
   proyectosDemo,
   quitarVinculoDemo,
   relevamientosDemo,
@@ -658,12 +660,16 @@ export function borrarContacto(relevamientoId: number, contactoId: number): Prom
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos/${contactoId}`, { method: 'DELETE' });
 }
 
-// ─── Denuncias ──────────────────────────────────────────
+// ─── Denuncias (§8.9-8.11) ───────────────────────────────
+export type EstadoDenuncia = 'pendiente' | 'en_curso' | 'resuelta';
+export type TipoDenuncia = 'baldio' | 'casa_abandonada' | 'ambiental';
+export type OrigenDenuncia = 'web' | 'linea_0800';
+
 export interface Denuncia {
   id: number;
-  origen: string;
-  tipo: string;
-  estado: string;
+  origen: OrigenDenuncia;
+  tipo: TipoDenuncia;
+  estado: EstadoDenuncia;
   direccion: string | null;
   descripcion: string;
   lat: number | null;
@@ -680,8 +686,15 @@ export interface DenunciasResponse {
   items: Denuncia[];
 }
 
-export async function fetchDenuncias(params: { pagina?: number; tamanio?: number; estado?: string } = {}): Promise<DenunciasResponse> {
-  if (esDemo()) return denunciasDemo();
+export interface DenunciasParams {
+  pagina?: number;
+  tamanio?: number;
+  estado?: EstadoDenuncia;
+}
+
+/** Cualquier rol autenticado. Ordenadas por fecha descendente (§8.9). */
+export async function fetchDenuncias(params: DenunciasParams = {}): Promise<DenunciasResponse> {
+  if (esDemo()) return denunciasDemo(params);
 
   const query = new URLSearchParams();
   if (params.pagina) query.set('pagina', String(params.pagina));
@@ -689,6 +702,61 @@ export async function fetchDenuncias(params: { pagina?: number; tamanio?: number
   if (params.estado) query.set('estado', params.estado);
   const qs = query.toString();
   return apiAdmin<DenunciasResponse>(`/admin/denuncias${qs ? `?${qs}` : ''}`);
+}
+
+export const ESTADOS_DENUNCIA: { valor: EstadoDenuncia; label: string }[] = [
+  { valor: 'pendiente', label: 'Pendiente' },
+  { valor: 'en_curso', label: 'En curso' },
+  { valor: 'resuelta', label: 'Resuelta' },
+];
+
+export function estadoDenunciaLabel(estado: string): string {
+  return ESTADOS_DENUNCIA.find((e) => e.valor === estado)?.label ?? estado;
+}
+
+const TIPO_DENUNCIA_LABEL: Record<string, string> = {
+  baldio: 'Baldío',
+  casa_abandonada: 'Casa abandonada',
+  ambiental: 'Ambiental',
+};
+
+export function tipoDenunciaLabel(tipo: string): string {
+  return TIPO_DENUNCIA_LABEL[tipo] ?? tipo;
+}
+
+export const ORIGEN_DENUNCIA_LABEL: Record<string, string> = {
+  web: 'Formulario web',
+  linea_0800: 'Línea 0800',
+};
+
+export interface ModerarDenunciaDto {
+  estado?: EstadoDenuncia;
+  relevamiento_id?: number;
+}
+
+/**
+ * Rol admin o tecnico. Asociar una carie a una denuncia es moderación
+ * (§8.10). Un `relevamiento_id` inexistente viola una FK y sale `500`:
+ * validar contra el listado ya cargado antes de mandar.
+ */
+export function moderarDenuncia(id: number, dto: ModerarDenunciaDto): Promise<Denuncia> {
+  if (esDemo()) return moderarDenunciaDemo(id, dto);
+  return apiAdmin<Denuncia>(`/admin/denuncias/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+export interface ContactoDenuncia {
+  denuncia_id: number;
+  contacto_reportante: string;
+}
+
+/**
+ * Rol admin o tecnico (`lectura` → 403). Auditado: pedir solo al hacer clic
+ * en "ver contacto", nunca al cargar la grilla. No guardar el resultado en
+ * estado global ni en localStorage (§8.11).
+ */
+export function fetchContactoDenuncia(id: number): Promise<ContactoDenuncia> {
+  if (esDemo()) return contactoDenunciaDemo(id);
+  return apiAdmin<ContactoDenuncia>(`/admin/denuncias/${id}/contacto`);
 }
 
 // ─── Utilidades de presentación ─────────────────────────
