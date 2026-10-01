@@ -4,14 +4,19 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  borrarContacto,
   cambiarEstado,
   clearSession,
   corregirGeo,
+  crearContacto,
   crearProyecto,
   crearRelevamiento,
   desvincularProyecto,
+  editarContacto,
+  editarPersona,
   editarProyecto,
   editarRelevamiento,
+  editarVinculo,
   esDemo,
   fetchCatalogos,
   fetchFichaCompleta,
@@ -21,15 +26,22 @@ import {
   marcarDatoPendiente,
   mensajeDeError,
   puedeEscribir,
+  quitarVinculo,
   refrescarAgregados,
   vincularProyecto,
+  vincularTitular,
   type CambiarEstadoDto,
   type CampoPendiente,
+  type CrearContactoDto,
   type CrearEditarProyectoDto,
+  type EditarContactoDto,
+  type EditarPersonaDto,
+  type EditarVinculoDto,
   type FichaCompleta,
   type MarcarDatoPendienteDto,
   type ProyectoCatalogo,
   type RelevamientoResumen,
+  type VincularTitularDto,
   useUsuarioSesion,
 } from '@/lib/api-admin';
 import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
@@ -240,6 +252,70 @@ export default function AdminPage() {
     },
   });
 
+  // ─── Titularidad y contactos (§8.14, §8.15) ────────────
+  // Sin onError: los modales muestran el error inline (mutateAsync + catch). Las que
+  // devuelven la ficha la pisan en cache: no se vuelve a pedir /completo (auditado).
+  const mutVincularTitular = useMutation({
+    mutationFn: (dto: VincularTitularDto) => vincularTitular(selectedCaseId!, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Titular vinculado.' }); },
+  });
+
+  const mutEditarVinculo = useMutation({
+    mutationFn: ({ vinculoId, dto }: { vinculoId: number; dto: EditarVinculoDto }) => editarVinculo(selectedCaseId!, vinculoId, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Vínculo actualizado.' }); },
+  });
+
+  const mutQuitarVinculo = useMutation({
+    mutationFn: (vinculoId: number) => quitarVinculo(selectedCaseId!, vinculoId),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Titular quitado del inmueble.' }); },
+  });
+
+  // Devuelve la persona, no la ficha: se parchea la ficha en cache en vez de volver a pedirla.
+  const mutEditarPersona = useMutation({
+    mutationFn: ({ titularId, dto }: { titularId: number; dto: EditarPersonaDto }) => editarPersona(titularId, dto),
+    onSuccess: (persona) => {
+      if (selectedCaseId != null) {
+        queryClient.setQueryData<FichaCompleta | undefined>(keyFicha(selectedCaseId), (prev) =>
+          prev
+            ? {
+                ...prev,
+                titulares: prev.titulares?.map((t) =>
+                  t.titular_id !== persona.id
+                    ? t
+                    : {
+                        ...t,
+                        nombre: persona.nombre,
+                        tipo: persona.tipo,
+                        dni: persona.dni,
+                        cuit: persona.cuit,
+                        domicilio_fiscal: persona.domicilio_fiscal,
+                        estado_supervivencia: persona.estado_supervivencia,
+                      },
+                ),
+                contactos: prev.contactos?.map((c) => (c.titular_id === persona.id ? { ...c, nombre: persona.nombre } : c)),
+              }
+            : prev,
+        );
+      }
+      setToast({ texto: 'Datos de la persona actualizados.' });
+    },
+  });
+
+  const mutCrearContacto = useMutation({
+    mutationFn: (dto: CrearContactoDto) => crearContacto(selectedCaseId!, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto agregado.' }); },
+  });
+
+  const mutEditarContacto = useMutation({
+    mutationFn: ({ id, dto }: { id: number; dto: EditarContactoDto }) => editarContacto(selectedCaseId!, id, dto),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto actualizado.' }); },
+  });
+
+  const mutBorrarContacto = useMutation({
+    mutationFn: (id: number) => borrarContacto(selectedCaseId!, id),
+    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto borrado.' }); },
+  });
+
   // ─── Handlers ─────────────────────────────────────────
   const handleSelectCase = (id: number) => {
     setSelectedCaseId(id);
@@ -331,6 +407,15 @@ export default function AdminPage() {
               vinculandoProyecto={mutVincularProyecto.isPending}
               creandoProyecto={mutCrearProyecto.isPending}
               editandoProyecto={mutEditarProyecto.isPending}
+              titularidad={{
+                onVincular: (dto) => mutVincularTitular.mutateAsync(dto),
+                onEditarVinculo: (vinculoId, dto) => mutEditarVinculo.mutateAsync({ vinculoId, dto }),
+                onEditarPersona: (titularId, dto) => mutEditarPersona.mutateAsync({ titularId, dto }),
+                onQuitar: (vinculoId) => mutQuitarVinculo.mutateAsync(vinculoId),
+                onCrearContacto: (dto) => mutCrearContacto.mutateAsync(dto),
+                onEditarContacto: (id, dto) => mutEditarContacto.mutateAsync({ id, dto }),
+                onBorrarContacto: (id) => mutBorrarContacto.mutateAsync(id),
+              }}
             />
           </div>
         )}
