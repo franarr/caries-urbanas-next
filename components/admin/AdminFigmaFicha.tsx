@@ -20,6 +20,7 @@ import {
 import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
 import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
+import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -30,6 +31,9 @@ interface AdminFigmaFichaProps {
   isLoading: boolean;
   error: unknown;
   puedeEscribir: boolean;
+  /** Pestaña activa: sale de `?tab=` en la URL. */
+  tab: TabFicha;
+  onTabChange: (tab: TabFicha) => void;
   onBack: () => void;
   onEdit: () => void;
   onCambiarEstado: () => void;
@@ -79,6 +83,8 @@ export function AdminFigmaFicha({
   isLoading,
   error,
   puedeEscribir,
+  tab: activeTab,
+  onTabChange,
   onBack,
   onEdit,
   onCambiarEstado,
@@ -96,7 +102,6 @@ export function AdminFigmaFicha({
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
-  const [activeTab, setActiveTab] = useState<'datos' | 'titulares' | 'expedientes'>('datos');
   const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
@@ -225,14 +230,14 @@ export function AdminFigmaFicha({
         <>
           {/* Tabs de navegación */}
           <div className="ficha-tabs">
-            {(['datos', 'titulares', 'expedientes'] as const).map((tab) => (
+            {TABS_FICHA.map((tab) => (
               <button
                 key={tab}
                 type="button"
                 className={`ficha-tab ${activeTab === tab ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab)}
+                onClick={() => onTabChange(tab)}
               >
-                {tab === 'datos' ? 'Datos del lote' : tab === 'titulares' ? 'Titularidad' : `Expedientes (${ficha.proyectos.length})`}
+                {tab === 'datos' ? 'Datos del lote' : tab === 'titularidad' ? 'Titularidad' : `Expedientes (${ficha.proyectos.length})`}
               </button>
             ))}
           </div>
@@ -334,7 +339,7 @@ export function AdminFigmaFicha({
                 </div>
               )}
 
-              {activeTab === 'titulares' && (
+              {activeTab === 'titularidad' && (
                 // La UI de titulares es solo para admin/tecnico; `lectura` ni siquiera recibe las claves (§8.3).
                 tieneTitulares && puedeEscribir && ficha.titulares && ficha.contactos ? (
                   <AdminTitularidadPanel

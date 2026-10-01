@@ -15,6 +15,8 @@ Reglas de negocio de un panel admin-demo (Caries Urbanas): el conteo y las etiqu
 
 Titularidad y contactos (`lib/titularidad.ts`): el orden y la suma por fuente ("Revisar" si no suma 100%), el parseo de porcentajes, y el diff que arma el PATCH con solo lo que cambió. Los simuladores demo de titulares y contactos (`lib/api-admin-demo-titularidad.test.ts`) prueban las reglas del contrato: 409 por persona duplicada (con `titularId`) o vínculo repetido, 404, 400, y que el rol `lectura` no recibe las claves.
 
+Navegación del panel (`lib/admin-nav.ts`, `lib/filtros-listado.ts`): cómo se leen `?caso=` y `?tab=` de la URL (qué valores son válidos y qué cae en el listado o en la pestaña `datos`), cómo se arma la URL, y que cambiar un filtro del listado vuelve a la primera página mientras que cambiar solo la página no.
+
 Explícitamente afuera: componentes (se prueban a mano en el navegador), el cliente HTTP real (`apiAdmin`/`fetch` y las ramas no-demo), y E2E.
 
 **Gap conocido:** los simuladores demo de proyectos/expedientes (`ProyectoCatalogo`, `crearProyecto`, `vincularProyecto`, `desvincularProyecto`, el 409 por número de expediente repetido) todavía no tienen tests: ese código vive solo en la rama `feat/expedientes`, sin mergear a `staging`. Agregar esos tests cuando se mergee.
