@@ -103,7 +103,7 @@ export default function AdminDenunciasPage() {
 
       <main className="admin-main">
         <div className="admin-view-fade">
-          <div className="table-panel">
+          <div className="table-panel table-panel-pagina">
             <div className="table-controls">
               <div className="denuncias-toolbar">
                 <div className="category-chips-group">
@@ -128,7 +128,7 @@ export default function AdminDenunciasPage() {
               </div>
             </div>
 
-            <div className="desktop-table-wrap">
+            <div className="tabla-scroll">
               {denunciasQuery.error ? (
                 <div className="form-hint-empty">No se pudo cargar el listado: {mensajeDeError(denunciasQuery.error)}</div>
               ) : denunciasQuery.isLoading ? (

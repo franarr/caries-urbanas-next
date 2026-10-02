@@ -42,8 +42,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!authorized) {
     return (
-      <div style={{ height: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
-        <div style={{ fontFamily: 'var(--font-heading)', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+      <div className="admin-verificando">
+        <div className="admin-verificando-texto">
           Verificando sesión...
         </div>
       </div>

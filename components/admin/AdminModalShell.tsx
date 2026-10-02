@@ -4,19 +4,24 @@ import React, { useEffect, useRef, useState } from 'react';
 
 interface AdminModalShellProps {
   titulo: string;
-  hint?: string;
+  hint?: React.ReactNode;
   ancho?: boolean;
-  /** Mientras hay una operación en curso no se puede cerrar (ni con Esc ni con el fondo). */
+  /** Modal angosto, para confirmaciones y formularios cortos. */
+  chico?: boolean;
+  /** En mobile se abre como una hoja desde abajo (en desktop es un modal común). */
+  hoja?: boolean;
+  /** Mientras hay una operación en curso no se puede cerrar (ni con Esc, ni con la cruz, ni con el fondo). */
   bloqueado?: boolean;
   onClose: () => void;
-  onSubmit: (e: React.FormEvent) => void;
+  /** Con `onSubmit` el contenido es un formulario; sin él, un contenedor simple (ventanas de búsqueda). */
+  onSubmit?: (e: React.FormEvent) => void;
   children: React.ReactNode;
-  /** Recibe `cerrar` para que "Cancelar" use la misma animación que Esc y el fondo. */
-  acciones: (cerrar: () => void) => React.ReactNode;
+  /** Recibe `cerrar` para que "Cancelar" use la misma animación que Esc, la cruz y el fondo. */
+  acciones?: (cerrar: () => void) => React.ReactNode;
 }
 
-/** Overlay + animación + Esc, con el mismo patrón visual que `AdminProyectoModal`. */
-export function AdminModalShell({ titulo, hint, ancho = false, bloqueado = false, onClose, onSubmit, children, acciones }: AdminModalShellProps) {
+/** Overlay + cabecera con cruz + animación + Esc: el marco de todos los modales del panel. */
+export function AdminModalShell({ titulo, hint, ancho = false, chico = false, hoja = false, bloqueado = false, onClose, onSubmit, children, acciones }: AdminModalShellProps) {
   const [visible, setVisible] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -39,21 +44,33 @@ export function AdminModalShell({ titulo, hint, ancho = false, bloqueado = false
     return () => document.removeEventListener('keydown', onKey);
   });
 
+  const Contenedor = (onSubmit ? 'form' : 'div') as 'form';
+
   return (
     <div
       ref={overlayRef}
-      className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
+      className={`crud-modal-overlay${hoja ? ' crud-modal-overlay-hoja' : ''}${visible ? '' : ' hidden'}`}
       onClick={(e) => { if (e.target === overlayRef.current) cerrar(); }}
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
     >
-      <form className={`crud-modal${ancho ? ' crud-modal-wide' : ''}${visible ? '' : ' hidden'}`} onSubmit={onSubmit}>
-        <div className="crud-modal-title">{titulo}</div>
-        {hint && <div className="crud-modal-hint">{hint}</div>}
+      <Contenedor
+        className={`crud-modal${ancho ? ' crud-modal-wide' : ''}${chico ? ' crud-modal-sm' : ''}${visible ? '' : ' hidden'}`}
+        onSubmit={onSubmit}
+      >
+        <div className="crud-modal-header">
+          <div className="crud-modal-headtext">
+            <div className="crud-modal-title">{titulo}</div>
+            {hint && <div className="crud-modal-hint">{hint}</div>}
+          </div>
+          <button type="button" className="crud-close-btn" onClick={cerrar} disabled={bloqueado} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
         {children}
-        <div className="crud-modal-actions">{acciones(cerrar)}</div>
-      </form>
+        {acciones && <div className="crud-modal-actions">{acciones(cerrar)}</div>}
+      </Contenedor>
     </div>
   );
 }

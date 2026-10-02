@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { type RelevamientoResumen } from '@/lib/api-admin';
+import { formatearNroCaso } from '@/lib/ficha-vista';
+import { AdminModalShell } from './AdminModalShell';
 
 interface AdminAsociarCasoModalProps {
   items: RelevamientoResumen[];
@@ -15,14 +17,6 @@ interface AdminAsociarCasoModalProps {
 export function AdminAsociarCasoModal({ items, cargando, guardando, error, onClose, onAsociar }: AdminAsociarCasoModalProps) {
   const [q, setQ] = useState('');
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !guardando) onClose(); };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const texto = q.trim().toLowerCase();
   const filtrados = texto
@@ -30,23 +24,13 @@ export function AdminAsociarCasoModal({ items, cargando, guardando, error, onClo
     : items;
 
   return (
-    <div
-      ref={overlayRef}
-      className="crud-modal-overlay"
-      onClick={(e) => { if (e.target === overlayRef.current && !guardando) onClose(); }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Asociar a una carie"
+    <AdminModalShell
+      titulo="Asociar a una carie"
+      hint="Buscá por dirección o número de caso, entre los casos ya cargados."
+      bloqueado={guardando}
+      onClose={onClose}
+      acciones={(cerrar) => <button type="button" className="btn-outline" onClick={cerrar} disabled={guardando}>Cerrar</button>}
     >
-      <div className="crud-modal">
-        <div className="crud-modal-header">
-          <div>
-            <div className="crud-modal-title">Asociar a una carie</div>
-            <div className="crud-modal-subtitle">Buscá por dirección o número de caso, entre los casos ya cargados.</div>
-          </div>
-          <button type="button" className="crud-close-btn" onClick={onClose} disabled={guardando} aria-label="Cerrar">✕</button>
-        </div>
-
         <div className="crud-form">
           <div className="form-field">
             <label className="form-label" htmlFor="asociar-buscar">Buscar</label>
@@ -74,12 +58,12 @@ export function AdminAsociarCasoModal({ items, cargando, guardando, error, onClo
               {filtrados.slice(0, 30).map((i) => (
                 <div key={i.id} className="busqueda-item">
                   <div className="busqueda-item-info">
-                    <span className="busqueda-item-num">#{String(i.nro_relevamiento).padStart(4, '0')}</span>
+                    <span className="busqueda-item-num">{formatearNroCaso(i.nro_relevamiento)}</span>
                     <span className="busqueda-item-dir">{i.direccion ?? i.nombre ?? 'Sin dirección'}</span>
                   </div>
                   <button
                     type="button"
-                    className="btn-black"
+                    className="btn-main"
                     disabled={guardando}
                     onClick={() => { setSeleccionado(i.id); onAsociar(i.id); }}
                   >
@@ -90,11 +74,7 @@ export function AdminAsociarCasoModal({ items, cargando, guardando, error, onClo
             </div>
           )}
 
-          <div className="crud-actions">
-            <button type="button" className="btn-outline" onClick={onClose} disabled={guardando}>Cerrar</button>
-          </div>
         </div>
-      </div>
-    </div>
+    </AdminModalShell>
   );
 }
