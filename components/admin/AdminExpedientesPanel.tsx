@@ -79,18 +79,19 @@ export function AdminExpedientesPanel({
 
   return (
     <div className="case-card">
-      <span className="card-heading">Proyectos y expedientes</span>
-
-      {puedeEscribir && (
-        <div className="panel-actions">
-          <button type="button" className="btn-outline" onClick={() => { setError(null); setModal({ tipo: 'vincular' }); }}>
-            Vincular existente
-          </button>
-          <button type="button" className="btn-outline" onClick={() => { setError(null); setModal({ tipo: 'crear' }); }}>
-            Nuevo expediente
-          </button>
-        </div>
-      )}
+      <div className="seccion-head">
+        <span className="seccion-titulo">Proyectos y expedientes</span>
+        {puedeEscribir && (
+          <div className="panel-actions">
+            <button type="button" className="btn-outline" onClick={() => { setError(null); setModal({ tipo: 'vincular' }); }}>
+              Vincular existente
+            </button>
+            <button type="button" className="btn-outline" onClick={() => { setError(null); setModal({ tipo: 'crear' }); }}>
+              Nuevo expediente
+            </button>
+          </div>
+        )}
+      </div>
 
       {proyectos.length === 0 ? (
         <div className="exp-empty">Sin expedientes asociados.</div>

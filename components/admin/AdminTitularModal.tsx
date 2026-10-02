@@ -229,7 +229,7 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
       acciones={(cerrar) => (
         <>
           <button type="button" className="btn-outline" onClick={cerrar} disabled={guardando}>Cancelar</button>
-          <button type="submit" className="btn-black" disabled={guardando || (paso === 'buscar' && resultados.isFetching)}>
+          <button type="submit" className="btn-main" disabled={guardando || (paso === 'buscar' && resultados.isFetching)}>
             {guardando ? 'Guardando…' : etiquetaPrincipal}
           </button>
         </>

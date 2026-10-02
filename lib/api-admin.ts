@@ -108,11 +108,12 @@ export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Pro
 export type EstadoRegistro = 'carga' | 'en_revision' | 'confirmada' | 'eliminada';
 export type MotivoBaja = 'no_es_carie' | 'en_transformacion' | 'recuperada' | 'duplicada' | 'otro';
 
-export const ESTADOS_REGISTRO: { valor: EstadoRegistro; label: string; color: string }[] = [
-  { valor: 'carga', label: 'En carga', color: '#B5451B' },
-  { valor: 'en_revision', label: 'En revisión', color: '#d97706' },
-  { valor: 'confirmada', label: 'Confirmada', color: '#15803d' },
-  { valor: 'eliminada', label: 'Baja', color: '#6b7280' },
+/** Los estados se muestran siempre como pastilla gris neutra (`.pill`): el texto alcanza para distinguirlos. */
+export const ESTADOS_REGISTRO: { valor: EstadoRegistro; label: string }[] = [
+  { valor: 'carga', label: 'En carga' },
+  { valor: 'en_revision', label: 'En revisión' },
+  { valor: 'confirmada', label: 'Confirmada' },
+  { valor: 'eliminada', label: 'Baja' },
 ];
 
 export const MOTIVOS_BAJA: { valor: MotivoBaja; label: string }[] = [

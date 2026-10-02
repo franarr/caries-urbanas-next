@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { TOKENS } from '@/lib/admin-tokens';
+import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -28,6 +31,16 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+  const [satelite, setSatelite] = useState(false);
+  const sateliteRef = useRef(satelite);
+
+  useEffect(() => {
+    sateliteRef.current = satelite;
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
+    else map.once('load', () => mostrarSatelite(map, satelite));
+  }, [satelite]);
 
   useEffect(() => {
     if (!contRef.current) return;
@@ -47,7 +60,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
 
     const colocar = (lngLat: maplibregl.LngLat) => {
       if (!markerRef.current) {
-        markerRef.current = new maplibregl.Marker({ color: '#B5451B', draggable: true })
+        markerRef.current = new maplibregl.Marker({ color: TOKENS['--accent'], draggable: true })
           .setLngLat(lngLat)
           .addTo(map);
         markerRef.current.on('dragend', () => {
@@ -60,6 +73,12 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
     };
 
     if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
+
+    map.on('load', () => {
+      if (!FUENTE_SATELITE) return;
+      agregarCapaSatelite(map, FUENTE_SATELITE);
+      mostrarSatelite(map, sateliteRef.current);
+    });
 
     map.on('click', (e) => {
       colocar(e.lngLat);
@@ -89,12 +108,12 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
   }, [valor]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div
-        ref={contRef}
-        style={{ width: '100%', height: alto, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border, #d1d5db)', background: '#f3f4f6' }}
-      />
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted, #6b7280)', fontFamily: 'var(--font-mono, monospace)' }}>
+    <div className="pin-selector">
+      <div className="map-con-toggle">
+        <div ref={contRef} className="pin-selector-map" style={{ height: alto }} />
+        <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
+      </div>
+      <div className="coords-row coords-row-between">
         {valor ? (
           <>
             <span>Lat: {valor.lat.toFixed(6)}</span>

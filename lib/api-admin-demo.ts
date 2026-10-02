@@ -84,6 +84,36 @@ const DATOS_PENDIENTES_FIXTURE: DatoPendiente[] = [
 
 const datosPendientesOverrides = new Map<number, DatoPendiente[]>();
 
+/**
+ * Variedad ficticia y determinista por número de caso, para poder probar el panel con
+ * vacancias, patrimonio, confirmados y bajas (el geojson de demo solo trae caries en carga).
+ * No existe en la API real: es solo del modo demo.
+ */
+export function varianteDemo(id: number): { tipo: string; patrimonio: boolean; estado_registro: string; motivo_baja: string | null } {
+  const baja = id % 17 === 0;
+  return {
+    tipo: id % 9 === 0 ? 'vacancia' : 'carie',
+    patrimonio: id % 10 === 0,
+    estado_registro: baja ? 'eliminada' : id % 6 === 0 ? 'confirmada' : id % 5 === 0 ? 'en_revision' : 'carga',
+    motivo_baja: baja ? 'duplicada' : null,
+  };
+}
+
+/** Las bajas no tienen pendientes (§8.12); los múltiplos de 12 están completos; el resto usa el fixture. */
+function datosPendientesDe(id: number): DatoPendiente[] {
+  if (varianteDemo(id).estado_registro === 'eliminada') return [];
+  const marcado = datosPendientesOverrides.get(id);
+  if (marcado) return marcado;
+  if (id % 12 === 0) return DATOS_PENDIENTES_FIXTURE.map((d) => (d.estado === 'pendiente' ? { ...d, estado: 'no_aplica' as const, nota: 'Dato de demostración.' } : d));
+  // Los múltiplos de 7 tienen además los titulares pendientes (el resto los tiene marcados como 'no aplica').
+  if (id % 7 === 0) return DATOS_PENDIENTES_FIXTURE.map((d) => (d.campo === 'titulares' ? { campo: d.campo, estado: 'pendiente' as const, nota: null } : d));
+  return DATOS_PENDIENTES_FIXTURE;
+}
+
+function featureDemo(id: number): FeatureDemo | undefined {
+  return geojsonCache?.features.find((f) => Number(f.id ?? f.properties?.nro_relevamiento) === id);
+}
+
 let proyectosStore: ProyectoCatalogo[] = [
   {
     id: 1,
@@ -288,18 +318,19 @@ export async function relevamientosDemo(params: ListadoParams = {}): Promise<Lis
     const p = f.properties ?? {};
     const nro = typeof p.nro_relevamiento === 'number' ? p.nro_relevamiento : null;
     const id = Number(f.id ?? nro ?? i + 1);
+    const v = varianteDemo(id);
     return {
       id,
       nro_relevamiento: nro ?? id, // el geojson de demo no siempre trae número; la API real siempre lo trae
-      tipo: texto(p.tipo) || 'carie',
+      tipo: v.tipo,
       nombre: texto(p.nombre),
       direccion: texto(p.direccion) ?? texto(p.ubicacion),
       distrito: texto(p.distrito),
       vecinal: texto(p.vecinal),
       zona_inmobiliaria: texto(p.zona_inmobiliaria),
-      estado_registro: texto(p.estado_registro) || 'carga',
-      patrimonio: Boolean(p.patrimonio),
-      pendientes: typeof p.pendientes === 'number' ? p.pendientes : 0,
+      estado_registro: v.estado_registro,
+      patrimonio: v.patrimonio,
+      pendientes: datosPendientesDe(id).filter((d) => d.estado === 'pendiente').length,
       lat: f.geometry?.coordinates ? f.geometry.coordinates[1] : null,
       lng: f.geometry?.coordinates ? f.geometry.coordinates[0] : null,
       actualizado_en: texto(p.actualizado_en) || new Date().toISOString(),
@@ -313,27 +344,30 @@ export function fichaDemo(id: number): FichaCompleta {
   const veTitulares = getUser()?.rol !== 'lectura';
   const caso = casoTitularidad(id);
   const titulares = titularesDeFicha(caso);
+  const v = varianteDemo(id);
+  const p = featureDemo(id)?.properties ?? {};
+  const coords = featureDemo(id)?.geometry?.coordinates;
   return {
     id,
     nro_relevamiento: id,
-    tipo: 'carie',
+    tipo: v.tipo,
     nombre: 'Inmueble de prueba',
-    direccion: 'San Martín 1234',
+    direccion: texto(p.direccion) ?? texto(p.ubicacion) ?? 'San Martín 1234',
     descripcion: 'Predio en estado de abandono (dato de demostración).',
-    distrito: 'CENTRO',
-    vecinal: 'Barrio Sur',
+    distrito: texto(p.distrito) ?? 'CENTRO',
+    vecinal: texto(p.vecinal) ?? 'Barrio Sur',
     zona_inmobiliaria: '4',
     rou: 'R6',
-    patrimonio: false,
-    patrimonio_tipo: 'ninguno',
+    patrimonio: v.patrimonio,
+    patrimonio_tipo: v.patrimonio ? 'parcial' : 'ninguno',
     manzana: '0123',
     superficie_terreno_m2: '480.00',
     sup_construida_m2: '312.50',
     plano_registrado_anio: 1974,
-    estado_registro: 'carga',
-    motivo_baja: null,
-    lat: -31.63822,
-    lng: -60.70241,
+    estado_registro: v.estado_registro as FichaCompleta['estado_registro'],
+    motivo_baja: v.motivo_baja as FichaCompleta['motivo_baja'],
+    lat: coords ? coords[1] : -31.63822,
+    lng: coords ? coords[0] : -60.70241,
     geo_fuente: 'tablero',
     geo_verificado: false,
     activo: true,
@@ -343,7 +377,7 @@ export function fichaDemo(id: number): FichaCompleta {
     padrones: ['11588'],
     partidas: ['1010203040506070'],
     proyectos: proyectosStore.filter((p) => p.relevamientos.includes(id)).map(aEmbebido),
-    datos_pendientes: datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE,
+    datos_pendientes: datosPendientesDe(id),
     historial_estados: [{ estado: 'carga', fecha: '2026-08-28T00:00:00.000Z', nota: 'Alta de demostración.', usuario: 'Demo' }],
     ...(veTitulares && {
       titulares,
@@ -368,7 +402,7 @@ export async function editarRelevamientoDemo(id: number, dto: EditarRelevamiento
 
 /** Simula el PUT de marcar/deshacer un dato pendiente: guarda el cambio en un mapa en memoria para que se pueda probar marcar + deshacer en secuencia. */
 export async function marcarDatoPendienteDemo(id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto): Promise<FichaCompleta> {
-  const actual = datosPendientesOverrides.get(id) ?? DATOS_PENDIENTES_FIXTURE;
+  const actual = datosPendientesDe(id);
   const notaLimpia = dto.nota?.trim() || null;
   const actualizada = actual.map((d) =>
     d.campo === campo ? { campo, estado: dto.estado, nota: dto.estado === 'pendiente' ? null : notaLimpia } : d,

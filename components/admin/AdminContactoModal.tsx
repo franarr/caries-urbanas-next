@@ -93,7 +93,7 @@ export function AdminContactoModal({ personas, contacto, onCrear, onEditar, onCl
       acciones={(cerrar) => (
         <>
           <button type="button" className="btn-outline" onClick={cerrar} disabled={guardando}>Cancelar</button>
-          <button type="submit" className="btn-black" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+          <button type="submit" className="btn-main" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         </>
       )}
     >

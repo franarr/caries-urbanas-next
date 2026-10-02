@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FILTROS_INICIALES, aplicarFiltros, type FiltrosListado } from './filtros-listado';
+import type { RelevamientoResumen } from './api-admin';
+import {
+  FILTROS_INICIALES,
+  aplicarFiltros,
+  contarFiltrosActivos,
+  filtrarListado,
+  resumenListado,
+  textoResumen,
+  type FiltrosListado,
+} from './filtros-listado';
 
 const base: FiltrosListado = { ...FILTROS_INICIALES, pagina: 3 };
 
@@ -11,7 +20,7 @@ describe('aplicarFiltros', () => {
   it('cambiar la búsqueda o una casilla también vuelve a la primera página', () => {
     expect(aplicarFiltros(base, { search: 'san martin' }).pagina).toBe(1);
     expect(aplicarFiltros(base, { soloPendientes: true }).pagina).toBe(1);
-    expect(aplicarFiltros(base, { mostrarBajas: true }).pagina).toBe(1);
+    expect(aplicarFiltros(base, { soloBajas: true }).pagina).toBe(1);
   });
 
   it('cambiar varios filtros a la vez (el chip "Todos") vuelve a la primera página', () => {
@@ -34,5 +43,81 @@ describe('aplicarFiltros', () => {
     expect(base).toEqual(copia);
     expect(FILTROS_INICIALES.tipo).toBe('todos');
     expect(FILTROS_INICIALES.pagina).toBe(1);
+  });
+});
+
+const caso = (id: number, p: Partial<RelevamientoResumen> = {}): RelevamientoResumen => ({
+  id,
+  nro_relevamiento: id,
+  tipo: 'carie',
+  nombre: null,
+  direccion: `Calle ${id}`,
+  distrito: 'CENTRO',
+  vecinal: 'Barrio Sur',
+  zona_inmobiliaria: '4',
+  estado_registro: 'carga',
+  patrimonio: false,
+  pendientes: 0,
+  lat: null,
+  lng: null,
+  actualizado_en: '2026-09-01T00:00:00.000Z',
+  ...p,
+});
+
+const items = [
+  caso(1),
+  caso(2, { estado_registro: 'confirmada', tipo: 'vacancia', distrito: 'ESTE' }),
+  caso(3, { estado_registro: 'eliminada', pendientes: 0 }),
+  caso(4, { patrimonio: true, pendientes: 2 }),
+  caso(5, { estado_registro: 'eliminada', direccion: 'San Martín 1234', distrito: 'ESTE' }),
+];
+
+describe('filtrarListado: las bajas van en una vista aparte', () => {
+  it('por defecto no muestra las bajas', () => {
+    expect(filtrarListado(items, FILTROS_INICIALES).map((i) => i.id)).toEqual([1, 2, 4]);
+  });
+
+  it('"Ver bajas" muestra solo las bajas, sin mezclarlas con los demás', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, soloBajas: true }).map((i) => i.id)).toEqual([3, 5]);
+  });
+
+  it('en la vista de bajas los otros filtros siguen valiendo', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, soloBajas: true, distrito: 'este' }).map((i) => i.id)).toEqual([5]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, soloBajas: true, search: 'san mart' }).map((i) => i.id)).toEqual([5]);
+  });
+
+  it('combina tipo, patrimonio, pendientes y búsqueda por número', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, tipo: 'vacancia' }).map((i) => i.id)).toEqual([2]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, patrimonio: 'patrimonio' }).map((i) => i.id)).toEqual([4]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, soloPendientes: true }).map((i) => i.id)).toEqual([4]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, search: '2' }).map((i) => i.id)).toEqual([2]);
+  });
+});
+
+describe('contarFiltrosActivos', () => {
+  it('sin filtros es 0, y la búsqueda y la página no cuentan', () => {
+    expect(contarFiltrosActivos(FILTROS_INICIALES)).toBe(0);
+    expect(contarFiltrosActivos({ ...FILTROS_INICIALES, search: 'abc', pagina: 5 })).toBe(0);
+  });
+
+  it('cuenta cada filtro activo una vez', () => {
+    expect(contarFiltrosActivos({ ...FILTROS_INICIALES, distrito: 'ESTE', vecinal: 'Barrio Sur', soloPendientes: true })).toBe(3);
+    expect(contarFiltrosActivos({ ...FILTROS_INICIALES, tipo: 'vacancia', patrimonio: 'patrimonio', zona: '4', soloBajas: true })).toBe(4);
+  });
+});
+
+describe('resumen del encabezado', () => {
+  it('cuenta sin las bajas y aparte los confirmados', () => {
+    expect(resumenListado(items)).toEqual({ total: 3, confirmados: 1 });
+    expect(resumenListado([])).toEqual({ total: 0, confirmados: 0 });
+  });
+
+  it('una baja confirmada no suma a ninguno', () => {
+    expect(resumenListado([caso(9, { estado_registro: 'eliminada' })])).toEqual({ total: 0, confirmados: 0 });
+  });
+
+  it('pluraliza: 385 relevamientos · 0 confirmados / 1 relevamiento · 1 confirmado', () => {
+    expect(textoResumen({ total: 385, confirmados: 0 })).toEqual({ total: '385 relevamientos', confirmados: '0 confirmados' });
+    expect(textoResumen({ total: 1, confirmados: 1 })).toEqual({ total: '1 relevamiento', confirmados: '1 confirmado' });
   });
 });

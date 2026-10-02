@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ErrorApi, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
+import { AdminModalShell } from './AdminModalShell';
 
 interface AdminProyectoModalPropsBase {
   guardando?: boolean;
@@ -35,26 +36,6 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
   const [fechaPresentacion, setFechaPresentacion] = useState(inicial?.fecha_presentacion ?? '');
   const [nota, setNota] = useState(mode === 'editar' ? (props.catalogEntry?.nota ?? '') : '');
   const [error, setError] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function handleClose() {
-    if (guardando) return;
-    setVisible(false);
-    setTimeout(onClose, 180);
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,22 +105,25 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
   const cantidadCaries = mode === 'editar' ? props.catalogEntry?.relevamientos.length ?? 0 : 0;
 
   return (
-    <div
-      ref={overlayRef}
-      className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
-      onClick={(e) => { if (e.target === overlayRef.current) handleClose(); }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={mode === 'crear' ? 'Nuevo expediente' : 'Editar expediente'}
+    <AdminModalShell
+      titulo={mode === 'crear' ? 'Nuevo expediente' : 'Editar expediente'}
+      hint={
+        mode === 'crear'
+          ? 'El único dato obligatorio es el título. El número de expediente puede cargarse después, cuando lo asignen.'
+          : 'Se guardan solo los campos que cambiaste.'
+      }
+      bloqueado={guardando}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      acciones={(cerrar) => (
+        <>
+          <button type="button" className="btn-outline" onClick={cerrar} disabled={guardando}>Cancelar</button>
+          <button type="submit" className="btn-main" disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+        </>
+      )}
     >
-      <form className={`crud-modal${visible ? '' : ' hidden'}`} onSubmit={handleSubmit}>
-        <div className="crud-modal-title">{mode === 'crear' ? 'Nuevo expediente' : 'Editar expediente'}</div>
-        <div className="crud-modal-hint">
-          {mode === 'crear'
-            ? 'El único dato obligatorio es el título. El número de expediente puede cargarse después, cuando lo asignen.'
-            : 'Se guardan solo los campos que cambiaste.'}
-        </div>
-
         <div className="crud-form">
           {mode === 'editar' && cantidadCaries > 1 && (
             <div className="crud-proto-notice">
@@ -233,14 +217,6 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
             </div>
           )}
         </div>
-
-        <div className="crud-modal-actions">
-          <button type="button" className="btn-outline" onClick={handleClose} disabled={guardando}>Cancelar</button>
-          <button type="submit" className="btn-black" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
-        </div>
-      </form>
-    </div>
+    </AdminModalShell>
   );
 }
