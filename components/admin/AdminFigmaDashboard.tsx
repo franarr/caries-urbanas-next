@@ -119,30 +119,25 @@ export function AdminFigmaDashboard({
 
   const getStatusBadge = (item: RelevamientoResumen) => {
     if (item.estado_registro === 'eliminada') {
-      const e = estadoInfo('eliminada');
-      return (
-        <span className="status-badge" style={{ color: e.color }}>
-          <span className="legend-dot" style={{ background: e.color }} /> Baja
-        </span>
-      );
+      return <span className="pill">{estadoInfo('eliminada').label}</span>;
     }
     if (item.patrimonio) {
       return (
-        <span className="status-badge" style={{ color: '#d97706' }}>
-          <span className="legend-dot" style={{ background: '#d97706' }} /> Patrimonio
+        <span className="status-badge">
+          <span className="legend-dot dot-patrimonio" /> Patrimonio
         </span>
       );
     }
     if (item.tipo === 'vacancia') {
       return (
-        <span className="status-badge" style={{ color: '#4b5563' }}>
-          <span className="legend-dot" style={{ background: '#6b7280' }} /> Vacancia
+        <span className="status-badge">
+          <span className="legend-dot dot-vacancia" /> Vacancia
         </span>
       );
     }
     return (
-      <span className="status-badge" style={{ color: '#111827' }}>
-        <span className="legend-dot" style={{ background: '#111827' }} /> Carie urbana
+      <span className="status-badge">
+        <span className="legend-dot dot-carie" /> Carie urbana
       </span>
     );
   };
@@ -150,8 +145,8 @@ export function AdminFigmaDashboard({
   const getPendientesBadge = (item: RelevamientoResumen) => {
     if (!(item.pendientes > 0)) return null;
     return (
-      <span className="status-badge" style={{ color: '#b45309' }}>
-        <span className="legend-dot" style={{ background: '#b45309' }} />
+      <span className="status-badge status-badge-warn">
+        <span className="legend-dot dot-warn" />
         {pendientesLabel(item.pendientes)}
       </span>
     );
@@ -183,13 +178,13 @@ export function AdminFigmaDashboard({
           <span className="panel-title">Mapa de Inmuebles Registrados</span>
           <div className="map-legend">
             <span className="legend-item">
-              <span className="legend-dot" style={{ background: '#111827' }} /> Caries ({totalCaries})
+              <span className="legend-dot dot-carie" /> Caries ({totalCaries})
             </span>
             <span className="legend-item">
-              <span className="legend-dot" style={{ background: '#6b7280' }} /> Vacancias ({totalVacancias})
+              <span className="legend-dot dot-vacancia" /> Vacancias ({totalVacancias})
             </span>
             <span className="legend-item">
-              <span className="legend-dot" style={{ background: '#d97706' }} /> Patrimonio ({totalPatrimonio})
+              <span className="legend-dot dot-patrimonio" /> Patrimonio ({totalPatrimonio})
             </span>
           </div>
         </div>
@@ -259,7 +254,7 @@ export function AdminFigmaDashboard({
                 className={`filter-chip chip-carie ${selectedTipo === 'carie' ? 'active' : ''}`}
                 onClick={() => onFiltros({ tipo: selectedTipo === 'carie' ? 'todos' : 'carie' })}
               >
-                <span className="legend-dot" style={{ background: '#111827' }} />
+                <span className="legend-dot dot-carie" />
                 Caries ({totalCaries})
               </button>
 
@@ -268,7 +263,7 @@ export function AdminFigmaDashboard({
                 className={`filter-chip chip-vacancia ${selectedTipo === 'vacancia' ? 'active' : ''}`}
                 onClick={() => onFiltros({ tipo: selectedTipo === 'vacancia' ? 'todos' : 'vacancia' })}
               >
-                <span className="legend-dot" style={{ background: '#6b7280' }} />
+                <span className="legend-dot dot-vacancia" />
                 Vacancias ({totalVacancias})
               </button>
 
@@ -277,7 +272,7 @@ export function AdminFigmaDashboard({
                 className={`filter-chip chip-patrimonio ${selectedPatrimonio === 'patrimonio' ? 'active' : ''}`}
                 onClick={() => onFiltros({ patrimonio: selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio' })}
               >
-                <span className="legend-dot" style={{ background: '#d97706' }} />
+                <span className="legend-dot dot-patrimonio" />
                 Patrimonio ({totalPatrimonio})
               </button>
 
@@ -286,7 +281,7 @@ export function AdminFigmaDashboard({
                 className={`filter-chip chip-pendientes ${soloPendientes ? 'active' : ''}`}
                 onClick={() => onFiltros({ soloPendientes: !soloPendientes })}
               >
-                <span className="legend-dot" style={{ background: '#b45309' }} />
+                <span className="legend-dot dot-warn" />
                 Con pendientes ({items.filter((i) => i.pendientes > 0).length})
               </button>
             </div>
@@ -335,12 +330,11 @@ export function AdminFigmaDashboard({
           </div>
 
           {totalBajas > 0 && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--text-muted)', cursor: 'pointer', marginTop: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={mostrarBajas}
                 onChange={(e) => onFiltros({ mostrarBajas: e.target.checked })}
-                style={{ accentColor: '#B5451B' }}
               />
               Mostrar casos dados de baja ({totalBajas})
             </label>
@@ -352,17 +346,17 @@ export function AdminFigmaDashboard({
           <table className="admin-table">
             <thead>
               <tr>
-                <th style={{ width: '80px' }}>Caso</th>
+                <th className="th-caso">Caso</th>
                 <th>Dirección</th>
                 <th>Distrito</th>
-                <th style={{ width: '130px' }}>Clasificación</th>
-                <th style={{ width: '70px', textAlign: 'right' }}>Acción</th>
+                <th className="th-clasif">Clasificación</th>
+                <th className="th-accion">Acción</th>
               </tr>
             </thead>
             <tbody>
               {paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                  <td colSpan={5} className="td-vacio">
                     {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles registrados con los filtros seleccionados.'}
                   </td>
                 </tr>
@@ -375,7 +369,7 @@ export function AdminFigmaDashboard({
                       <td className="case-addr">{item.direccion || item.nombre || 'Sin dirección registrada'}</td>
                       <td className="case-district">{item.distrito || 'Santa Fe'}</td>
                       <td>{getStatusBadge(item)}{getPendientesBadge(item)}</td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="td-right">
                         <button
                           type="button"
                           className="action-btn-link"
@@ -398,7 +392,7 @@ export function AdminFigmaDashboard({
         {/* Lista de tarjetas táctiles en Mobile: scroll continuo sin límite artificial */}
         <div className="table-wrap mobile-cards-list">
           {filtered.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--text-muted)', fontSize: '12px' }}>
+            <div className="lista-vacia">
               {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles registrados.'}
             </div>
           ) : (

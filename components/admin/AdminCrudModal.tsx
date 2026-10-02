@@ -206,124 +206,6 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
 
   return (
     <>
-      <style>{`
-        .crud-modal-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(0,0,0,0.45);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 9999;
-          padding: 16px;
-          transition: opacity 0.18s ease;
-        }
-        .crud-modal-overlay.hidden { opacity: 0; pointer-events: none; }
-        .crud-modal {
-          background: #fff;
-          border-radius: 12px;
-          padding: 24px 24px 20px;
-          width: 100%;
-          max-width: 520px;
-          max-height: calc(100vh - 32px);
-          overflow-y: auto;
-          box-shadow: 0 20px 60px rgba(0,0,0,0.22);
-          transition: transform 0.18s ease, opacity 0.18s ease;
-        }
-        .crud-modal.hidden { transform: translateY(16px); opacity: 0; }
-        .crud-modal-title {
-          font-family: var(--font-heading, sans-serif);
-          font-size: 17px;
-          font-weight: 800;
-          color: #111827;
-          margin-bottom: 4px;
-        }
-        .crud-modal-hint { font-size: 11.5px; color: #6b7280; margin-bottom: 16px; line-height: 1.4; }
-        .crud-form { display: flex; flex-direction: column; gap: 12px; padding: 0; }
-        .crud-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        @media (max-width: 480px) { .crud-row-2 { grid-template-columns: 1fr; } }
-        .form-field { display: flex; flex-direction: column; gap: 4px; }
-        .form-label {
-          font-size: 11px;
-          font-weight: 700;
-          color: #374151;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-        .form-input, .form-select {
-          border: 1.5px solid #d1d5db;
-          border-radius: 7px;
-          padding: 8px 10px;
-          height: auto;
-          font-size: 13px;
-          color: #111827;
-          outline: none;
-          transition: border-color 0.14s;
-          background: #fafafa;
-          width: 100%;
-          box-sizing: border-box;
-          font-family: inherit;
-        }
-        .form-input:focus, .form-select:focus {
-          border-color: #B5451B;
-          background: #fff;
-        }
-        .chip-list-input {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-          align-items: center;
-          border: 1.5px solid #d1d5db;
-          border-radius: 7px;
-          padding: 6px 8px;
-          background: #fafafa;
-          min-height: 38px;
-        }
-        .chip-list-input:focus-within { border-color: #B5451B; background: #fff; }
-        .chip-item {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          max-width: 100%;
-          background: #e5e7eb;
-          color: #111827;
-          border-radius: 100px;
-          padding: 2px 4px 2px 10px;
-          font-size: 12px;
-          font-weight: 600;
-          overflow: hidden;
-        }
-        .chip-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .chip-remove-btn {
-          border: none;
-          background: transparent;
-          cursor: pointer;
-          font-size: 13px;
-          line-height: 1;
-          padding: 2px 6px;
-          color: #6b7280;
-          border-radius: 50%;
-        }
-        .chip-remove-btn:hover { background: #d1d5db; color: #111827; }
-        .chip-input-field {
-          flex: 1;
-          min-width: 80px;
-          border: none;
-          outline: none;
-          background: transparent;
-          font-size: 13px;
-          font-family: inherit;
-          color: #111827;
-        }
-        .crud-error {
-          background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
-          border-radius: 6px; padding: 8px 10px; font-size: 12px; font-weight: 500;
-        }
-        .crud-modal-actions { display: flex; gap: 10px; margin-top: 18px; }
-        .crud-modal-actions .btn-black, .crud-modal-actions .btn-outline { flex: 1; height: 38px; }
-        .crud-modal-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
-      `}</style>
-
       <div
         ref={overlayRef}
         className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
@@ -409,12 +291,11 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
               <label className="form-label" htmlFor="crud-descripcion">Descripción</label>
               <textarea
                 id="crud-descripcion"
-                className="form-input"
+                className="form-input form-textarea"
                 placeholder="Observaciones sobre el estado del inmueble..."
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
                 rows={3}
-                style={{ resize: 'vertical', lineHeight: 1.4 }}
               />
             </div>
 
@@ -535,7 +416,7 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
 
           <div className="crud-modal-actions">
             <button type="button" className="btn-outline" onClick={handleClose} disabled={guardando}>Cancelar</button>
-            <button type="submit" className="btn-black" disabled={guardando}>
+            <button type="submit" className="btn-main" disabled={guardando}>
               {guardando ? 'Guardando…' : 'Guardar'}
             </button>
           </div>

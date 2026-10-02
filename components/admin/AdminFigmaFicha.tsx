@@ -21,6 +21,7 @@ import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
 import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
 import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
+import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -50,9 +51,9 @@ interface AdminFigmaFichaProps {
   titularidad: AccionesTitularidad;
 }
 
-const TIPO_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  carie: { label: 'Carie urbana', color: '#B5451B', bg: 'rgba(181,69,27,0.08)' },
-  vacancia: { label: 'Vacancia', color: '#4b5563', bg: '#f3f4f6' },
+const TIPO_LABELS: Record<string, { label: string; clase: string }> = {
+  carie: { label: 'Carie urbana', clase: 'pill-tipo-carie' },
+  vacancia: { label: 'Vacancia', clase: 'pill-tipo-vacancia' },
 };
 
 const PATRIMONIO_LABEL: Record<string, string> = {
@@ -64,18 +65,6 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 };
 
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
-
-const pill = (bg: string, color: string): React.CSSProperties => ({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: '3px 10px',
-  borderRadius: '100px',
-  background: bg,
-  color,
-  fontSize: '11px',
-  fontWeight: 700,
-  whiteSpace: 'nowrap',
-});
 
 export function AdminFigmaFicha({
   resumen,
@@ -111,6 +100,7 @@ export function AdminFigmaFicha({
   const tipoInfo = TIPO_LABELS[tipo] || TIPO_LABELS.carie;
   const estado = estadoInfo(ficha?.estado_registro);
   const isPatrimonio = Boolean(ficha?.patrimonio);
+  const tipoPin = tipoVisual(tipo, isPatrimonio);
 
   const lat = ficha?.lat ?? null;
   const lng = ficha?.lng ?? null;
@@ -138,16 +128,17 @@ export function AdminFigmaFicha({
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} },
       });
-      map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': '#B5451B', 'circle-opacity': 0.15 } });
-      map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#d1d5db' } });
-      map.addLayer({ id: 'pin-dot', type: 'circle', source: 'pin', paint: { 'circle-radius': 5, 'circle-color': '#B5451B' } });
+      const colorPin = colorTipo(tipoPin);
+      map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': colorPin, 'circle-opacity': 0.15 } });
+      map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': TOKENS['--surface'], 'circle-stroke-width': 1.5, 'circle-stroke-color': TOKENS['--border'] } });
+      map.addLayer({ id: 'pin-dot', type: 'circle', source: 'pin', paint: { 'circle-radius': 5, 'circle-color': colorPin } });
     });
 
     return () => {
       map.remove();
       mapInstance.current = null;
     };
-  }, [lat, lng]);
+  }, [lat, lng, tipoPin]);
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
@@ -161,11 +152,11 @@ export function AdminFigmaFicha({
           ← Volver al listado
         </button>
         {puedeEscribir && ficha && (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" onClick={onCambiarEstado} className="btn-outline" style={{ fontSize: '12px', height: '30px', padding: '0 12px' }}>
+          <div className="case-actions">
+            <button type="button" onClick={onCambiarEstado} className="btn-outline">
               Cambiar estado
             </button>
-            <button type="button" onClick={onEdit} className="btn-black" style={{ fontSize: '12px', height: '30px', padding: '0 12px' }}>
+            <button type="button" onClick={onEdit} className="btn-main">
               Editar
             </button>
           </div>
@@ -175,16 +166,16 @@ export function AdminFigmaFicha({
       {/* Encabezado del caso */}
       <div className="case-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '4px' }}>
+          <div className="case-title-row">
             <h1 className="case-title">Caso {formattedId}</h1>
-            <span style={pill(tipoInfo.bg, tipoInfo.color)}>{tipoInfo.label}</span>
+            <span className={`pill ${tipoInfo.clase}`}>{tipoInfo.label}</span>
             {ficha && (
-              <span style={pill(`${estado.color}1a`, estado.color)}>
+              <span className="pill">
                 {estado.label}{ficha.estado_registro === 'eliminada' && ficha.motivo_baja ? ` · ${motivoBajaLabel(ficha.motivo_baja)}` : ''}
               </span>
             )}
             {isPatrimonio && (
-              <span style={pill('rgba(217,119,6,0.1)', '#d97706')}>
+              <span className="pill pill-tipo-patrimonio">
                 Patrimonio · {PATRIMONIO_LABEL[ficha!.patrimonio_tipo] ?? ficha!.patrimonio_tipo}
               </span>
             )}
@@ -196,15 +187,15 @@ export function AdminFigmaFicha({
             {ficha?.vecinal ? ` · ${ficha.vecinal}` : ''}, Santa Fe
           </p>
           {ficha?.nombre && ficha.direccion && ficha.nombre !== ficha.direccion && (
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{ficha.nombre}</p>
+            <p className="case-subnote">{ficha.nombre}</p>
           )}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)', background: '#f5f4f2', padding: '4px 8px', borderRadius: '4px' }}>
+        <div className="case-meta-col">
+          <span className="pill pill-meta">
             Actualizado {formatearFechaHora(ficha?.actualizado_en)}
           </span>
           {pendientes.length > 0 && (
-            <span style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', padding: '4px 8px', borderRadius: '4px', border: '1px solid #fde68a' }}>
+            <span className="pill pill-warn">
               {pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}
             </span>
           )}
@@ -212,14 +203,14 @@ export function AdminFigmaFicha({
       </div>
 
       {isLoading && (
-        <div className="case-card" style={{ alignItems: 'center', padding: 32, color: 'var(--text-muted)', fontSize: 12.5 }}>
+        <div className="case-card case-card-estado">
           Cargando ficha completa…
         </div>
       )}
 
       {!isLoading && !!error && (
-        <div className="case-card" style={{ borderColor: '#fecaca', background: '#fef2f2' }}>
-          <span style={{ color: '#b91c1c', fontSize: 12.5, fontWeight: 600 }}>No se pudo cargar la ficha: {mensajeDeError(error)}</span>
+        <div className="case-card case-card-error">
+          <span className="texto-error">No se pudo cargar la ficha: {mensajeDeError(error)}</span>
           <div>
             <button type="button" className="btn-outline" onClick={onReintentar}>Reintentar</button>
           </div>
@@ -244,7 +235,7 @@ export function AdminFigmaFicha({
 
           <div className="case-grid">
             {/* Columna Izquierda — cambia según tab */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="case-col">
               {activeTab === 'datos' && (
                 <div className="case-card">
                   <span className="card-heading">Datos catastrales del inmueble</span>
@@ -275,11 +266,11 @@ export function AdminFigmaFicha({
                     </div>
                     <div className="data-pair">
                       <span className="data-label">Padrones municipales</span>
-                      <span className="data-value" style={{ fontFamily: 'var(--font-mono)' }}>{ficha.padrones.length ? ficha.padrones.join(', ') : '—'}</span>
+                      <span className="data-value data-mono">{ficha.padrones.length ? ficha.padrones.join(', ') : '—'}</span>
                     </div>
                     <div className="data-pair">
                       <span className="data-label">Partidas provinciales</span>
-                      <span className="data-value" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>{ficha.partidas.length ? ficha.partidas.join(', ') : '—'}</span>
+                      <span className="data-value data-mono data-break">{ficha.partidas.length ? ficha.partidas.join(', ') : '—'}</span>
                     </div>
                     <div className="data-pair">
                       <span className="data-label">Distrito / vecinal</span>
@@ -289,22 +280,22 @@ export function AdminFigmaFicha({
                       <span className="data-label">Georreferenciación</span>
                       <span className="data-value">
                         {GEO_FUENTE_LABEL[ficha.geo_fuente] ?? ficha.geo_fuente}
-                        <span style={{ marginLeft: 6, fontSize: 10.5, color: ficha.geo_verificado ? '#15803d' : '#b45309' }}>
+                        <span className={`geo-estado${ficha.geo_verificado ? '' : ' geo-estado-warn'}`}>
                           {ficha.geo_verificado ? '✓ verificado' : 'sin verificar'}
                         </span>
                       </span>
                     </div>
-                    <div className="data-pair" style={{ gridColumn: '1 / -1' }}>
+                    <div className="data-pair data-pair-full">
                       <span className="data-label">Descripción</span>
-                      <span className="data-value" style={{ fontWeight: 500, color: 'var(--text-secondary)', fontSize: '12.5px', whiteSpace: 'pre-wrap' }}>
+                      <span className="data-value data-value-texto">
                         {ficha.descripcion || 'Sin descripción cargada.'}
                       </span>
                     </div>
                   </div>
 
                   {pendientes.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-                      <span className="card-heading" style={{ border: 'none', padding: 0 }}>Datos pendientes</span>
+                    <div className="subseccion">
+                      <span className="card-heading card-heading-plain">Datos pendientes</span>
                       {pendientes.map((p) => (
                         <AdminDatoPendienteRow
                           key={p.campo}
@@ -322,8 +313,8 @@ export function AdminFigmaFicha({
                   )}
 
                   {marcados.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-                      <span className="card-heading" style={{ border: 'none', padding: 0 }}>Datos marcados</span>
+                    <div className="subseccion">
+                      <span className="card-heading card-heading-plain">Datos marcados</span>
                       {marcados.map((p) => (
                         <AdminDatoPendienteRow
                           key={p.campo}
@@ -376,19 +367,19 @@ export function AdminFigmaFicha({
                 <span className="card-heading">Cronología de actuaciones</span>
                 <div className="timeline-list">
                   {ficha.historial_estados.length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Sin movimientos registrados.</div>
+                    <div className="timeline-vacio">Sin movimientos registrados.</div>
                   )}
                   {[...ficha.historial_estados].reverse().map((h, i) => {
                     const e = estadoInfo(h.estado);
                     return (
                       <div key={i} className="timeline-item">
-                        <span className="timeline-bullet" style={{ color: e.color }}>●</span>
+                        <span className="timeline-bullet">●</span>
                         <div>
-                          <strong style={{ color: 'var(--text)' }}>{formatearFechaDate(h.fecha)}</strong>
+                          <strong>{formatearFechaDate(h.fecha)}</strong>
                           {' — '}
-                          <span style={{ fontWeight: 600, color: e.color }}>{e.label}</span>
+                          <span className="timeline-estado">{e.label}</span>
                           {h.nota ? ` · ${h.nota}` : ''}
-                          <span style={{ color: 'var(--text-muted)' }}> · {h.usuario}</span>
+                          <span className="timeline-usuario"> · {h.usuario}</span>
                         </div>
                       </div>
                     );
@@ -398,20 +389,20 @@ export function AdminFigmaFicha({
             </div>
 
             {/* Columna Derecha: Mapa */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="case-col">
               <div className="case-card">
                 <span className="card-heading">Ubicación georreferenciada</span>
-                <div style={{ width: '100%', height: '220px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border)', background: '#f3f4f6' }}>
+                <div className="minimap-frame">
                   {lat != null && lng != null ? (
-                    <div ref={miniMapRef} style={{ width: '100%', height: '100%' }} />
+                    <div ref={miniMapRef} className="minimap-fill" />
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)', fontSize: '12px' }}>
+                    <div className="minimap-vacio">
                       Sin coordenadas registradas
                     </div>
                   )}
                 </div>
                 {lat != null && lng != null && (
-                  <div style={{ display: 'flex', gap: '8px', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                  <div className="coords-row">
                     <span>Lat: {lat.toFixed(5)}</span>
                     <span>·</span>
                     <span>Lng: {lng.toFixed(5)}</span>
@@ -422,7 +413,7 @@ export function AdminFigmaFicha({
               {/* Panel de resumen rápido */}
               <div className="case-card summary-panel">
                 <span className="card-heading">Resumen del registro</span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div className="resumen-list">
                   {[
                     { label: 'Tipo de inmueble', val: tipoInfo.label },
                     { label: 'Estado del registro', val: estado.label },
@@ -432,9 +423,9 @@ export function AdminFigmaFicha({
                     { label: 'Alta en el sistema', val: formatearFechaHora(ficha.creado_en) },
                     { label: 'ID interno', val: String(ficha.id) },
                   ].map((row, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, fontSize: '12px', padding: '5px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                      <span style={{ color: 'var(--text-muted)' }}>{row.label}</span>
-                      <span style={{ fontWeight: 600, color: 'var(--text)', textAlign: 'right' }}>{row.val}</span>
+                    <div key={i} className="resumen-row">
+                      <span className="resumen-label">{row.label}</span>
+                      <span className="resumen-val">{row.val}</span>
                     </div>
                   ))}
                 </div>

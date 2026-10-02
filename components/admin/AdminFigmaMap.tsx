@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { RelevamientoResumen, pendientesLabel as calcPendientesLabel } from '@/lib/api-admin';
+import { colorTipo, TOKENS, tipoVisual, type TipoInmueble } from '@/lib/admin-tokens';
 
 // Worker para Turbopack
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -14,19 +15,11 @@ interface AdminFigmaMapProps {
   onSelectCase: (id: number) => void;
 }
 
-/** Devuelve el color de pastilla segun tipo */
-function tipoColor(tipo?: string): string {
-  if (tipo === 'vacancia') return '#6b7280';
-  if (tipo === 'patrimonio') return '#d97706';
-  return '#B5451B'; // terracota para caries (default)
-}
-
-/** Devuelve la etiqueta legible segun tipo / patrimonio */
-function estadoLabel(tipo?: string, patrimonio?: boolean): string {
-  if (tipo === 'vacancia') return 'Vacancia';
-  if (patrimonio) return 'Patrimonio';
-  return 'Carie urbana';
-}
+const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
+  carie: 'Carie urbana',
+  vacancia: 'Vacancia',
+  patrimonio: 'Patrimonio',
+};
 
 export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -90,10 +83,10 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
         source: 'figma-points',
         paint: {
           'circle-radius': 7,
-          'circle-color': '#ffffff',
+          'circle-color': TOKENS['--surface'],
           'circle-opacity': 0.9,
           'circle-stroke-width': 1,
-          'circle-stroke-color': '#d1d5db',
+          'circle-stroke-color': TOKENS['--border'],
         },
       });
 
@@ -106,9 +99,9 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
           'circle-radius': 4.5,
           'circle-color': [
             'case',
-            ['get', 'patrimonio'], '#d97706',
-            ['==', ['get', 'tipo'], 'vacancia'], '#6b7280',
-            '#111827',
+            ['get', 'patrimonio'], colorTipo('patrimonio'),
+            ['==', ['get', 'tipo'], 'vacancia'], colorTipo('vacancia'),
+            colorTipo('carie'),
           ],
         },
       });
@@ -130,9 +123,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
 
           const caseNum = `#${String(props?.nro || props?.id).padStart(4, '0')}`;
           const address = props?.direccion || 'Sin direccion';
-          const tipo = props?.tipo;
-          const pillColor = tipoColor(tipo);
-          const label = tipo === 'vacancia' ? 'Vacancia' : tipo === 'patrimonio' ? 'Patrimonio' : 'Carie';
+          const tv = tipoVisual(props?.tipo, props?.patrimonio === true || props?.patrimonio === 'true');
 
           const html = `
             <div class="hover-tooltip">
@@ -141,9 +132,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
                 <span class="hover-action">Ver archivo &rsaquo;</span>
               </div>
               <div class="hover-address">${address}</div>
-              <div style="margin-top:5px;">
-                <span style="background:${pillColor};color:#fff;border-radius:100px;padding:2px 7px;font-size:10px;font-weight:600;display:inline-block;line-height:1.5;">${label}</span>
-              </div>
+              <span class="pill pill-tipo-${tv}">${TIPO_ETIQUETA[tv]}</span>
             </div>
           `;
 
@@ -184,22 +173,22 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
           const pendientes = Number(props?.pendientes) || 0;
           const pendientesLabel = calcPendientesLabel(pendientes);
 
-          const headerColor = tipoColor(tipo);
-          const label = estadoLabel(tipo, patrimonio);
-          const pillColor = tipoColor(tipo);
+          const tv = tipoVisual(tipo, patrimonio);
 
           const container = document.createElement('div');
           container.className = 'map-click-card';
           container.innerHTML = `
-            <div style="background:${headerColor};padding:10px 14px;border-radius:8px 8px 0 0;">
-              <span style="font-family:var(--font-heading);font-size:14px;font-weight:800;color:#fff;">Caso ${caseNum}</span>
+            <div class="map-click-head tipo-bg-${tv}">
+              <span class="map-click-id">Caso ${caseNum}</span>
             </div>
-            <div style="padding:10px 14px;background:#fff;border-radius:0 0 8px 8px;">
-              <div style="font-size:12px;color:#4b5563;line-height:1.3;margin-bottom:4px;">${address}</div>
-              ${distrito ? `<div style="font-size:11px;color:#9ca3af;margin-bottom:6px;">${distrito}</div>` : ''}
-              <span style="background:${pillColor};color:#fff;border-radius:100px;padding:2px 7px;font-size:10px;font-weight:600;display:inline-block;line-height:1.5;margin-bottom:2px;">${label}</span>
-              ${pendientes > 0 ? `<span style="background:#b45309;color:#fff;border-radius:100px;padding:2px 7px;font-size:10px;font-weight:600;display:inline-block;line-height:1.5;margin-bottom:2px;margin-left:4px;">${pendientesLabel}</span>` : ''}
-              <button id="btn-open-detail-${id}" class="btn-black" style="margin-top:10px;width:100%;height:32px;font-size:11.5px;">
+            <div class="map-click-body">
+              <div class="map-click-address">${address}</div>
+              ${distrito ? `<div class="map-click-distrito">${distrito}</div>` : ''}
+              <div class="map-click-pills">
+                <span class="pill pill-tipo-${tv}">${TIPO_ETIQUETA[tv]}</span>
+                ${pendientes > 0 ? `<span class="pill pill-warn">${pendientesLabel}</span>` : ''}
+              </div>
+              <button id="btn-open-detail-${id}" class="btn-main map-click-btn">
                 Ver archivo completo &rarr;
               </button>
             </div>
@@ -275,8 +264,8 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
   }, [items]);
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
+    <div className="map-fill map-fill-rel">
+      <div ref={mapContainerRef} className="map-fill" />
     </div>
   );
 }

@@ -75,26 +75,19 @@ export function AdminEstadoModal({ ficha, guardando = false, onClose, onSave }: 
   return (
     <div
       ref={overlayRef}
-      className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
+      className={`crud-modal-overlay crud-modal-overlay-top${visible ? '' : ' hidden'}`}
       onClick={(e) => { if (e.target === overlayRef.current) handleClose(); }}
       role="dialog"
       aria-modal="true"
       aria-label="Cambiar estado"
-      style={{ zIndex: 9999, opacity: visible ? 1 : 0, transition: 'opacity 0.18s ease', padding: 16 }}
     >
-      <form
-        className="crud-modal"
-        onSubmit={handleSubmit}
-        style={{ padding: '24px 24px 20px', maxWidth: 440, transform: visible ? 'none' : 'translateY(16px)', transition: 'transform 0.18s ease' }}
-      >
-        <div className="crud-modal-title" style={{ fontFamily: 'var(--font-heading)', fontSize: 17, fontWeight: 800, marginBottom: 4 }}>
-          Cambiar estado del caso
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 16 }}>
-          Estado actual: <strong style={{ color: actual.color }}>{actual.label}</strong>. Cada cambio queda en la cronología con tu usuario.
+      <form className={`crud-modal crud-modal-sm${visible ? '' : ' hidden'}`} onSubmit={handleSubmit}>
+        <div className="crud-modal-title">Cambiar estado del caso</div>
+        <div className="crud-modal-hint">
+          Estado actual: <strong>{actual.label}</strong>. Cada cambio queda en la cronología con tu usuario.
         </div>
 
-        <div className="crud-form" style={{ padding: 0, gap: 12 }}>
+        <div className="crud-form">
           <div className="form-field">
             <label className="form-label" htmlFor="estado-nuevo">Nuevo estado</label>
             <select
@@ -130,34 +123,33 @@ export function AdminEstadoModal({ ficha, guardando = false, onClose, onSave }: 
             <label className="form-label" htmlFor="estado-nota">Nota (opcional)</label>
             <textarea
               id="estado-nota"
-              className="form-input"
+              className="form-input form-textarea"
               rows={4}
               maxLength={1000}
               placeholder="Constancia, observación o motivo del cambio…"
               value={nota}
               onChange={(e) => setNota(e.target.value)}
-              style={{ height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.4 }}
             />
           </div>
 
           {esBaja && (
-            <div style={{ fontSize: 11.5, color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: '8px 10px' }}>
+            <div className="form-error">
               La baja no borra el registro: deja de aparecer en el mapa público y queda en el historial. No hay borrado en el sistema.
             </div>
           )}
 
           {error && (
-            <div style={{ fontSize: 12, color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: '8px 10px' }}>
+            <div className="form-error">
               {error}
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-          <button type="button" className="btn-outline" onClick={handleClose} disabled={guardando} style={{ flex: 1, height: 38 }}>
+        <div className="crud-modal-actions">
+          <button type="button" className="btn-outline" onClick={handleClose} disabled={guardando}>
             Cancelar
           </button>
-          <button type="submit" className={esBaja ? 'btn-danger' : 'btn-black'} disabled={guardando} style={{ flex: 1, height: 38 }}>
+          <button type="submit" className={esBaja ? 'btn-danger-solid' : 'btn-main'} disabled={guardando}>
             {guardando ? 'Guardando…' : esBaja ? 'Dar de baja' : 'Guardar estado'}
           </button>
         </div>

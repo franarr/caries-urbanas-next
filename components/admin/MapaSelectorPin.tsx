@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { TOKENS } from '@/lib/admin-tokens';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -47,7 +48,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
 
     const colocar = (lngLat: maplibregl.LngLat) => {
       if (!markerRef.current) {
-        markerRef.current = new maplibregl.Marker({ color: '#B5451B', draggable: true })
+        markerRef.current = new maplibregl.Marker({ color: TOKENS['--accent'], draggable: true })
           .setLngLat(lngLat)
           .addTo(map);
         markerRef.current.on('dragend', () => {
@@ -89,12 +90,9 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
   }, [valor]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div
-        ref={contRef}
-        style={{ width: '100%', height: alto, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border, #d1d5db)', background: '#f3f4f6' }}
-      />
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted, #6b7280)', fontFamily: 'var(--font-mono, monospace)' }}>
+    <div className="pin-selector">
+      <div ref={contRef} className="pin-selector-map" style={{ height: alto }} />
+      <div className="coords-row coords-row-between">
         {valor ? (
           <>
             <span>Lat: {valor.lat.toFixed(6)}</span>

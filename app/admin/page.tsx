@@ -398,7 +398,7 @@ function AdminPanel() {
       {/* Contenedor Central Dinámico según la vista activa */}
       <main className="admin-main">
         {errorListado && (
-          <div style={{ margin: '0 0 16px', padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, color: '#b91c1c', fontSize: 12.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div className="form-error banner-error">
             <span>No se pudo cargar el listado: {mensajeDeError(errorListado)}</span>
             <button type="button" className="btn-outline" onClick={() => queryClient.invalidateQueries({ queryKey: KEY_LISTADO })}>Reintentar</button>
           </div>
