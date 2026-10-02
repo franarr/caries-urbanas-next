@@ -23,6 +23,8 @@ import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitulari
 import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
 import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
 import { formatearNroCaso, lineaUbicacion, urlUbicacion } from '@/lib/ficha-vista';
+import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -98,6 +100,16 @@ export function AdminFigmaFicha({
   const miniMapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
   const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
+  const [satelite, setSatelite] = useState(false);
+  const sateliteRef = useRef(satelite);
+
+  useEffect(() => {
+    sateliteRef.current = satelite;
+    const map = mapInstance.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
+    else map.once('load', () => mostrarSatelite(map, satelite));
+  }, [satelite]);
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
@@ -131,6 +143,10 @@ export function AdminFigmaFicha({
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} },
       });
+      if (FUENTE_SATELITE) {
+        agregarCapaSatelite(map, FUENTE_SATELITE, 'pin-pulse');
+        mostrarSatelite(map, sateliteRef.current);
+      }
       const colorPin = colorTipo(tipoPin);
       map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': colorPin, 'circle-opacity': 0.15 } });
       map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': TOKENS['--surface'], 'circle-stroke-width': 1.5, 'circle-stroke-color': TOKENS['--border'] } });
@@ -276,6 +292,7 @@ export function AdminFigmaFicha({
                     <>
                       <div className="minimap-frame">
                         <div ref={miniMapRef} className="minimap-fill" />
+                        <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
                       </div>
                       <div className="coords-row coords-row-between">
                         <span>

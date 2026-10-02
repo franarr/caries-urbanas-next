@@ -3102,3 +3102,47 @@ input[type="checkbox"] {
 .hover-top .pill {
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   ETAPA D — VISTA SATELITAL (solo si hay una fuente configurada: lib/mapa-base)
+   ========================================================================== */
+
+.minimap-frame,
+.map-con-toggle {
+  position: relative;
+}
+
+.map-base-toggle {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 5;
+  height: var(--h-chip);
+  padding: 0 var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-sm);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.map-base-toggle:hover {
+  border-color: var(--text-muted);
+}
+
+.map-atribucion {
+  position: absolute;
+  left: var(--sp-2);
+  bottom: var(--sp-2);
+  z-index: 5;
+  max-width: calc(100% - var(--sp-4));
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--surface);
+  border-radius: var(--r-field);
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}

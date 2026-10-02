@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { RelevamientoResumen, estadoInfo } from '@/lib/api-admin';
 import { colorTipo, TOKENS, tipoVisual, type TipoInmueble } from '@/lib/admin-tokens';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { escapeHtml } from '@/lib/html-escape';
+import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 // Worker para Turbopack
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -81,6 +83,16 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onSelectRef = useRef(onSelectCase);
   const itemsRef = useRef(items);
+  const [satelite, setSatelite] = useState(false);
+  const sateliteRef = useRef(satelite);
+
+  useEffect(() => {
+    sateliteRef.current = satelite;
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
+    else map.once('load', () => mostrarSatelite(map, satelite));
+  }, [satelite]);
 
   useEffect(() => {
     onSelectRef.current = onSelectCase;
@@ -124,6 +136,12 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
           'circle-stroke-color': TOKENS['--surface'],
         },
       });
+
+      // Vista satelital opcional (si hay una fuente configurada), debajo de los puntos
+      if (FUENTE_SATELITE) {
+        agregarCapaSatelite(map, FUENTE_SATELITE, 'figma-points-dot');
+        mostrarSatelite(map, sateliteRef.current);
+      }
 
       // ─── Tooltip al pasar el mouse ──────────────────────────────────────────
       const hoverPopup = new maplibregl.Popup({
@@ -216,6 +234,7 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
   return (
     <div className="map-fill map-fill-rel">
       <div ref={mapContainerRef} className="map-fill" />
+      <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
     </div>
   );
 }

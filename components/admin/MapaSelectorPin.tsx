@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { TOKENS } from '@/lib/admin-tokens';
+import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -29,6 +31,16 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+  const [satelite, setSatelite] = useState(false);
+  const sateliteRef = useRef(satelite);
+
+  useEffect(() => {
+    sateliteRef.current = satelite;
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
+    else map.once('load', () => mostrarSatelite(map, satelite));
+  }, [satelite]);
 
   useEffect(() => {
     if (!contRef.current) return;
@@ -62,6 +74,12 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
 
     if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
 
+    map.on('load', () => {
+      if (!FUENTE_SATELITE) return;
+      agregarCapaSatelite(map, FUENTE_SATELITE);
+      mostrarSatelite(map, sateliteRef.current);
+    });
+
     map.on('click', (e) => {
       colocar(e.lngLat);
       onChangeRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -91,7 +109,10 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
 
   return (
     <div className="pin-selector">
-      <div ref={contRef} className="pin-selector-map" style={{ height: alto }} />
+      <div className="map-con-toggle">
+        <div ref={contRef} className="pin-selector-map" style={{ height: alto }} />
+        <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
+      </div>
       <div className="coords-row coords-row-between">
         {valor ? (
           <>
