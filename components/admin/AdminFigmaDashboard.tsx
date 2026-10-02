@@ -201,7 +201,7 @@ export function AdminFigmaDashboard({
               type="button"
               className="fab-add-btn"
               onClick={onAddCase}
-              aria-label="Agregar Inmueble"
+              aria-label="Agregar relevamiento"
             >
               <span className="fab-icon">+</span>
             </button>

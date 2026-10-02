@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-admin';
 import { dentroDeSantaFe } from '@/lib/api-admin';
 import { detectarCambiosRelevamiento, validarChip } from '@/lib/relevamiento-form';
+import { formatearNroCaso } from '@/lib/ficha-vista';
+import { AdminModalShell } from './AdminModalShell';
 import { MapaSelectorPin, type Coordenada } from './MapaSelectorPin';
 
 /** Lo que el modal entrega al guardar. Solo lo que cambió respecto del inicial. */
@@ -92,7 +94,19 @@ function ChipListField({ label, htmlId, values, onChange, draft, onDraftChange, 
   );
 }
 
+/** Sección del formulario: título y campos. */
+function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="form-seccion">
+      <h3 className="form-seccion-titulo">{titulo}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Alta: tipo, ubicación y dirección; el resto es opcional. Edición: todo agrupado, el tipo no se cambia. */
 export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guardando = false, saveError = null, onClose, onSave }: AdminCrudModalProps) {
+  const alta = mode === 'add';
   const tipos = catalogos?.tipos_relevamiento ?? [{ id: 0, nombre: 'carie' }];
 
   const [tipo, setTipo] = useState(initialData?.tipo ?? tipos[0]?.nombre ?? 'carie');
@@ -113,15 +127,13 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     initialData?.lat != null && initialData?.lng != null ? { lat: initialData.lat, lng: initialData.lng } : null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [visible, setVisible] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
 
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  // Animacion de entrada
+  // El modal puede ser largo: ante un error, que se vea sin buscarlo.
+  const mensajeError = error || saveError;
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
+    if (mensajeError) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [mensajeError]);
 
   // Foco en el campo que se vino a completar (con el scroll del modal hasta ahí)
   useEffect(() => {
@@ -130,29 +142,9 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
       const el = document.getElementById(ID_FOCO[focoInicial]);
       el?.scrollIntoView({ block: 'center' });
       el?.focus();
-    }, 60);
+    }, 80);
     return () => clearTimeout(t);
   }, [focoInicial]);
-
-  // Cerrar con Escape
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function handleClose() {
-    if (guardando) return;
-    setVisible(false);
-    setTimeout(onClose, 180);
-  }
-
-  function handleOverlayClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (e.target === overlayRef.current) handleClose();
-  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -164,6 +156,10 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     }
     if (!dentroDeSantaFe(geo.lat, geo.lng)) {
       setError('La coordenada cae fuera de la ciudad de Santa Fe.');
+      return;
+    }
+    if (alta && !direccion.trim()) {
+      setError('Ingresá la dirección del inmueble.');
       return;
     }
 
@@ -207,7 +203,7 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     });
 
     const geoCambio =
-      mode === 'add' ||
+      alta ||
       initialData?.lat == null || initialData?.lng == null ||
       Math.abs(initialData.lat - geo.lat) > 1e-7 || Math.abs(initialData.lng - geo.lng) > 1e-7;
 
@@ -219,226 +215,230 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     onSave({ tipo, campos, geo: geoCambio ? geo : null });
   }
 
-  const title = mode === 'add' ? 'Agregar inmueble' : `Editar caso #${String(initialData?.nro_relevamiento ?? '').padStart(4, '0')}`;
+  const opcional = alta ? ' (opcional)' : '';
+  const title = alta ? 'Agregar relevamiento' : `Editar caso ${formatearNroCaso(initialData?.nro_relevamiento)}`;
 
   return (
-    <>
-      <div
-        ref={overlayRef}
-        className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
-        onClick={handleOverlayClick}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <form className={`crud-modal${visible ? '' : ' hidden'}`} onSubmit={handleSubmit}>
-          <div className="crud-modal-title">{title}</div>
-          <div className="crud-modal-hint">
-            {mode === 'add'
-              ? 'Alta mínima: tipo y ubicación. Distrito, vecinal, zona y ROU los deriva el sistema a partir del punto.'
-              : 'Si movés el pin, el sistema vuelve a derivar distrito, vecinal, zona y ROU.'}
+    <AdminModalShell
+      titulo={title}
+      hint={alta ? undefined : 'Si movés el pin, el sistema vuelve a calcular distrito, vecinal, zona y zonificación.'}
+      ancho
+      bloqueado={guardando}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      acciones={(cerrar) => (
+        <>
+          <button type="button" className="btn-outline" onClick={cerrar} disabled={guardando}>Cancelar</button>
+          <button type="submit" className="btn-main" disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+        </>
+      )}
+    >
+      <div className="crud-form">
+        <Seccion titulo="Ubicación">
+          <MapaSelectorPin valor={geo} onChange={setGeo} alto={200} />
+          {!alta && initialData && (
+            <>
+              <div className="data-pairs">
+                <div className="data-pair">
+                  <span className="data-label">Distrito de descentralización</span>
+                  <span className="data-value">{initialData.distrito ?? '—'}</span>
+                </div>
+                <div className="data-pair">
+                  <span className="data-label">Vecinal</span>
+                  <span className="data-value">{initialData.vecinal ?? '—'}</span>
+                </div>
+                <div className="data-pair">
+                  <span className="data-label">Zona inmobiliaria</span>
+                  <span className="data-value">{initialData.zona_inmobiliaria ?? '—'}</span>
+                </div>
+                <div className="data-pair">
+                  <span className="data-label">Zonificación (ROU)</span>
+                  <span className="data-value">{initialData.rou ?? '—'}</span>
+                </div>
+              </div>
+              <p className="nota-campo">Se calculan según la ubicación.</p>
+            </>
+          )}
+        </Seccion>
+
+        <Seccion titulo="Identificación">
+          {alta ? (
+            <div className="form-field">
+              <label className="form-label" htmlFor="crud-tipo">Tipo de inmueble</label>
+              <select id="crud-tipo" className="form-select" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                {tipos.map((t) => (
+                  <option key={t.id} value={t.nombre}>{TIPO_LABEL[t.nombre] ?? t.nombre}</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="data-pair">
+              <span className="data-label">Tipo de inmueble</span>
+              <span className="data-value">{TIPO_LABEL[tipo] ?? tipo}</span>
+            </div>
+          )}
+
+          <div className="form-field">
+            <label className="form-label" htmlFor="crud-direccion">Dirección</label>
+            <input
+              id="crud-direccion"
+              type="text"
+              className="form-input"
+              placeholder="Ej: San Martín 1234"
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+            />
           </div>
 
-          <div className="crud-form">
-            {/* Ubicación */}
-            <div className="form-field">
-              <label className="form-label">Ubicación</label>
-              <MapaSelectorPin valor={geo} onChange={setGeo} alto={200} />
-            </div>
+          <div className="form-field">
+            <label className="form-label" htmlFor="crud-nombre">Nombre / referencia{opcional}</label>
+            <input
+              id="crud-nombre"
+              type="text"
+              className="form-input"
+              placeholder="Ej: Ex frigorífico"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+            />
+          </div>
 
-            <div className="crud-row-2">
-              {/* Tipo (solo en alta: la API no lo edita) */}
-              <div className="form-field">
-                <label className="form-label" htmlFor="crud-tipo">Tipo</label>
-                <select
-                  id="crud-tipo"
-                  className="form-select"
-                  value={tipo}
-                  onChange={(e) => setTipo(e.target.value)}
-                  disabled={mode === 'edit'}
-                >
-                  {tipos.map((t) => (
-                    <option key={t.id} value={t.nombre}>{TIPO_LABEL[t.nombre] ?? t.nombre}</option>
-                  ))}
-                </select>
+          <div className="form-field">
+            <label className="form-label" htmlFor="crud-descripcion">Descripción{opcional}</label>
+            <textarea
+              id="crud-descripcion"
+              className="form-input form-textarea"
+              placeholder="Observaciones sobre el estado del inmueble..."
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              rows={3}
+            />
+          </div>
+        </Seccion>
+
+        <Seccion titulo="Catastro">
+          <div className="form-field">
+            <label className="form-label" htmlFor="crud-manzana">Manzana{opcional}</label>
+            <input id="crud-manzana" type="text" className="form-input" placeholder="Ej: 0123" value={manzana} onChange={(e) => setManzana(e.target.value)} />
+          </div>
+
+          {!alta && (
+            <>
+              <ChipListField
+                label="Padrones"
+                htmlId="crud-padrones"
+                values={padrones}
+                onChange={setPadrones}
+                draft={padronesDraft}
+                onDraftChange={setPadronesDraft}
+                maxLen={10}
+                placeholder="Escribí y presioná Enter o coma"
+                onInvalid={setError}
+              />
+              <ChipListField
+                label="Partidas"
+                htmlId="crud-partidas"
+                values={partidas}
+                onChange={setPartidas}
+                draft={partidasDraft}
+                onDraftChange={setPartidasDraft}
+                maxLen={16}
+                placeholder="Escribí y presioná Enter o coma"
+                onInvalid={setError}
+              />
+            </>
+          )}
+        </Seccion>
+
+        {!alta && (
+          <>
+            <Seccion titulo="Terreno">
+              <div className="crud-row-2">
+                <div className="form-field">
+                  <label className="form-label" htmlFor="crud-superficie-terreno">Superficie de terreno (m²)</label>
+                  <input
+                    id="crud-superficie-terreno"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="form-input"
+                    placeholder="Ej: 480"
+                    value={superficieTerreno}
+                    onChange={(e) => setSuperficieTerreno(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label" htmlFor="crud-sup-construida">Superficie construida (m²)</label>
+                  <input
+                    id="crud-sup-construida"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="form-input"
+                    placeholder="Ej: 312.5"
+                    value={supConstruida}
+                    onChange={(e) => setSupConstruida(e.target.value)}
+                  />
+                </div>
               </div>
-
-              {/* Manzana */}
               <div className="form-field">
-                <label className="form-label" htmlFor="crud-manzana">Manzana</label>
+                <label className="form-label" htmlFor="crud-plano-anio">Año de plano de construcción</label>
                 <input
-                  id="crud-manzana"
-                  type="text"
+                  id="crud-plano-anio"
+                  type="number"
+                  step="1"
+                  min="1850"
+                  max="2100"
                   className="form-input"
-                  placeholder="Ej: 0123"
-                  value={manzana}
-                  onChange={(e) => setManzana(e.target.value)}
+                  placeholder="Ej: 1974"
+                  value={planoAnio}
+                  onChange={(e) => setPlanoAnio(e.target.value)}
                 />
               </div>
-            </div>
+            </Seccion>
 
-            {/* Direccion */}
-            <div className="form-field">
-              <label className="form-label" htmlFor="crud-direccion">Dirección</label>
-              <input
-                id="crud-direccion"
-                type="text"
-                className="form-input"
-                placeholder="Ej: San Martín 1234"
-                value={direccion}
-                onChange={(e) => setDireccion(e.target.value)}
-              />
-            </div>
+            <Seccion titulo="Patrimonio">
+              <div className="crud-row-2">
+                <div className="form-field">
+                  <label className="form-label" htmlFor="crud-patrimonio">¿Tiene patrimonio?</label>
+                  <select
+                    id="crud-patrimonio"
+                    className="form-select"
+                    value={patrimonio ? 'si' : 'no'}
+                    onChange={(e) => {
+                      const v = e.target.value === 'si';
+                      setPatrimonio(v);
+                      if (!v) setPatrimonioTipo('ninguno');
+                    }}
+                  >
+                    <option value="no">No</option>
+                    <option value="si">Sí</option>
+                  </select>
+                </div>
 
-            {/* Nombre */}
-            <div className="form-field">
-              <label className="form-label" htmlFor="crud-nombre">Nombre / referencia</label>
-              <input
-                id="crud-nombre"
-                type="text"
-                className="form-input"
-                placeholder="Ej: Ex frigorífico"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-              />
-            </div>
-
-            {/* Descripcion */}
-            <div className="form-field">
-              <label className="form-label" htmlFor="crud-descripcion">Descripción</label>
-              <textarea
-                id="crud-descripcion"
-                className="form-input form-textarea"
-                placeholder="Observaciones sobre el estado del inmueble..."
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value)}
-                rows={3}
-              />
-            </div>
-
-            {mode === 'edit' && (
-              <>
-                <div className="crud-row-2">
-                  {/* Patrimonio */}
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="crud-patrimonio">Patrimonio</label>
-                    <select
-                      id="crud-patrimonio"
-                      className="form-select"
-                      value={patrimonio ? 'si' : 'no'}
-                      onChange={(e) => {
-                        const v = e.target.value === 'si';
-                        setPatrimonio(v);
-                        if (!v) setPatrimonioTipo('ninguno');
-                      }}
-                    >
-                      <option value="no">No</option>
-                      <option value="si">Sí</option>
-                    </select>
-                  </div>
-
-                  {/* Tipo de patrimonio (solo si patrimonio es sí) */}
+                {/* Solo si hay patrimonio: con "No" el tipo no se muestra (y se manda como "ninguno") */}
+                {patrimonio && (
                   <div className="form-field">
                     <label className="form-label" htmlFor="crud-patrimonio-tipo">Tipo de patrimonio</label>
-                    <select
-                      id="crud-patrimonio-tipo"
-                      className="form-select"
-                      value={patrimonioTipo}
-                      onChange={(e) => setPatrimonioTipo(e.target.value)}
-                      disabled={!patrimonio}
-                    >
+                    <select id="crud-patrimonio-tipo" className="form-select" value={patrimonioTipo} onChange={(e) => setPatrimonioTipo(e.target.value)}>
                       {Object.keys(PATRIMONIO_TIPO_LABEL).map((k) => (
                         <option key={k} value={k}>{PATRIMONIO_TIPO_LABEL[k]}</option>
                       ))}
                     </select>
                   </div>
-                </div>
+                )}
+              </div>
+            </Seccion>
+          </>
+        )}
 
-                <div className="crud-row-2">
-                  {/* Superficie de terreno */}
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="crud-superficie-terreno">Superficie de terreno (m²)</label>
-                    <input
-                      id="crud-superficie-terreno"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      className="form-input"
-                      placeholder="Ej: 480"
-                      value={superficieTerreno}
-                      onChange={(e) => setSuperficieTerreno(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Superficie construida */}
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="crud-sup-construida">Superficie construida (m²)</label>
-                    <input
-                      id="crud-sup-construida"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      className="form-input"
-                      placeholder="Ej: 312.5"
-                      value={supConstruida}
-                      onChange={(e) => setSupConstruida(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                {/* Año de plano de construcción */}
-                <div className="form-field">
-                  <label className="form-label" htmlFor="crud-plano-anio">Año de plano de construcción</label>
-                  <input
-                    id="crud-plano-anio"
-                    type="number"
-                    step="1"
-                    min="1850"
-                    max="2100"
-                    className="form-input"
-                    placeholder="Ej: 1974"
-                    value={planoAnio}
-                    onChange={(e) => setPlanoAnio(e.target.value)}
-                  />
-                </div>
-
-                <ChipListField
-                  label="Padrones"
-                  htmlId="crud-padrones"
-                  values={padrones}
-                  onChange={setPadrones}
-                  draft={padronesDraft}
-                  onDraftChange={setPadronesDraft}
-                  maxLen={10}
-                  placeholder="Escribí y presioná Enter o coma"
-                  onInvalid={setError}
-                />
-
-                <ChipListField
-                  label="Partidas"
-                  htmlId="crud-partidas"
-                  values={partidas}
-                  onChange={setPartidas}
-                  draft={partidasDraft}
-                  onDraftChange={setPartidasDraft}
-                  maxLen={16}
-                  placeholder="Escribí y presioná Enter o coma"
-                  onInvalid={setError}
-                />
-              </>
-            )}
-
-            {(error || saveError) && <div className="crud-error">{error || saveError}</div>}
+        {mensajeError && (
+          <div ref={errorRef} className="form-error" role="alert">
+            {mensajeError}
           </div>
-
-          <div className="crud-modal-actions">
-            <button type="button" className="btn-outline" onClick={handleClose} disabled={guardando}>Cancelar</button>
-            <button type="submit" className="btn-main" disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar'}
-            </button>
-          </div>
-        </form>
+        )}
       </div>
-    </>
+    </AdminModalShell>
   );
 }

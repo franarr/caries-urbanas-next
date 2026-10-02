@@ -1450,14 +1450,12 @@ body {
   font-size: var(--fs-3);
   font-weight: 800;
   color: var(--text);
-  padding: var(--sp-5) var(--sp-5) 0;
 }
 
 .crud-modal-hint {
   font-size: var(--fs-1);
   color: var(--text-muted);
   line-height: 1.4;
-  padding: var(--sp-1) var(--sp-5) 0;
 }
 
 .crud-row-2 {
@@ -1489,7 +1487,6 @@ body {
 .crud-modal-actions {
   display: flex;
   gap: var(--sp-3);
-  padding: 0 var(--sp-5) var(--sp-5);
 }
 
 .crud-modal-actions .btn-main,
@@ -2080,16 +2077,6 @@ body {
 
 
   color: var(--text-secondary);
-}
-
-.tit-notice {
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  color: var(--warn);
-  border-radius: var(--r-field);
-  padding: var(--sp-2) var(--sp-3);
-  font-size: var(--fs-1);
-  font-weight: 500;
 }
 
 .tit-search {
@@ -2877,4 +2864,88 @@ input[type="checkbox"] {
 .ficha-pie {
   font-size: var(--fs-1);
   color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   ETAPA B — MODALES
+   ========================================================================== */
+
+.crud-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: var(--sp-5) var(--sp-5) var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.crud-modal-headtext {
+  min-width: 0;
+}
+
+.crud-modal-title {
+  padding: 0;
+}
+
+.crud-modal-hint {
+  padding: 0;
+  margin-top: var(--sp-1);
+  color: var(--text-secondary);
+}
+
+.crud-close-btn {
+  width: var(--h-field);
+  height: var(--h-field);
+  font-size: var(--fs-2);
+}
+
+/* Acciones siempre a la vista, aunque el formulario sea largo */
+.crud-modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: var(--sp-3) var(--sp-5);
+  margin-top: auto;
+}
+
+.crud-modal-wide {
+  max-width: 600px;
+}
+
+/* Secciones del formulario */
+.form-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.form-seccion + .form-seccion {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-4);
+}
+
+.form-seccion-titulo {
+  font-family: var(--font-heading);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Aviso ámbar: "falta un dato" / "revisar" */
+.tit-notice,
+.aviso-warn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+  border-radius: var(--r-field);
+  padding: var(--sp-3);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+
+.aviso-lista {
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-5);
 }
