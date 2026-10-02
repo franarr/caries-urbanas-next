@@ -1635,29 +1635,6 @@ body {
     display: none !important;
   }
 
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    flex-shrink: 0;
-  }
-
-  .header-user {
-    display: none !important;
-  }
-
-  .header-logout-btn {
-    font-size: var(--fs-1);
-    font-weight: 600;
-    padding: var(--sp-1) var(--sp-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-field);
-    background: var(--surface);
-    color: var(--text-secondary);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
   .admin-main {
     padding: 0 !important;
   }
@@ -1699,16 +1676,16 @@ body {
   }
 
   .mobile-drawer-peek {
-    height: 68px;
+    height: var(--peek-h);
     overflow: hidden;
   }
 
   .mobile-drawer-half {
-    height: 52vh;
+    height: 58dvh;
   }
 
   .mobile-drawer-full {
-    height: calc(100vh - 52px) !important;
+    height: calc(100dvh - 52px) !important;
   }
 
   .drawer-handle-bar {
@@ -1737,14 +1714,6 @@ body {
     margin-bottom: var(--sp-1);
   }
 
-  .drawer-mobile-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: var(--sp-1) var(--sp-4) 0;
-  }
-
   .drawer-mobile-title {
     font-size: var(--fs-1);
     font-weight: 700;
@@ -1756,23 +1725,6 @@ body {
   .table-controls {
     padding: var(--sp-3) var(--sp-4);
     gap: var(--sp-2);
-  }
-
-  .filters-select-group {
-    flex-wrap: nowrap;
-    width: 100%;
-  }
-
-  .filters-select-group .district-select-wrap {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .filters-select-group .clean-select {
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .desktop-table-wrap {
@@ -1788,11 +1740,6 @@ body {
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    max-height: calc(52vh - 120px);
-  }
-
-  .mobile-drawer-full .mobile-cards-list {
-    max-height: calc(100vh - 170px) !important;
   }
 
   .mobile-case-card {
@@ -1806,21 +1753,6 @@ body {
 
   .mobile-case-card:active {
     background: var(--surface-hover);
-  }
-
-  .card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--sp-1);
-  }
-
-  .card-bottom {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: var(--sp-2);
-    font-size: var(--fs-1);
   }
 
   .case-view,
@@ -1881,12 +1813,6 @@ body {
   margin-top: calc(-1 * var(--sp-1)); /* Alineación óptica del + */
 }
 
-@media (max-width: 768px) {
-  .fab-add-btn {
-    bottom: 100px; /* 68px drawer + 32px padding */
-    right: 20px;
-  }
-}
 
 
 /* ==========================================================================
@@ -3145,4 +3071,307 @@ input[type="checkbox"] {
   border-radius: var(--r-field);
   font-size: var(--fs-1);
   color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   ETAPA E — MOBILE (menos de 768px)
+   ========================================================================== */
+
+/* Elementos que solo existen en mobile: ocultos en desktop */
+.header-menu-btn,
+.header-menu-panel,
+.btn-filtros {
+  display: none;
+}
+
+.filtros-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-pill);
+  background: var(--text);
+  color: var(--on-solid);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+.sheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.lista-fin {
+  padding: var(--sp-3) 0;
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  /* ----- Header: marca a la izquierda y un menú ☰ a la derecha ----- */
+  .admin-header {
+    height: 52px;
+    padding: 0 var(--sp-2) 0 var(--sp-4);
+    gap: var(--sp-2);
+  }
+
+  .header-nav,
+  .header-right {
+    display: none;
+  }
+
+  .header-left {
+    min-width: 0;
+  }
+
+  .header-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--r-field);
+    font-size: var(--fs-3);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .header-menu-btn:hover {
+    background: var(--surface-hover);
+  }
+
+  .header-menu-panel {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: calc(100% + var(--sp-1));
+    right: var(--sp-2);
+    z-index: 120;
+    min-width: 220px;
+    padding: var(--sp-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .header-menu-link {
+    display: block;
+    min-height: 44px;
+    padding: var(--sp-3);
+    background: transparent;
+    border: none;
+    border-radius: var(--r-field);
+    font-family: inherit;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .header-menu-link:hover {
+    background: var(--surface-hover);
+  }
+
+  .header-menu-link.active {
+    color: var(--accent);
+  }
+
+  .header-menu-user {
+    margin-top: var(--sp-1);
+    padding: var(--sp-3);
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-1);
+    color: var(--text-secondary);
+  }
+
+  .header-menu-salir {
+    color: var(--text-secondary);
+  }
+
+  /* ----- Dashboard: mapa a pantalla completa y cajonera abajo ----- */
+  .split-dashboard {
+    --peek-h: 136px;
+  }
+
+  .table-panel {
+    background: var(--surface);
+  }
+
+  .table-controls {
+    padding: var(--sp-1) var(--sp-4) var(--sp-3);
+    gap: var(--sp-2);
+  }
+
+  .toolbar-row .search-input-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toolbar-row .clean-input {
+    height: 44px;
+  }
+
+  .btn-filtros {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+
+  .filtros-desktop {
+    display: none;
+  }
+
+  .drawer-handle-bar {
+    padding: var(--sp-2) 0 var(--sp-1);
+    border-bottom: none;
+  }
+
+  .drawer-mobile-title {
+    font-size: var(--fs-2);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .table-pagination {
+    display: none;
+  }
+
+  /* Cerrada, la cajonera muestra solo el buscador y el conteo */
+  .mobile-drawer-peek .mobile-cards-list {
+    display: none;
+  }
+
+  .mobile-cards-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding-top: var(--sp-1);
+  }
+
+  /* Tarjetas: dirección en una línea; abajo número, tipo y distrito; "Falta N" si corresponde */
+  .mobile-case-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0; /* en una columna flex las tarjetas se achicarían y cortarían su contenido */
+    gap: var(--sp-1);
+    min-height: 44px;
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .mcard-dir {
+    font-size: var(--fs-2);
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mcard-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-3);
+    font-size: var(--fs-1);
+    color: var(--text-secondary);
+  }
+
+  .mcard-falta {
+    font-size: var(--fs-1);
+    font-weight: 600;
+    color: var(--warn);
+  }
+
+  /* "+" flotante: sobre la cajonera cerrada, oculto cuando se abre (así nunca tapa una tarjeta) */
+  .fab-add-btn {
+    right: var(--sp-4);
+    bottom: calc(var(--peek-h) + var(--sp-4));
+  }
+
+  .drawer-half .fab-add-btn,
+  .drawer-full .fab-add-btn {
+    display: none;
+  }
+
+  /* ----- Panel "Filtros" y modales: hoja desde abajo ----- */
+  .crud-modal-overlay {
+    padding: var(--sp-3);
+  }
+
+  .crud-modal-overlay-hoja {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .crud-modal-overlay-hoja .crud-modal {
+    max-width: none;
+    max-height: 88dvh;
+    border-radius: var(--r-card) var(--r-card) 0 0;
+  }
+
+  .crud-modal-overlay-hoja .crud-modal.hidden {
+    transform: translateY(48px);
+  }
+
+  .crud-modal-overlay-hoja .crud-modal-actions {
+    padding-bottom: var(--sp-4);
+  }
+
+  /* ----- Ficha ----- */
+  .caratula {
+    flex-direction: column;
+  }
+
+  .case-actions {
+    width: 100%;
+  }
+
+  .case-actions .btn-main,
+  .case-actions .btn-outline {
+    flex: 1;
+  }
+
+  .ficha-tabs {
+    overflow-x: auto;
+  }
+
+  .case-view {
+    padding-bottom: var(--sp-6);
+  }
+}
+
+/* Páginas con una sola tabla (denuncias): no usan la cajonera del dashboard, que en mobile se posiciona sobre el mapa */
+.tabla-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+@media (max-width: 768px) {
+  .table-panel.table-panel-pagina {
+    position: static;
+    height: auto;
+    border-radius: var(--r-card);
+    box-shadow: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .table-panel-pagina .admin-table {
+    min-width: 640px;
+  }
+
+  .admin-view-fade:has(.table-panel-pagina) {
+    padding: var(--sp-3);
+  }
 }

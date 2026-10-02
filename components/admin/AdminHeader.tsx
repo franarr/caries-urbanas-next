@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import { clearSession, useUsuarioSesion } from '@/lib/api-admin';
 
 interface AdminHeaderProps {
   activeSection: 'panel' | 'denuncias';
-  /** Contenido del bloque central (ej. "Total: N · Santa Fe"). Opcional. */
+  /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
 }
 
@@ -15,6 +16,9 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const usuario = useUsuarioSesion();
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const raiz = useRef<HTMLElement>(null);
+  const botonMenu = useRef<HTMLButtonElement>(null);
 
   const handleLogout = () => {
     clearSession();
@@ -22,12 +26,32 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
     router.push('/admin/login');
   };
 
+  // Menú de mobile: Esc o un clic afuera lo cierran.
+  useEffect(() => {
+    if (!menuAbierto) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuAbierto(false);
+        botonMenu.current?.focus();
+      }
+    };
+    const alClic = (e: MouseEvent) => {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setMenuAbierto(false);
+    };
+    document.addEventListener('keydown', alTeclear);
+    document.addEventListener('mousedown', alClic);
+    return () => {
+      document.removeEventListener('keydown', alTeclear);
+      document.removeEventListener('mousedown', alClic);
+    };
+  }, [menuAbierto]);
+
   return (
-    <header className="admin-header">
+    <header className="admin-header" ref={raiz}>
       <div className="header-left">
         <span className="header-brand">Caries Urbanas</span>
         <span className="header-tag">Admin</span>
-        <nav className="header-nav">
+        <nav className="header-nav" aria-label="Secciones">
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel
           </Link>
@@ -48,6 +72,37 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           Cerrar sesión
         </button>
       </div>
+
+      {/* Mobile: un solo botón ☰ con todo el menú adentro */}
+      <button
+        ref={botonMenu}
+        type="button"
+        className="header-menu-btn"
+        aria-label="Menú"
+        aria-expanded={menuAbierto}
+        aria-controls="menu-movil"
+        onClick={() => setMenuAbierto((v) => !v)}
+      >
+        <span aria-hidden="true">{menuAbierto ? '✕' : '☰'}</span>
+      </button>
+
+      {menuAbierto && (
+        <nav id="menu-movil" className="header-menu-panel" aria-label="Menú">
+          <Link href="/admin" className={`header-menu-link ${activeSection === 'panel' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+            Panel
+          </Link>
+          <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+            Denuncias
+          </Link>
+          <div className="header-menu-user">
+            {usuario?.nombre ?? '—'}
+            {usuario?.rol && <span> ({usuario.rol})</span>}
+          </div>
+          <button type="button" className="header-menu-link header-menu-salir" onClick={handleLogout}>
+            Cerrar sesión
+          </button>
+        </nav>
+      )}
     </header>
   );
 }

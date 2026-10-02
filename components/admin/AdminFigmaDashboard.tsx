@@ -3,9 +3,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
+import { AdminFiltroChips } from './AdminFiltroChips';
 import { AdminFiltroCombo } from './AdminFiltroCombo';
-import { filtrarListado, sinBajas, type FiltrosListado } from '@/lib/filtros-listado';
+import { AdminFiltrosSheet } from './AdminFiltrosSheet';
+import { contarFiltrosActivos, filtrarListado, sinBajas, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 import { formatearNroCaso } from '@/lib/ficha-vista';
+import { PASO_LISTA, cantidadVigente, hayMas, llegoAlFinal, siguienteCantidad } from '@/lib/lista-continua';
 import type { OpcionFiltro } from '@/lib/combobox-filtro';
 
 interface AdminFigmaDashboardProps {
@@ -50,6 +53,7 @@ export function AdminFigmaDashboard({
     pagina: currentPage,
   } = filtros;
   const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const pageSize = 20;
 
   // Manejo de arrastre táctil con el dedo para la cajonera mobile
@@ -61,15 +65,10 @@ export function AdminFigmaDashboard({
     isDragging.current = true;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging.current) return;
-  };
-
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!isDragging.current) return;
     isDragging.current = false;
-    const touchEndY = e.changedTouches[0].clientY;
-    const deltaY = touchEndY - touchStartY.current;
+    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
 
     // Deslizó hacia arriba con el dedo
     if (deltaY < -35) {
@@ -96,6 +95,21 @@ export function AdminFigmaDashboard({
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  // Mobile: lista continua. La cantidad cargada se guarda con la clave de los filtros, así vuelve al primer paso si cambian.
+  const claveFiltros = JSON.stringify([search, selectedDistrito, selectedTipo, selectedPatrimonio, selectedVecinal, selectedZona, soloPendientes, soloBajas]);
+  const [cargadas, setCargadas] = useState({ clave: '', cantidad: PASO_LISTA });
+  const mostradas = cantidadVigente(cargadas, claveFiltros);
+  const tarjetas = filtered.slice(0, mostradas);
+  const quedanTarjetas = hayMas(mostradas, filtered.length);
+
+  // Al llegar al final de la lista, se agrega otro paso de tarjetas.
+  const alScrollLista = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (quedanTarjetas && llegoAlFinal(el.scrollTop, el.clientHeight, el.scrollHeight)) {
+      setCargadas({ clave: claveFiltros, cantidad: siguienteCantidad(mostradas, filtered.length) });
+    }
+  };
 
   const getStatusBadge = (item: RelevamientoResumen) => {
     if (item.estado_registro === 'eliminada') {
@@ -137,6 +151,7 @@ export function AdminFigmaDashboard({
   const totalVacancias = vivos.filter((i) => i.tipo === 'vacancia').length;
   const totalPatrimonio = vivos.filter((i) => i.patrimonio).length;
   const totalPendientes = vivos.filter((i) => i.pendientes > 0).length;
+  const cantidades = { todos: vivos.length, caries: totalCaries, vacancias: totalVacancias, patrimonio: totalPatrimonio, pendientes: totalPendientes, bajas: totalBajas };
 
   const distritos = (catalogos?.distritos?.map((d) => d.nombre) ?? DISTRITOS_FALLBACK).map((nombre) => ({
     nombre,
@@ -155,7 +170,8 @@ export function AdminFigmaDashboard({
   const opcionesVecinal: OpcionFiltro[] = vecinales.map((v) => ({ valor: v.nombre, etiqueta: capitalizar(v.nombre), cantidad: v.cantidad }));
   const opcionesZona: OpcionFiltro[] = zonas.map((z) => ({ valor: z.nombre, etiqueta: `Zona ${z.nombre}`, cantidad: z.cantidad }));
 
-  const sinFiltroDeChips = selectedTipo === 'todos' && selectedPatrimonio === 'todos' && !soloPendientes && !soloBajas;
+  const filtrosActivos = contarFiltrosActivos(filtros);
+  const conteoMobile = textoResumen({ total: filtered.length, confirmados: 0 }).total;
 
   const abrirConTeclado = (e: React.KeyboardEvent, id: number) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -165,7 +181,7 @@ export function AdminFigmaDashboard({
   };
 
   return (
-    <div className="split-dashboard">
+    <div className={`split-dashboard drawer-${drawerState}`}>
       {/* Columna Izquierda: Mapa */}
       <section className="map-panel">
         <div className="panel-header">
@@ -188,7 +204,7 @@ export function AdminFigmaDashboard({
             items={filtered.filter((i) => i.estado_registro !== 'eliminada')}
             onSelectCase={onSelectCase}
           />
-          {/* Mobile: botón flotante para agregar. En desktop el alta está en la barra de herramientas. */}
+          {/* Mobile: botón flotante para agregar, sobre la cajonera cerrada y oculto al abrirla. En desktop el alta está en la barra. */}
           {onAddCase && (
             <button type="button" className="fab-add-btn" onClick={onAddCase} aria-label="Agregar relevamiento">
               <span className="fab-icon">+</span>
@@ -199,20 +215,15 @@ export function AdminFigmaDashboard({
 
       {/* Columna Derecha / Cajonera táctil deslizable en mobile */}
       <section className={`table-panel mobile-drawer-${drawerState}`}>
-        {/* Manija táctil para deslizar con el dedo en mobile */}
+        {/* Manija táctil: arrastrar hacia arriba abre la lista; tocar alterna */}
         <div
           className="drawer-handle-bar"
           onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onClick={toggleDrawer}
         >
           <div className="drawer-handle" />
-          <div className="drawer-mobile-row">
-            <span className="drawer-mobile-title">
-              Inmuebles ({filtered.length})
-            </span>
-          </div>
+          <span className="drawer-mobile-title">{conteoMobile}</span>
         </div>
 
         <div className="table-controls">
@@ -220,13 +231,18 @@ export function AdminFigmaDashboard({
             <div className="search-input-wrap">
               <input
                 type="search"
-                placeholder="Buscar por dirección o número de caso…"
+                placeholder="Buscar por dirección o número…"
                 aria-label="Buscar por dirección o número de caso"
                 value={search}
                 onChange={(e) => onFiltros({ search: e.target.value })}
+                onFocus={() => setDrawerState((s) => (s === 'peek' ? 'half' : s))}
                 className="clean-input"
               />
             </div>
+            <button type="button" className="btn-outline btn-filtros" onClick={() => setFiltrosAbiertos(true)} aria-haspopup="dialog">
+              Filtros
+              {filtrosActivos > 0 && <span className="filtros-badge" aria-label={`${filtrosActivos} activos`}>{filtrosActivos}</span>}
+            </button>
             {onAddCase && (
               <button type="button" className="btn-main btn-agregar" onClick={onAddCase}>
                 Agregar relevamiento
@@ -234,66 +250,12 @@ export function AdminFigmaDashboard({
             )}
           </div>
 
-          {/* Categorías a la izquierda y selectores a la derecha */}
-          <div className="controls-filter-bar">
+          {/* Desktop: categorías a la izquierda y selectores a la derecha. En mobile viven en el panel "Filtros". */}
+          <div className="controls-filter-bar filtros-desktop">
             <div className="category-chips-group">
-              <button
-                type="button"
-                className={`filter-chip ${sinFiltroDeChips ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: 'todos', patrimonio: 'todos', soloPendientes: false, soloBajas: false })}
-              >
-                Todos ({vivos.length})
-              </button>
-
-              <button
-                type="button"
-                className={`filter-chip chip-carie ${selectedTipo === 'carie' ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: selectedTipo === 'carie' ? 'todos' : 'carie', soloBajas: false })}
-              >
-                <span className="legend-dot dot-carie" />
-                Caries ({totalCaries})
-              </button>
-
-              <button
-                type="button"
-                className={`filter-chip chip-vacancia ${selectedTipo === 'vacancia' ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: selectedTipo === 'vacancia' ? 'todos' : 'vacancia', soloBajas: false })}
-              >
-                <span className="legend-dot dot-vacancia" />
-                Vacancias ({totalVacancias})
-              </button>
-
-              <button
-                type="button"
-                className={`filter-chip chip-patrimonio ${selectedPatrimonio === 'patrimonio' ? 'active' : ''}`}
-                onClick={() => onFiltros({ patrimonio: selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio', soloBajas: false })}
-              >
-                <span className="legend-dot dot-patrimonio" />
-                Patrimonio ({totalPatrimonio})
-              </button>
-
-              <button
-                type="button"
-                className={`filter-chip chip-pendientes ${soloPendientes ? 'active' : ''}`}
-                onClick={() => onFiltros({ soloPendientes: !soloPendientes, soloBajas: false })}
-              >
-                <span className="legend-dot dot-warn" />
-                Con pendientes ({totalPendientes})
-              </button>
-
-              {(totalBajas > 0 || soloBajas) && (
-                <button
-                  type="button"
-                  className={`filter-chip ${soloBajas ? 'active' : ''}`}
-                  aria-pressed={soloBajas}
-                  onClick={() => onFiltros({ soloBajas: !soloBajas })}
-                >
-                  Ver bajas ({totalBajas})
-                </button>
-              )}
+              <AdminFiltroChips filtros={filtros} cantidades={cantidades} onFiltros={onFiltros} />
             </div>
 
-            {/* Distrito, vecinal y zona: con buscador en desktop, `<select>` nativo en mobile */}
             <div className="filters-select-group">
               <div className="district-select-wrap">
                 <AdminFiltroCombo
@@ -304,19 +266,7 @@ export function AdminFigmaDashboard({
                   todosLabel="Todos"
                   onChange={(v) => onFiltros({ distrito: v })}
                 />
-                <select
-                  value={selectedDistrito}
-                  onChange={(e) => onFiltros({ distrito: e.target.value })}
-                  className="clean-select filtro-nativo"
-                  aria-label="Distrito de descentralización"
-                >
-                  <option value="todos">Distrito: todos</option>
-                  {distritos.map((d) => (
-                    <option key={d.nombre} value={d.nombre}>{capitalizar(d.nombre)} ({d.cantidad})</option>
-                  ))}
-                </select>
               </div>
-
               <div className="district-select-wrap">
                 <AdminFiltroCombo
                   etiqueta="Vecinal"
@@ -326,19 +276,7 @@ export function AdminFigmaDashboard({
                   todosLabel="Todas"
                   onChange={(v) => onFiltros({ vecinal: v })}
                 />
-                <select
-                  value={selectedVecinal}
-                  onChange={(e) => onFiltros({ vecinal: e.target.value })}
-                  className="clean-select filtro-nativo"
-                  aria-label="Vecinal"
-                >
-                  <option value="todos">Vecinal: todas</option>
-                  {vecinales.map((v) => (
-                    <option key={v.nombre} value={v.nombre}>{capitalizar(v.nombre)} ({v.cantidad})</option>
-                  ))}
-                </select>
               </div>
-
               <div className="district-select-wrap">
                 <AdminFiltroCombo
                   etiqueta="Zona inmobiliaria"
@@ -348,17 +286,6 @@ export function AdminFigmaDashboard({
                   todosLabel="Todas"
                   onChange={(v) => onFiltros({ zona: v })}
                 />
-                <select
-                  value={selectedZona}
-                  onChange={(e) => onFiltros({ zona: e.target.value })}
-                  className="clean-select filtro-nativo"
-                  aria-label="Zona inmobiliaria"
-                >
-                  <option value="todos">Zona inmobiliaria: todas</option>
-                  {zonas.map((z) => (
-                    <option key={z.nombre} value={z.nombre}>Zona {z.nombre} ({z.cantidad})</option>
-                  ))}
-                </select>
               </div>
             </div>
           </div>
@@ -406,33 +333,36 @@ export function AdminFigmaDashboard({
           </table>
         </div>
 
-        {/* Lista de tarjetas táctiles en Mobile: scroll continuo sin límite artificial */}
-        <div className="table-wrap mobile-cards-list">
+        {/* Mobile: lista continua, sin "Anterior / Siguiente". Carga más al llegar al final. */}
+        <div className="table-wrap mobile-cards-list" onScroll={alScrollLista}>
           {filtered.length === 0 ? (
             <div className="lista-vacia">
-              {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles registrados.'}
+              {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles con estos filtros.'}
             </div>
           ) : (
-            filtered.map((item, idx) => (
-              <div
-                key={`mob-${item.id}-${idx}`}
-                className="mobile-case-card"
-                onClick={() => onSelectCase(item.id)}
-              >
-                <div className="card-top">
-                  <span className="case-id">Caso {formatearNroCaso(item.nro_relevamiento)}</span>
-                  {getStatusBadge(item)}
-                  {getPendientesBadge(item)}
+            <>
+              {tarjetas.map((item, idx) => (
+                <div
+                  key={`mob-${item.id}-${idx}`}
+                  className="mobile-case-card"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => onSelectCase(item.id)}
+                  onKeyDown={(e) => abrirConTeclado(e, item.id)}
+                >
+                  <div className="mcard-dir">{item.direccion || item.nombre || 'Sin dirección registrada'}</div>
+                  <div className="mcard-meta">
+                    <span className="case-id">{formatearNroCaso(item.nro_relevamiento)}</span>
+                    {getStatusBadge(item)}
+                    <span className="case-district">{item.distrito || 'Sin distrito'}</span>
+                  </div>
+                  {item.pendientes > 0 && <div className="mcard-falta">{pendientesLabel(item.pendientes)}</div>}
                 </div>
-                <div className="case-addr">
-                  {item.direccion || item.nombre || 'Sin dirección registrada'}
-                </div>
-                <div className="card-bottom">
-                  <span className="case-district">{item.distrito || 'Sin distrito'}</span>
-                  <span className="action-btn-link">Ver archivo ›</span>
-                </div>
-              </div>
-            ))
+              ))}
+              {!quedanTarjetas && (
+                <div className="lista-fin">{filtered.length} {filtered.length === 1 ? 'relevamiento' : 'relevamientos'} en total</div>
+              )}
+            </>
           )}
         </div>
 
@@ -462,6 +392,23 @@ export function AdminFigmaDashboard({
           </div>
         </div>
       </section>
+
+      {filtrosAbiertos && (
+        <AdminFiltrosSheet
+          filtros={filtros}
+          onFiltros={onFiltros}
+          cantidades={cantidades}
+          distritos={distritos}
+          vecinales={vecinales}
+          zonas={zonas}
+          totalMostrado={filtered.length}
+          formatearNombre={capitalizar}
+          onClose={() => {
+            setFiltrosAbiertos(false);
+            setDrawerState((s) => (s === 'peek' ? 'half' : s));
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,8 @@ interface AdminModalShellProps {
   ancho?: boolean;
   /** Modal angosto, para confirmaciones y formularios cortos. */
   chico?: boolean;
+  /** En mobile se abre como una hoja desde abajo (en desktop es un modal común). */
+  hoja?: boolean;
   /** Mientras hay una operación en curso no se puede cerrar (ni con Esc, ni con la cruz, ni con el fondo). */
   bloqueado?: boolean;
   onClose: () => void;
@@ -19,7 +21,7 @@ interface AdminModalShellProps {
 }
 
 /** Overlay + cabecera con cruz + animación + Esc: el marco de todos los modales del panel. */
-export function AdminModalShell({ titulo, hint, ancho = false, chico = false, bloqueado = false, onClose, onSubmit, children, acciones }: AdminModalShellProps) {
+export function AdminModalShell({ titulo, hint, ancho = false, chico = false, hoja = false, bloqueado = false, onClose, onSubmit, children, acciones }: AdminModalShellProps) {
   const [visible, setVisible] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +49,7 @@ export function AdminModalShell({ titulo, hint, ancho = false, chico = false, bl
   return (
     <div
       ref={overlayRef}
-      className={`crud-modal-overlay${visible ? '' : ' hidden'}`}
+      className={`crud-modal-overlay${hoja ? ' crud-modal-overlay-hoja' : ''}${visible ? '' : ' hidden'}`}
       onClick={(e) => { if (e.target === overlayRef.current) cerrar(); }}
       role="dialog"
       aria-modal="true"
