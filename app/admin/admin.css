@@ -172,10 +172,6 @@ body {
   color: var(--text-secondary);
 }
 
-.header-summary .sep {
-  color: var(--border);
-}
-
 .header-right {
   display: flex;
   align-items: center;
@@ -1334,14 +1330,6 @@ body {
   color: var(--text);
 }
 
-.hover-action {
-  font-size: var(--fs-1);
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 /* ---------- POPUP DE CLICK EN EL MAPA (MEJORADO) ---------- */
 .figma-click-popup .maplibregl-popup-content {
   border-radius: var(--r-card);
@@ -2334,8 +2322,6 @@ input[type="checkbox"] {
 /* ---------- LISTADO ---------- */
 .th-caso { width: 80px; }
 .th-clasif { width: 130px; }
-.th-accion { width: 72px; text-align: right; }
-.td-right { text-align: right; }
 
 .td-vacio,
 .lista-vacia {
@@ -2618,46 +2604,6 @@ input[type="checkbox"] {
 .hover-address {
   font-size: var(--fs-1);
   color: var(--text-secondary);
-}
-
-.map-click-head {
-  padding: var(--sp-3) var(--sp-4);
-}
-
-.map-click-id {
-  font-family: var(--font-heading);
-  font-size: var(--fs-2);
-  font-weight: 800;
-  color: var(--on-solid);
-}
-
-.map-click-body {
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--surface);
-}
-
-.map-click-address {
-  font-size: var(--fs-2);
-  color: var(--text-secondary);
-  line-height: 1.3;
-  margin-bottom: var(--sp-1);
-}
-
-.map-click-distrito {
-  font-size: var(--fs-1);
-  color: var(--text-secondary);
-  margin-bottom: var(--sp-2);
-}
-
-.map-click-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-}
-
-.map-click-btn {
-  margin-top: var(--sp-3);
-  width: 100%;
 }
 
 /* ---------- LOGIN ---------- */
@@ -2948,4 +2894,211 @@ input[type="checkbox"] {
 .aviso-lista {
   margin: var(--sp-2) 0;
   padding-left: var(--sp-5);
+}
+
+/* ==========================================================================
+   ETAPA C — DASHBOARD
+   ========================================================================== */
+
+/* Encabezado: el total, grande, y qué cuenta */
+.header-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-2);
+  color: var(--text-secondary);
+}
+
+.header-total strong {
+  font-family: var(--font-heading);
+  font-size: var(--fs-3);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.header-total .sep {
+  color: var(--text-secondary);
+}
+
+/* Barra de herramientas: búsqueda y alta (el único botón relleno de la pantalla) */
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.toolbar-row .search-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-agregar {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* En desktop el alta está en la barra; el botón flotante es solo de mobile */
+@media (min-width: 769px) {
+  .fab-add-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .btn-agregar {
+    display: none;
+  }
+}
+
+/* Selector con buscador (desktop) y select nativo (mobile) */
+.filtro-nativo {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .filtro-combo {
+    display: none;
+  }
+  .filtro-nativo {
+    display: block;
+  }
+}
+
+.filtro-combo {
+  position: relative;
+}
+
+.filtro-combo-btn {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.filtro-combo-btn.activo {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.filtro-combo-panel {
+  position: fixed;
+  top: var(--combo-top, 0);
+  left: var(--combo-left, 0);
+  z-index: 60;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-lg);
+}
+
+.filtro-combo-titulo {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.filtro-combo-lista {
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filtro-combo-opcion {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-field);
+  font-size: var(--fs-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.filtro-combo-opcion.activa {
+  background: var(--surface-hover);
+}
+
+.filtro-combo-opcion[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.filtro-combo-cant {
+  color: var(--text-secondary);
+  font-size: var(--fs-1);
+}
+
+.filtro-combo-vacio {
+  padding: var(--sp-3);
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* La fila entera abre el caso */
+.admin-table tbody tr:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.admin-table tbody tr.fila-activa {
+  background: var(--row-bg);
+}
+
+/* Popups del mapa: texto sobre fondo blanco, sin bloques de color */
+.map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+  min-width: 220px;
+}
+
+.map-popup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.map-popup-nro {
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}
+
+.map-popup-address {
+  font-family: var(--font-heading);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.map-popup-meta {
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}
+
+.map-popup-link {
+  align-self: flex-start;
+  margin-top: var(--sp-2);
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.figma-click-popup .maplibregl-popup-content {
+  padding: 0;
+}
+
+.hover-top .pill {
+  flex-shrink: 0;
 }

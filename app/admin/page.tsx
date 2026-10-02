@@ -48,7 +48,7 @@ import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
 import { AdminCrudModal, type CampoFoco, type CrudResultado } from '@/components/admin/AdminCrudModal';
 import { AdminEstadoModal } from '@/components/admin/AdminEstadoModal';
 import { keyFicha, parseCasoParam, parseTabParam, urlAdmin, type TabFicha } from '@/lib/admin-nav';
-import { FILTROS_INICIALES, aplicarFiltros, type FiltrosListado } from '@/lib/filtros-listado';
+import { FILTROS_INICIALES, aplicarFiltros, resumenListado, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 
 type Modal =
   | { tipo: 'ninguno' }
@@ -394,7 +394,7 @@ function AdminPanel() {
   if ((modal.tipo === 'editar' || modal.tipo === 'estado') && modal.ficha.id !== casoId) setModal({ tipo: 'ninguno' });
 
   const activeResumen = items.find((i) => i.id === casoId);
-  const totalActivos = items.filter((i) => i.estado_registro !== 'eliminada').length;
+  const resumenTotales = textoResumen(resumenListado(items));
 
   return (
     <div className="admin-shell">
@@ -402,11 +402,17 @@ function AdminPanel() {
       <AdminHeader
         activeSection="panel"
         centro={
-          <>
-            <span>Total: <strong>{cargandoListado ? '…' : totalActivos}</strong></span>
-            <span className="sep">·</span>
-            <span>Santa Fe</span>
-          </>
+          <span className="header-total" title="Sin contar los relevamientos dados de baja">
+            {cargandoListado ? (
+              '…'
+            ) : (
+              <>
+                <strong>{resumenTotales.total}</strong>
+                <span className="sep">·</span>
+                <span>{resumenTotales.confirmados}</span>
+              </>
+            )}
+          </span>
         }
       />
 
@@ -475,8 +481,7 @@ function AdminPanel() {
 
       {/* Pie Institucional */}
       <footer className="admin-footer">
-        <span>Municipalidad de la Ciudad de Santa Fe · Observatorio Urbano</span>
-        <span>Dirección General de Catastro y Planeamiento</span>
+        <span>Observatorio Data #Encuentro · Conocimiento para transformar la ciudad</span>
       </footer>
 
       {(modal.tipo === 'alta' || modal.tipo === 'editar') && (

@@ -105,8 +105,7 @@ export default function AdminLoginPage() {
       </div>
 
       <footer className="login-footer">
-        <span>Municipalidad de Santa Fe · Observatorio Urbano</span>
-        <span>Sistema de Gestión de Inmuebles Ociosos</span>
+        <span>Observatorio Data #Encuentro · Conocimiento para transformar la ciudad</span>
       </footer>
     </div>
   );

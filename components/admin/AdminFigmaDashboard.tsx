@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
-import type { FiltrosListado } from '@/lib/filtros-listado';
+import { AdminFiltroCombo } from './AdminFiltroCombo';
+import { filtrarListado, sinBajas, type FiltrosListado } from '@/lib/filtros-listado';
+import { formatearNroCaso } from '@/lib/ficha-vista';
+import type { OpcionFiltro } from '@/lib/combobox-filtro';
 
 interface AdminFigmaDashboardProps {
   items: RelevamientoResumen[];
@@ -15,7 +18,7 @@ interface AdminFigmaDashboardProps {
   /** Aplica un parche; si cambia un filtro, la página vuelve a 1. */
   onFiltros: (parche: Partial<FiltrosListado>) => void;
   onSelectCase: (id: number) => void;
-  /** Ausente cuando el rol no puede escribir: no se muestra el FAB. */
+  /** Ausente cuando el rol no puede escribir: no se muestra el botón de alta. */
   onAddCase?: () => void;
 }
 
@@ -43,7 +46,7 @@ export function AdminFigmaDashboard({
     vecinal: selectedVecinal,
     zona: selectedZona,
     soloPendientes,
-    mostrarBajas,
+    soloBajas,
     pagina: currentPage,
   } = filtros;
   const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
@@ -86,33 +89,10 @@ export function AdminFigmaDashboard({
     else setDrawerState('half');
   };
 
-  // El listado incluye las bajas (§8.1); por defecto se ocultan.
-  const items = mostrarBajas ? todos : todos.filter((i) => i.estado_registro !== 'eliminada');
-  const totalBajas = todos.filter((i) => i.estado_registro === 'eliminada').length;
-
-  // Filtrado reactivo en memoria
-  const filtered = items.filter((item) => {
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      const addr = (item.direccion || item.nombre || '').toLowerCase();
-      const num = String(item.nro_relevamiento);
-      if (!addr.includes(q) && !num.includes(q)) return false;
-    }
-    if (selectedDistrito !== 'todos') {
-      const dist = (item.distrito || '').toLowerCase();
-      if (dist !== selectedDistrito.toLowerCase()) return false;
-    }
-    if (selectedTipo !== 'todos') {
-      if ((item.tipo || 'carie') !== selectedTipo) return false;
-    }
-    if (selectedPatrimonio === 'patrimonio') {
-      if (!item.patrimonio) return false;
-    }
-    if (selectedVecinal !== 'todos' && (item.vecinal || '') !== selectedVecinal) return false;
-    if (selectedZona !== 'todos' && (item.zona_inmobiliaria || '') !== selectedZona) return false;
-    if (soloPendientes && !(item.pendientes > 0)) return false;
-    return true;
-  });
+  // El listado trae las bajas (§8.1): los conteos y el mapa usan solo los casos vivos; las bajas tienen su vista aparte.
+  const vivos = useMemo(() => sinBajas(todos), [todos]);
+  const totalBajas = todos.length - vivos.length;
+  const filtered = useMemo(() => filtrarListado(todos, filtros), [todos, filtros]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -152,30 +132,44 @@ export function AdminFigmaDashboard({
     );
   };
 
-  // Conteos sobre los datos cargados
-  const totalCaries = items.filter((i) => (i.tipo || 'carie') === 'carie').length;
-  const totalVacancias = items.filter((i) => i.tipo === 'vacancia').length;
-  const totalPatrimonio = items.filter((i) => i.patrimonio).length;
+  // Conteos sobre los casos vivos
+  const totalCaries = vivos.filter((i) => (i.tipo || 'carie') === 'carie').length;
+  const totalVacancias = vivos.filter((i) => i.tipo === 'vacancia').length;
+  const totalPatrimonio = vivos.filter((i) => i.patrimonio).length;
+  const totalPendientes = vivos.filter((i) => i.pendientes > 0).length;
 
   const distritos = (catalogos?.distritos?.map((d) => d.nombre) ?? DISTRITOS_FALLBACK).map((nombre) => ({
     nombre,
-    cantidad: items.filter((i) => (i.distrito || '').toUpperCase() === nombre.toUpperCase()).length,
+    cantidad: vivos.filter((i) => (i.distrito || '').toUpperCase() === nombre.toUpperCase()).length,
   }));
 
-  const vecinales = Array.from(new Set(items.map((i) => i.vecinal).filter((v): v is string => Boolean(v))))
+  const vecinales = Array.from(new Set(vivos.map((i) => i.vecinal).filter((v): v is string => Boolean(v))))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map((nombre) => ({ nombre, cantidad: items.filter((i) => i.vecinal === nombre).length }));
+    .map((nombre) => ({ nombre, cantidad: vivos.filter((i) => i.vecinal === nombre).length }));
 
-  const zonas = Array.from(new Set(items.map((i) => i.zona_inmobiliaria).filter((v): v is string => Boolean(v))))
+  const zonas = Array.from(new Set(vivos.map((i) => i.zona_inmobiliaria).filter((v): v is string => Boolean(v))))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map((nombre) => ({ nombre, cantidad: items.filter((i) => i.zona_inmobiliaria === nombre).length }));
+    .map((nombre) => ({ nombre, cantidad: vivos.filter((i) => i.zona_inmobiliaria === nombre).length }));
+
+  const opcionesDistrito: OpcionFiltro[] = distritos.map((d) => ({ valor: d.nombre, etiqueta: capitalizar(d.nombre), cantidad: d.cantidad }));
+  const opcionesVecinal: OpcionFiltro[] = vecinales.map((v) => ({ valor: v.nombre, etiqueta: capitalizar(v.nombre), cantidad: v.cantidad }));
+  const opcionesZona: OpcionFiltro[] = zonas.map((z) => ({ valor: z.nombre, etiqueta: `Zona ${z.nombre}`, cantidad: z.cantidad }));
+
+  const sinFiltroDeChips = selectedTipo === 'todos' && selectedPatrimonio === 'todos' && !soloPendientes && !soloBajas;
+
+  const abrirConTeclado = (e: React.KeyboardEvent, id: number) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelectCase(id);
+    }
+  };
 
   return (
     <div className="split-dashboard">
-      {/* Columna Izquierda: Mapa Caries Urbanas */}
+      {/* Columna Izquierda: Mapa */}
       <section className="map-panel">
         <div className="panel-header">
-          <span className="panel-title">Mapa de Inmuebles Registrados</span>
+          <span className="panel-title">Mapa</span>
           <div className="map-legend">
             <span className="legend-item">
               <span className="legend-dot dot-carie" /> Caries ({totalCaries})
@@ -192,17 +186,11 @@ export function AdminFigmaDashboard({
         <div className="map-container-wrap">
           <AdminFigmaMap
             items={filtered.filter((i) => i.estado_registro !== 'eliminada')}
-            selectedId={selectedId}
             onSelectCase={onSelectCase}
           />
-          {/* FAB (Floating Action Button) para agregar caso, posicionado sobre el mapa */}
+          {/* Mobile: botón flotante para agregar. En desktop el alta está en la barra de herramientas. */}
           {onAddCase && (
-            <button
-              type="button"
-              className="fab-add-btn"
-              onClick={onAddCase}
-              aria-label="Agregar relevamiento"
-            >
+            <button type="button" className="fab-add-btn" onClick={onAddCase} aria-label="Agregar relevamiento">
               <span className="fab-icon">+</span>
             </button>
           )}
@@ -228,31 +216,39 @@ export function AdminFigmaDashboard({
         </div>
 
         <div className="table-controls">
-          <div className="search-input-wrap">
-            <input
-              type="text"
-              placeholder="Buscar por dirección o número de caso..."
-              value={search}
-              onChange={(e) => onFiltros({ search: e.target.value })}
-              className="clean-input"
-            />
+          <div className="toolbar-row">
+            <div className="search-input-wrap">
+              <input
+                type="search"
+                placeholder="Buscar por dirección o número de caso…"
+                aria-label="Buscar por dirección o número de caso"
+                value={search}
+                onChange={(e) => onFiltros({ search: e.target.value })}
+                className="clean-input"
+              />
+            </div>
+            {onAddCase && (
+              <button type="button" className="btn-main btn-agregar" onClick={onAddCase}>
+                Agregar relevamiento
+              </button>
+            )}
           </div>
 
-          {/* Barra de Filtros: Categorías a la izquierda + Selector de Distrito a la derecha (sin necesidad de deslizar) */}
+          {/* Categorías a la izquierda y selectores a la derecha */}
           <div className="controls-filter-bar">
             <div className="category-chips-group">
               <button
                 type="button"
-                className={`filter-chip ${selectedTipo === 'todos' && selectedPatrimonio === 'todos' && !soloPendientes ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: 'todos', patrimonio: 'todos', soloPendientes: false })}
+                className={`filter-chip ${sinFiltroDeChips ? 'active' : ''}`}
+                onClick={() => onFiltros({ tipo: 'todos', patrimonio: 'todos', soloPendientes: false, soloBajas: false })}
               >
-                Todos ({items.length})
+                Todos ({vivos.length})
               </button>
 
               <button
                 type="button"
                 className={`filter-chip chip-carie ${selectedTipo === 'carie' ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: selectedTipo === 'carie' ? 'todos' : 'carie' })}
+                onClick={() => onFiltros({ tipo: selectedTipo === 'carie' ? 'todos' : 'carie', soloBajas: false })}
               >
                 <span className="legend-dot dot-carie" />
                 Caries ({totalCaries})
@@ -261,7 +257,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-vacancia ${selectedTipo === 'vacancia' ? 'active' : ''}`}
-                onClick={() => onFiltros({ tipo: selectedTipo === 'vacancia' ? 'todos' : 'vacancia' })}
+                onClick={() => onFiltros({ tipo: selectedTipo === 'vacancia' ? 'todos' : 'vacancia', soloBajas: false })}
               >
                 <span className="legend-dot dot-vacancia" />
                 Vacancias ({totalVacancias})
@@ -270,7 +266,7 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-patrimonio ${selectedPatrimonio === 'patrimonio' ? 'active' : ''}`}
-                onClick={() => onFiltros({ patrimonio: selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio' })}
+                onClick={() => onFiltros({ patrimonio: selectedPatrimonio === 'patrimonio' ? 'todos' : 'patrimonio', soloBajas: false })}
               >
                 <span className="legend-dot dot-patrimonio" />
                 Patrimonio ({totalPatrimonio})
@@ -279,22 +275,42 @@ export function AdminFigmaDashboard({
               <button
                 type="button"
                 className={`filter-chip chip-pendientes ${soloPendientes ? 'active' : ''}`}
-                onClick={() => onFiltros({ soloPendientes: !soloPendientes })}
+                onClick={() => onFiltros({ soloPendientes: !soloPendientes, soloBajas: false })}
               >
                 <span className="legend-dot dot-warn" />
-                Con pendientes ({items.filter((i) => i.pendientes > 0).length})
+                Con pendientes ({totalPendientes})
               </button>
+
+              {(totalBajas > 0 || soloBajas) && (
+                <button
+                  type="button"
+                  className={`filter-chip ${soloBajas ? 'active' : ''}`}
+                  aria-pressed={soloBajas}
+                  onClick={() => onFiltros({ soloBajas: !soloBajas })}
+                >
+                  Ver bajas ({totalBajas})
+                </button>
+              )}
             </div>
 
-            {/* Selectores de Distrito, Vecinal y Zona con diseño limpio e integrado */}
+            {/* Distrito, vecinal y zona: con buscador en desktop, `<select>` nativo en mobile */}
             <div className="filters-select-group">
               <div className="district-select-wrap">
+                <AdminFiltroCombo
+                  etiqueta="Distrito"
+                  titulo="Distrito de descentralización"
+                  valor={selectedDistrito}
+                  opciones={opcionesDistrito}
+                  todosLabel="Todos"
+                  onChange={(v) => onFiltros({ distrito: v })}
+                />
                 <select
                   value={selectedDistrito}
                   onChange={(e) => onFiltros({ distrito: e.target.value })}
-                  className="clean-select"
+                  className="clean-select filtro-nativo"
+                  aria-label="Distrito de descentralización"
                 >
-                  <option value="todos">Distrito: Todos</option>
+                  <option value="todos">Distrito: todos</option>
                   {distritos.map((d) => (
                     <option key={d.nombre} value={d.nombre}>{capitalizar(d.nombre)} ({d.cantidad})</option>
                   ))}
@@ -302,12 +318,21 @@ export function AdminFigmaDashboard({
               </div>
 
               <div className="district-select-wrap">
+                <AdminFiltroCombo
+                  etiqueta="Vecinal"
+                  titulo="Vecinal"
+                  valor={selectedVecinal}
+                  opciones={opcionesVecinal}
+                  todosLabel="Todas"
+                  onChange={(v) => onFiltros({ vecinal: v })}
+                />
                 <select
                   value={selectedVecinal}
                   onChange={(e) => onFiltros({ vecinal: e.target.value })}
-                  className="clean-select"
+                  className="clean-select filtro-nativo"
+                  aria-label="Vecinal"
                 >
-                  <option value="todos">Vecinal: Todas</option>
+                  <option value="todos">Vecinal: todas</option>
                   {vecinales.map((v) => (
                     <option key={v.nombre} value={v.nombre}>{capitalizar(v.nombre)} ({v.cantidad})</option>
                   ))}
@@ -315,12 +340,21 @@ export function AdminFigmaDashboard({
               </div>
 
               <div className="district-select-wrap">
+                <AdminFiltroCombo
+                  etiqueta="Zona inmobiliaria"
+                  titulo="Zona inmobiliaria"
+                  valor={selectedZona}
+                  opciones={opcionesZona}
+                  todosLabel="Todas"
+                  onChange={(v) => onFiltros({ zona: v })}
+                />
                 <select
                   value={selectedZona}
                   onChange={(e) => onFiltros({ zona: e.target.value })}
-                  className="clean-select"
+                  className="clean-select filtro-nativo"
+                  aria-label="Zona inmobiliaria"
                 >
-                  <option value="todos">Zona: Todas</option>
+                  <option value="todos">Zona inmobiliaria: todas</option>
                   {zonas.map((z) => (
                     <option key={z.nombre} value={z.nombre}>Zona {z.nombre} ({z.cantidad})</option>
                   ))}
@@ -328,20 +362,9 @@ export function AdminFigmaDashboard({
               </div>
             </div>
           </div>
-
-          {totalBajas > 0 && (
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={mostrarBajas}
-                onChange={(e) => onFiltros({ mostrarBajas: e.target.checked })}
-              />
-              Mostrar casos dados de baja ({totalBajas})
-            </label>
-          )}
         </div>
 
-        {/* Tabla tradicional en Desktop con scroll vertical fluido */}
+        {/* Tabla tradicional en Desktop con scroll vertical fluido. Toda la fila abre el caso. */}
         <div className="table-wrap desktop-table-wrap">
           <table className="admin-table">
             <thead>
@@ -350,40 +373,34 @@ export function AdminFigmaDashboard({
                 <th>Dirección</th>
                 <th>Distrito</th>
                 <th className="th-clasif">Clasificación</th>
-                <th className="th-accion">Acción</th>
               </tr>
             </thead>
             <tbody>
               {paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="td-vacio">
-                    {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles registrados con los filtros seleccionados.'}
+                  <td colSpan={4} className="td-vacio">
+                    {isLoading
+                      ? 'Cargando relevamientos…'
+                      : soloBajas
+                        ? 'No hay relevamientos dados de baja con los filtros seleccionados.'
+                        : 'No se encontraron inmuebles registrados con los filtros seleccionados.'}
                   </td>
                 </tr>
               ) : (
-                paginated.map((item, idx) => {
-                  const caseNum = `#${String(item.nro_relevamiento).padStart(4, '0')}`;
-                  return (
-                    <tr key={`desk-${item.id}-${idx}`} onClick={() => onSelectCase(item.id)}>
-                      <td className="case-id">{caseNum}</td>
-                      <td className="case-addr">{item.direccion || item.nombre || 'Sin dirección registrada'}</td>
-                      <td className="case-district">{item.distrito || 'Santa Fe'}</td>
-                      <td>{getStatusBadge(item)}{getPendientesBadge(item)}</td>
-                      <td className="td-right">
-                        <button
-                          type="button"
-                          className="action-btn-link"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectCase(item.id);
-                          }}
-                        >
-                          Ver ›
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                paginated.map((item, idx) => (
+                  <tr
+                    key={`desk-${item.id}-${idx}`}
+                    className={item.id === selectedId ? 'fila-activa' : undefined}
+                    tabIndex={0}
+                    onClick={() => onSelectCase(item.id)}
+                    onKeyDown={(e) => abrirConTeclado(e, item.id)}
+                  >
+                    <td className="case-id">{formatearNroCaso(item.nro_relevamiento)}</td>
+                    <td className="case-addr">{item.direccion || item.nombre || 'Sin dirección registrada'}</td>
+                    <td className="case-district">{item.distrito || 'Sin distrito'}</td>
+                    <td>{getStatusBadge(item)}{getPendientesBadge(item)}</td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -396,29 +413,26 @@ export function AdminFigmaDashboard({
               {isLoading ? 'Cargando relevamientos…' : 'No se encontraron inmuebles registrados.'}
             </div>
           ) : (
-            filtered.map((item, idx) => {
-              const caseNum = `#${String(item.nro_relevamiento).padStart(4, '0')}`;
-              return (
-                <div
-                  key={`mob-${item.id}-${idx}`}
-                  className="mobile-case-card"
-                  onClick={() => onSelectCase(item.id)}
-                >
-                  <div className="card-top">
-                    <span className="case-id">Caso {caseNum}</span>
-                    {getStatusBadge(item)}
-                    {getPendientesBadge(item)}
-                  </div>
-                  <div className="case-addr">
-                    {item.direccion || item.nombre || 'Sin dirección registrada'}
-                  </div>
-                  <div className="card-bottom">
-                    <span className="case-district">{item.distrito || 'Santa Fe'}</span>
-                    <span className="action-btn-link">Ver archivo ›</span>
-                  </div>
+            filtered.map((item, idx) => (
+              <div
+                key={`mob-${item.id}-${idx}`}
+                className="mobile-case-card"
+                onClick={() => onSelectCase(item.id)}
+              >
+                <div className="card-top">
+                  <span className="case-id">Caso {formatearNroCaso(item.nro_relevamiento)}</span>
+                  {getStatusBadge(item)}
+                  {getPendientesBadge(item)}
                 </div>
-              );
-            })
+                <div className="case-addr">
+                  {item.direccion || item.nombre || 'Sin dirección registrada'}
+                </div>
+                <div className="card-bottom">
+                  <span className="case-district">{item.distrito || 'Sin distrito'}</span>
+                  <span className="action-btn-link">Ver archivo ›</span>
+                </div>
+              </div>
+            ))
           )}
         </div>
 

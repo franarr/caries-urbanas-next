@@ -1,17 +1,18 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { RelevamientoResumen, pendientesLabel as calcPendientesLabel } from '@/lib/api-admin';
+import { RelevamientoResumen, estadoInfo } from '@/lib/api-admin';
 import { colorTipo, TOKENS, tipoVisual, type TipoInmueble } from '@/lib/admin-tokens';
+import { formatearNroCaso } from '@/lib/ficha-vista';
+import { escapeHtml } from '@/lib/html-escape';
 
 // Worker para Turbopack
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
 interface AdminFigmaMapProps {
   items: RelevamientoResumen[];
-  selectedId: number | null;
   onSelectCase: (id: number) => void;
 }
 
@@ -21,7 +22,61 @@ const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
   patrimonio: 'Patrimonio',
 };
 
-export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMapProps) {
+/** GeoJSON de los puntos. `tv` (tipo visual) viaja como propiedad: la capa y los popups lo usan sin recalcular. */
+function featuresDe(items: RelevamientoResumen[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: items
+      .filter((i) => i.lat != null && i.lng != null)
+      .map((i) => ({
+        type: 'Feature' as const,
+        id: i.id,
+        geometry: { type: 'Point' as const, coordinates: [i.lng!, i.lat!] },
+        properties: {
+          id: i.id,
+          nro: i.nro_relevamiento,
+          direccion: i.direccion || i.nombre || 'Sin dirección',
+          distrito: i.distrito || '',
+          tv: tipoVisual(i.tipo, i.patrimonio),
+          estado: i.estado_registro || 'carga',
+        },
+      })),
+  };
+}
+
+/**
+ * Todo texto que viene de los datos se escapa acá, antes de armar el HTML del popup:
+ * una dirección con `<` no puede inyectar markup (ver `lib/html-escape`).
+ */
+function htmlTooltip(p: Record<string, unknown>): string {
+  const tv = (p.tv as TipoInmueble) ?? 'carie';
+  return `
+    <div class="hover-tooltip">
+      <div class="hover-top">
+        <span class="hover-id">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
+        <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
+      </div>
+      <div class="hover-address">${escapeHtml(p.direccion)}</div>
+    </div>`;
+}
+
+function htmlPopup(p: Record<string, unknown>, idBoton: string): string {
+  const tv = (p.tv as TipoInmueble) ?? 'carie';
+  const estado = estadoInfo(String(p.estado ?? 'carga')).label;
+  const distrito = p.distrito ? ` · ${escapeHtml(p.distrito)}` : '';
+  return `
+    <div class="map-popup">
+      <div class="map-popup-top">
+        <span class="map-popup-nro">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
+        <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
+      </div>
+      <div class="map-popup-address">${escapeHtml(p.direccion)}</div>
+      <div class="map-popup-meta">${escapeHtml(estado)}${distrito}</div>
+      <button type="button" id="${escapeHtml(idBoton)}" class="link-accion map-popup-link">Abrir ficha</button>
+    </div>`;
+}
+
+export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onSelectRef = useRef(onSelectCase);
@@ -49,64 +104,28 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
     mapRef.current = map;
 
     map.on('load', () => {
-      const valid = itemsRef.current.filter((i) => i.lat != null && i.lng != null);
+      map.addSource('figma-points', { type: 'geojson', data: featuresDe(itemsRef.current) });
 
-      map.addSource('figma-points', {
-        type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: valid.map((i) => ({
-            type: 'Feature',
-            id: i.id,
-            geometry: {
-              type: 'Point',
-              coordinates: [i.lng!, i.lat!],
-            },
-            properties: {
-              id: i.id,
-              nro: i.nro_relevamiento,
-              direccion: i.direccion || i.nombre || 'Sin direccion',
-              distrito: i.distrito || 'CENTRO',
-              tipo: i.tipo || 'carie',
-              patrimonio: Boolean(i.patrimonio),
-              estado: i.estado_registro || 'carga',
-              pendientes: i.pendientes,
-            },
-          })),
-        },
-      });
-
-      // Halo blanco exterior
-      map.addLayer({
-        id: 'figma-points-halo',
-        type: 'circle',
-        source: 'figma-points',
-        paint: {
-          'circle-radius': 7,
-          'circle-color': TOKENS['--surface'],
-          'circle-opacity': 0.9,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': TOKENS['--border'],
-        },
-      });
-
-      // Puntos de color segun tipo
+      // Un punto chico de color según tipo, con borde blanco fino (MapLibre no acepta var(): ver lib/admin-tokens)
       map.addLayer({
         id: 'figma-points-dot',
         type: 'circle',
         source: 'figma-points',
         paint: {
-          'circle-radius': 4.5,
+          'circle-radius': 3.5,
           'circle-color': [
-            'case',
-            ['get', 'patrimonio'], colorTipo('patrimonio'),
-            ['==', ['get', 'tipo'], 'vacancia'], colorTipo('vacancia'),
+            'match',
+            ['get', 'tv'],
+            'patrimonio', colorTipo('patrimonio'),
+            'vacancia', colorTipo('vacancia'),
             colorTipo('carie'),
           ],
+          'circle-stroke-width': 1,
+          'circle-stroke-color': TOKENS['--surface'],
         },
       });
 
-      // ─── Hover popup ─────────────────────────────────────────────────────────
+      // ─── Tooltip al pasar el mouse ──────────────────────────────────────────
       const hoverPopup = new maplibregl.Popup({
         closeButton: false,
         closeOnClick: false,
@@ -116,28 +135,10 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
 
       map.on('mouseenter', 'figma-points-dot', (e) => {
         map.getCanvas().style.cursor = 'pointer';
-        if (e.features && e.features[0]) {
-          const feat = e.features[0];
-          const props = feat.properties;
-          const coords = (feat.geometry as any).coordinates.slice();
-
-          const caseNum = `#${String(props?.nro || props?.id).padStart(4, '0')}`;
-          const address = props?.direccion || 'Sin direccion';
-          const tv = tipoVisual(props?.tipo, props?.patrimonio === true || props?.patrimonio === 'true');
-
-          const html = `
-            <div class="hover-tooltip">
-              <div class="hover-top">
-                <span class="hover-id">Caso ${caseNum}</span>
-                <span class="hover-action">Ver archivo &rsaquo;</span>
-              </div>
-              <div class="hover-address">${address}</div>
-              <span class="pill pill-tipo-${tv}">${TIPO_ETIQUETA[tv]}</span>
-            </div>
-          `;
-
-          hoverPopup.setLngLat(coords).setHTML(html).addTo(map);
-        }
+        const feat = e.features?.[0];
+        if (!feat) return;
+        const coords = (feat.geometry as GeoJSON.Point).coordinates.slice() as [number, number];
+        hoverPopup.setLngLat(coords).setHTML(htmlTooltip(feat.properties ?? {})).addTo(map);
       });
 
       map.on('mouseleave', 'figma-points-dot', () => {
@@ -145,72 +146,44 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
         hoverPopup.remove();
       });
 
-      // ─── Click popup ─────────────────────────────────────────────────────────
+      // ─── Popup al hacer clic ────────────────────────────────────────────────
       let activeClickPopup: maplibregl.Popup | null = null;
 
       map.on('click', 'figma-points-dot', (e) => {
-        if (e.features && e.features[0]) {
-          const feat = e.features[0];
-          const props = feat.properties;
-          const coords = (feat.geometry as any).coordinates.slice();
-          const id = Number(props?.id);
+        const feat = e.features?.[0];
+        if (!feat) return;
+        const props = feat.properties ?? {};
+        const coords = (feat.geometry as GeoJSON.Point).coordinates.slice() as [number, number];
+        const id = Number(props.id);
 
-          hoverPopup.remove();
-          if (activeClickPopup) activeClickPopup.remove();
+        hoverPopup.remove();
+        activeClickPopup?.remove();
 
-          map.easeTo({
-            center: coords,
-            zoom: Math.max(map.getZoom(), 15.2),
-            offset: window.innerWidth <= 768 ? [0, -100] : [0, 0],
-            duration: 400,
-          });
+        map.easeTo({
+          center: coords,
+          zoom: Math.max(map.getZoom(), 15.2),
+          offset: window.innerWidth <= 768 ? [0, -100] : [0, 0],
+          duration: 400,
+        });
 
-          const caseNum = `#${String(props?.nro || id).padStart(4, '0')}`;
-          const address = props?.direccion || 'Sin direccion registrada';
-          const distrito = props?.distrito || '';
-          const tipo: string = props?.tipo || 'carie';
-          const patrimonio: boolean = props?.patrimonio === true || props?.patrimonio === 'true';
-          const pendientes = Number(props?.pendientes) || 0;
-          const pendientesLabel = calcPendientesLabel(pendientes);
+        const idBoton = `btn-open-detail-${id}`;
+        const container = document.createElement('div');
+        container.innerHTML = htmlPopup(props, idBoton);
+        container.querySelector(`#${idBoton}`)?.addEventListener('click', () => {
+          activeClickPopup?.remove();
+          onSelectRef.current(id);
+        });
 
-          const tv = tipoVisual(tipo, patrimonio);
-
-          const container = document.createElement('div');
-          container.className = 'map-click-card';
-          container.innerHTML = `
-            <div class="map-click-head tipo-bg-${tv}">
-              <span class="map-click-id">Caso ${caseNum}</span>
-            </div>
-            <div class="map-click-body">
-              <div class="map-click-address">${address}</div>
-              ${distrito ? `<div class="map-click-distrito">${distrito}</div>` : ''}
-              <div class="map-click-pills">
-                <span class="pill pill-tipo-${tv}">${TIPO_ETIQUETA[tv]}</span>
-                ${pendientes > 0 ? `<span class="pill pill-warn">${pendientesLabel}</span>` : ''}
-              </div>
-              <button id="btn-open-detail-${id}" class="btn-main map-click-btn">
-                Ver archivo completo &rarr;
-              </button>
-            </div>
-          `;
-
-          const btn = container.querySelector(`#btn-open-detail-${id}`);
-          btn?.addEventListener('click', () => {
-            activeClickPopup?.remove();
-            onSelectRef.current(id);
-          });
-
-          activeClickPopup = new maplibregl.Popup({
-            closeButton: true,
-            closeOnClick: true,
-            maxWidth: '260px',
-            offset: 12,
-            className: 'figma-click-popup',
-          })
-            .setLngLat(coords)
-            .setDOMContent(container)
-            .addTo(map);
-        }
+        activeClickPopup = new maplibregl.Popup({
+          closeButton: true,
+          closeOnClick: true,
+          maxWidth: '260px',
+          offset: 10,
+          className: 'figma-click-popup',
+        })
+          .setLngLat(coords)
+          .setDOMContent(container)
+          .addTo(map);
       });
     });
 
@@ -230,30 +203,7 @@ export function AdminFigmaMap({ items, selectedId, onSelectCase }: AdminFigmaMap
 
     const updateSource = () => {
       const source = map.getSource('figma-points') as maplibregl.GeoJSONSource | undefined;
-      if (source) {
-        const valid = items.filter((i) => i.lat != null && i.lng != null);
-        source.setData({
-          type: 'FeatureCollection',
-          features: valid.map((i) => ({
-            type: 'Feature',
-            id: i.id,
-            geometry: {
-              type: 'Point',
-              coordinates: [i.lng!, i.lat!],
-            },
-            properties: {
-              id: i.id,
-              nro: i.nro_relevamiento,
-              direccion: i.direccion || i.nombre || 'Sin direccion',
-              distrito: i.distrito || 'CENTRO',
-              tipo: i.tipo || 'carie',
-              patrimonio: Boolean(i.patrimonio),
-              estado: i.estado_registro || 'carga',
-              pendientes: i.pendientes,
-            },
-          })),
-        });
-      }
+      source?.setData(featuresDe(items));
     };
 
     if (map.isStyleLoaded()) {
