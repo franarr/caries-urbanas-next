@@ -13,8 +13,14 @@ export interface CrudResultado {
   geo: Coordenada | null;
 }
 
+/** Campo que recibe el foco al abrir la edición (viene del "+" de Datos pendientes). */
+export type CampoFoco = 'direccion' | 'padrones' | 'partidas';
+
+const ID_FOCO: Record<CampoFoco, string> = { direccion: 'crud-direccion', padrones: 'crud-padrones', partidas: 'crud-partidas' };
+
 interface AdminCrudModalProps {
   mode: 'add' | 'edit';
+  focoInicial?: CampoFoco;
   /** En edición, la ficha completa (trae descripcion y manzana). */
   initialData?: FichaCompleta;
   catalogos?: Catalogos;
@@ -86,7 +92,7 @@ function ChipListField({ label, htmlId, values, onChange, draft, onDraftChange, 
   );
 }
 
-export function AdminCrudModal({ mode, initialData, catalogos, guardando = false, saveError = null, onClose, onSave }: AdminCrudModalProps) {
+export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guardando = false, saveError = null, onClose, onSave }: AdminCrudModalProps) {
   const tipos = catalogos?.tipos_relevamiento ?? [{ id: 0, nombre: 'carie' }];
 
   const [tipo, setTipo] = useState(initialData?.tipo ?? tipos[0]?.nombre ?? 'carie');
@@ -116,6 +122,17 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
     const raf = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  // Foco en el campo que se vino a completar (con el scroll del modal hasta ahí)
+  useEffect(() => {
+    if (!focoInicial) return;
+    const t = setTimeout(() => {
+      const el = document.getElementById(ID_FOCO[focoInicial]);
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus();
+    }, 60);
+    return () => clearTimeout(t);
+  }, [focoInicial]);
 
   // Cerrar con Escape
   useEffect(() => {
@@ -170,7 +187,7 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
       return;
     }
     if (planoAnio.trim() !== '' && (!Number.isInteger(Number(planoAnio)) || Number(planoAnio) < 1850 || Number(planoAnio) > 2100)) {
-      setError('El año de plano registrado tiene que ser un entero entre 1850 y 2100.');
+      setError('El año de plano de construcción tiene que ser un entero entre 1850 y 2100.');
       return;
     }
 
@@ -369,9 +386,9 @@ export function AdminCrudModal({ mode, initialData, catalogos, guardando = false
                   </div>
                 </div>
 
-                {/* Año de plano registrado */}
+                {/* Año de plano de construcción */}
                 <div className="form-field">
-                  <label className="form-label" htmlFor="crud-plano-anio">Año de plano registrado</label>
+                  <label className="form-label" htmlFor="crud-plano-anio">Año de plano de construcción</label>
                   <input
                     id="crud-plano-anio"
                     type="number"

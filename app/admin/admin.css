@@ -164,10 +164,6 @@ body {
 
 }
 
-.header-tag-demo {
-  color: var(--warn);
-}
-
 .header-summary {
   display: flex;
   align-items: center;
@@ -1031,28 +1027,6 @@ body {
   padding-top: var(--sp-1);
 }
 
-.case-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: var(--sp-4);
-}
-
-.case-title {
-  font-family: var(--font-heading);
-  font-size: var(--fs-4);
-  font-weight: 800;
-  color: var(--text);
-  letter-spacing: -0.02em;
-}
-
-.case-sub {
-  font-size: var(--fs-2);
-  color: var(--text-secondary);
-  margin-top: var(--sp-1);
-}
-
 .case-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1581,16 +1555,6 @@ body {
 }
 
 /* ---------- PANEL DE RESUMEN LATERAL ---------- */
-.summary-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  padding: var(--sp-4) var(--sp-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-
 .summary-stat {
   display: flex;
   flex-direction: column;
@@ -1682,11 +1646,7 @@ body {
     color: var(--text-secondary);
   }
 
-  .header-tag-demo {
-    color: var(--warn);
-  }
-
-  .header-summary {
+    .header-summary {
     display: none !important;
   }
 
@@ -1884,16 +1844,6 @@ body {
     padding-bottom: var(--sp-6); /* Espacio extra para que no quede pegado abajo */
   }
 
-  .case-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sp-3);
-  }
-
-  .case-title {
-    font-size: var(--fs-3);
-  }
-
   .case-grid {
     grid-template-columns: 1fr;
     gap: var(--sp-4);
@@ -1957,16 +1907,9 @@ body {
 /* ==========================================================================
    PESTAÑA TITULARIDAD Y CONTACTOS (bloques 6 y 7)
    ========================================================================== */
-.tit-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--sp-3);
-}
-
 .tit-audit {
   font-size: var(--fs-1);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .tit-empty {
@@ -2080,13 +2023,6 @@ body {
   display: flex;
   flex-direction: column;
   margin-top: var(--sp-2);
-}
-
-.tit-contactos-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--sp-3);
 }
 
 .tit-contacto {
@@ -2260,14 +2196,6 @@ body {
   min-height: var(--h-field);
 }
 
-.tit-header .card-heading {
-  border: none;
-  padding: 0;
-}
-
-.tit-contactos-head .card-heading {
-  flex: 1;
-}
 
 
 /* ==========================================================================
@@ -2370,12 +2298,6 @@ input[type="checkbox"] {
   border: 1px solid var(--warn-border);
 }
 
-.pill-meta {
-  background: var(--bg-page);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
 .status-badge-warn {
   color: var(--warn);
 }
@@ -2445,26 +2367,10 @@ input[type="checkbox"] {
   gap: var(--sp-2);
 }
 
-.case-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--sp-1);
-}
-
 .case-subnote {
   font-size: var(--fs-1);
   color: var(--text-secondary);
   margin-top: var(--sp-1);
-}
-
-.case-meta-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--sp-1);
-  flex-shrink: 0;
 }
 
 .case-card-estado {
@@ -2565,30 +2471,6 @@ input[type="checkbox"] {
 
 .coords-row-between {
   justify-content: space-between;
-}
-
-.resumen-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.resumen-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--sp-3);
-  font-size: var(--fs-2);
-  padding: var(--sp-1) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.resumen-label { color: var(--text-secondary); }
-
-.resumen-val {
-  font-weight: 600;
-  color: var(--text);
-  text-align: right;
 }
 
 /* ---------- FILAS DE DATOS PENDIENTES ---------- */
@@ -2888,4 +2770,111 @@ input[type="checkbox"] {
   .crud-modal-overlay {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   ETAPA A — FICHA DEL CASO
+   ========================================================================== */
+
+/* Carátula: la dirección es el título; el número de caso, chico al lado */
+.caratula {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.caratula-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.caratula-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.caratula-title {
+  font-family: var(--font-heading);
+  font-size: var(--fs-4);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.caratula-nro {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2);
+  color: var(--text-secondary);
+}
+
+.caratula-sub {
+  font-size: var(--fs-2);
+  color: var(--text-secondary);
+}
+
+.caratula-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+/* Encabezado de sección con la acción a la derecha */
+.seccion-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.seccion-titulo {
+  font-family: var(--font-heading);
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.nota-campo {
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}
+
+.link-accion {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-accion:hover {
+  color: var(--accent-hover);
+}
+
+.btn-icono {
+  min-width: var(--h-field);
+  padding: 0;
+  font-size: var(--fs-3);
+  line-height: 1;
+}
+
+.subseccion-plana {
+  margin-top: 0;
+}
+
+.ficha-pie {
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
 }

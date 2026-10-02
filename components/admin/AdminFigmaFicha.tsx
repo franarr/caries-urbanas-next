@@ -22,6 +22,7 @@ import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
 import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
 import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
+import { formatearNroCaso, lineaUbicacion, urlUbicacion } from '@/lib/ficha-vista';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
@@ -40,6 +41,10 @@ interface AdminFigmaFichaProps {
   onCambiarEstado: () => void;
   onReintentar: () => void;
   onMarcarDato: (id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto) => Promise<unknown>;
+  /** "+" de un dato pendiente: el padre decide si abre la edición enfocada o cambia a Titularidad. */
+  onCompletarDato: (campo: CampoPendiente) => void;
+  /** Abre "Agregar titular" al montar la pestaña Titularidad (viene del "+" de titulares). */
+  agregarTitularAlAbrir: boolean;
   proyectosCatalogo: ProyectoCatalogo[] | undefined;
   onVincularProyecto: (proyectoId: number) => Promise<unknown>;
   onDesvincularProyecto: (proyectoId: number) => void;
@@ -51,10 +56,7 @@ interface AdminFigmaFichaProps {
   titularidad: AccionesTitularidad;
 }
 
-const TIPO_LABELS: Record<string, { label: string; clase: string }> = {
-  carie: { label: 'Carie urbana', clase: 'pill-tipo-carie' },
-  vacancia: { label: 'Vacancia', clase: 'pill-tipo-vacancia' },
-};
+const TIPO_LABELS: Record<string, string> = { carie: 'Carie urbana', vacancia: 'Vacancia' };
 
 const PATRIMONIO_LABEL: Record<string, string> = {
   ninguno: 'No catalogado',
@@ -65,6 +67,8 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 };
 
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
+
+const TITULO_TAB: Record<TabFicha, string> = { datos: 'Datos del lote', titularidad: 'Titularidad', expedientes: 'Expedientes' };
 
 export function AdminFigmaFicha({
   resumen,
@@ -79,6 +83,8 @@ export function AdminFigmaFicha({
   onCambiarEstado,
   onReintentar,
   onMarcarDato,
+  onCompletarDato,
+  agregarTitularAlAbrir,
   proyectosCatalogo,
   onVincularProyecto,
   onDesvincularProyecto,
@@ -94,30 +100,27 @@ export function AdminFigmaFicha({
   const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
-  const formattedId = nro != null ? `#${String(nro).padStart(4, '0')}` : '#0000';
-
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
-  const tipoInfo = TIPO_LABELS[tipo] || TIPO_LABELS.carie;
   const estado = estadoInfo(ficha?.estado_registro);
   const isPatrimonio = Boolean(ficha?.patrimonio);
   const tipoPin = tipoVisual(tipo, isPatrimonio);
+  const direccion = ficha?.direccion || resumen?.direccion || null;
+  const titulo = direccion || ficha?.nombre || resumen?.nombre || 'Sin dirección registrada';
+  const distrito = ficha?.distrito ?? resumen?.distrito ?? null;
 
   const lat = ficha?.lat ?? null;
   const lng = ficha?.lng ?? null;
+  // El mapa solo vive en "Datos del lote": al cambiar de pestaña se desmonta y se vuelve a crear.
+  const mostrarMapa = ficha != null && activeTab === 'datos' && lat != null && lng != null;
 
-  // Mini-mapa
   useEffect(() => {
-    if (!miniMapRef.current || lat == null || lng == null) return;
-    if (mapInstance.current) {
-      mapInstance.current.remove();
-      mapInstance.current = null;
-    }
+    if (!mostrarMapa || !miniMapRef.current || lat == null || lng == null) return;
 
     const map = new maplibregl.Map({
       container: miniMapRef.current,
       style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
       center: [lng, lat],
-      zoom: 15.8,
+      zoom: 16.2, // a este zoom el estilo ya rotula las calles
       interactive: false,
       attributionControl: false,
     });
@@ -138,19 +141,58 @@ export function AdminFigmaFicha({
       map.remove();
       mapInstance.current = null;
     };
-  }, [lat, lng, tipoPin]);
+  }, [mostrarMapa, lat, lng, tipoPin]);
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
   const tieneTitulares = ficha ? 'titulares' in ficha : false;
 
+  // Titulares solo para admin/tecnico: un "+" que lleve a una pestaña vacía para `lectura` no sirve.
+  const completable = (campo: CampoPendiente) => (puedeEscribir && (campo !== 'titulares' || tieneTitulares) ? () => onCompletarDato(campo) : undefined);
+
+  const dato = (label: string, valor: React.ReactNode, clases = '') => (
+    <div className="data-pair">
+      <span className="data-label">{label}</span>
+      <span className={`data-value ${clases}`.trim()}>{valor}</span>
+    </div>
+  );
+
   return (
     <div className="case-view">
-      {/* Navegación y acciones */}
       <div className="case-nav-bar">
         <button type="button" onClick={onBack} className="back-link">
           ← Volver al listado
         </button>
+      </div>
+
+      {/* Carátula del caso */}
+      <header className="caratula">
+        <div className="caratula-main">
+          <div className="caratula-title-row">
+            <h1 className="caratula-title">{titulo}</h1>
+            <span className="caratula-nro">{formatearNroCaso(nro)}</span>
+          </div>
+          <p className="caratula-sub" title="Tipo · vecinal y distrito de descentralización">
+            {lineaUbicacion({
+              tipo: TIPO_LABELS[tipo] ?? tipo,
+              patrimonio: isPatrimonio ? PATRIMONIO_LABEL[ficha!.patrimonio_tipo] ?? ficha!.patrimonio_tipo : null,
+              vecinal: ficha?.vecinal,
+              distrito,
+            })}
+          </p>
+          {ficha?.nombre && ficha.nombre !== titulo && <p className="case-subnote">{ficha.nombre}</p>}
+          {ficha && (
+            <div className="caratula-pills">
+              <span className="pill">
+                {estado.label}
+                {ficha.estado_registro === 'eliminada' && ficha.motivo_baja ? ` · ${motivoBajaLabel(ficha.motivo_baja)}` : ''}
+              </span>
+              {pendientes.length > 0 && (
+                <span className="pill pill-warn">{pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}</span>
+              )}
+            </div>
+          )}
+        </div>
         {puedeEscribir && ficha && (
           <div className="case-actions">
             <button type="button" onClick={onCambiarEstado} className="btn-outline">
@@ -161,52 +203,9 @@ export function AdminFigmaFicha({
             </button>
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Encabezado del caso */}
-      <div className="case-header">
-        <div>
-          <div className="case-title-row">
-            <h1 className="case-title">Caso {formattedId}</h1>
-            <span className={`pill ${tipoInfo.clase}`}>{tipoInfo.label}</span>
-            {ficha && (
-              <span className="pill">
-                {estado.label}{ficha.estado_registro === 'eliminada' && ficha.motivo_baja ? ` · ${motivoBajaLabel(ficha.motivo_baja)}` : ''}
-              </span>
-            )}
-            {isPatrimonio && (
-              <span className="pill pill-tipo-patrimonio">
-                Patrimonio · {PATRIMONIO_LABEL[ficha!.patrimonio_tipo] ?? ficha!.patrimonio_tipo}
-              </span>
-            )}
-          </div>
-          <p className="case-sub">
-            {ficha?.direccion || ficha?.nombre || resumen?.direccion || resumen?.nombre || 'Sin dirección registrada'}
-            {' — '}
-            {ficha?.distrito || resumen?.distrito ? `Dist. ${ficha?.distrito ?? resumen?.distrito}` : 'Sin distrito'}
-            {ficha?.vecinal ? ` · ${ficha.vecinal}` : ''}, Santa Fe
-          </p>
-          {ficha?.nombre && ficha.direccion && ficha.nombre !== ficha.direccion && (
-            <p className="case-subnote">{ficha.nombre}</p>
-          )}
-        </div>
-        <div className="case-meta-col">
-          <span className="pill pill-meta">
-            Actualizado {formatearFechaHora(ficha?.actualizado_en)}
-          </span>
-          {pendientes.length > 0 && (
-            <span className="pill pill-warn">
-              {pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {isLoading && (
-        <div className="case-card case-card-estado">
-          Cargando ficha completa…
-        </div>
-      )}
+      {isLoading && <div className="case-card case-card-estado">Cargando ficha completa…</div>}
 
       {!isLoading && !!error && (
         <div className="case-card case-card-error">
@@ -219,7 +218,6 @@ export function AdminFigmaFicha({
 
       {ficha && (
         <>
-          {/* Tabs de navegación */}
           <div className="ficha-tabs">
             {TABS_FICHA.map((tab) => (
               <button
@@ -228,74 +226,82 @@ export function AdminFigmaFicha({
                 className={`ficha-tab ${activeTab === tab ? 'active' : ''}`}
                 onClick={() => onTabChange(tab)}
               >
-                {tab === 'datos' ? 'Datos del lote' : tab === 'titularidad' ? 'Titularidad' : `Expedientes (${ficha.proyectos.length})`}
+                {tab === 'expedientes' ? `${TITULO_TAB[tab]} (${ficha.proyectos.length})` : TITULO_TAB[tab]}
               </button>
             ))}
           </div>
 
-          <div className="case-grid">
-            {/* Columna Izquierda — cambia según tab */}
-            <div className="case-col">
-              {activeTab === 'datos' && (
-                <div className="case-card">
-                  <span className="card-heading">Datos catastrales del inmueble</span>
+          {activeTab === 'datos' && (
+            <div className="case-grid">
+              {/* Izquierda: los datos del lote, en bloques */}
+              <div className="case-col">
+                <section className="case-card">
+                  <h2 className="card-heading">Catastro</h2>
                   <div className="data-pairs">
-                    <div className="data-pair">
-                      <span className="data-label">Superficie del terreno</span>
-                      <span className="data-value">{formatearM2(ficha.superficie_terreno_m2)}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Superficie construida</span>
-                      <span className="data-value">{formatearM2(ficha.sup_construida_m2)}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Año de plano registrado</span>
-                      <span className="data-value">{ficha.plano_registrado_anio ?? '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Zonificación (ROU)</span>
-                      <span className="data-value">{ficha.rou ?? '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Zona inmobiliaria</span>
-                      <span className="data-value">{ficha.zona_inmobiliaria ?? '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Manzana</span>
-                      <span className="data-value">{ficha.manzana ?? '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Padrones municipales</span>
-                      <span className="data-value data-mono">{ficha.padrones.length ? ficha.padrones.join(', ') : '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Partidas provinciales</span>
-                      <span className="data-value data-mono data-break">{ficha.partidas.length ? ficha.partidas.join(', ') : '—'}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Distrito / vecinal</span>
-                      <span className="data-value">{ficha.distrito ?? '—'}{ficha.vecinal ? ` · ${ficha.vecinal}` : ''}</span>
-                    </div>
-                    <div className="data-pair">
-                      <span className="data-label">Georreferenciación</span>
-                      <span className="data-value">
-                        {GEO_FUENTE_LABEL[ficha.geo_fuente] ?? ficha.geo_fuente}
-                        <span className={`geo-estado${ficha.geo_verificado ? '' : ' geo-estado-warn'}`}>
-                          {ficha.geo_verificado ? '✓ verificado' : 'sin verificar'}
-                        </span>
-                      </span>
-                    </div>
-                    <div className="data-pair data-pair-full">
-                      <span className="data-label">Descripción</span>
-                      <span className="data-value data-value-texto">
-                        {ficha.descripcion || 'Sin descripción cargada.'}
-                      </span>
-                    </div>
+                    {dato('Padrones municipales', ficha.padrones.length ? ficha.padrones.join(', ') : '—', 'data-mono')}
+                    {dato('Partidas provinciales', ficha.partidas.length ? ficha.partidas.join(', ') : '—', 'data-mono data-break')}
+                    {dato('Manzana', ficha.manzana ?? '—')}
                   </div>
+                </section>
 
-                  {pendientes.length > 0 && (
-                    <div className="subseccion">
-                      <span className="card-heading card-heading-plain">Datos pendientes</span>
+                <section className="case-card">
+                  <h2 className="card-heading">Terreno</h2>
+                  <div className="data-pairs">
+                    {dato('Superficie del terreno', formatearM2(ficha.superficie_terreno_m2))}
+                    {dato('Superficie construida', formatearM2(ficha.sup_construida_m2))}
+                    {dato('Año de plano de construcción', ficha.plano_registrado_anio ?? '—')}
+                  </div>
+                </section>
+
+                <section className="case-card">
+                  <h2 className="card-heading">Normativa</h2>
+                  <div className="data-pairs">
+                    {dato('Zonificación (ROU)', ficha.rou ?? '—')}
+                    {dato('Zona inmobiliaria', ficha.zona_inmobiliaria ?? '—')}
+                  </div>
+                  <p className="nota-campo">Se calcula según la ubicación.</p>
+                </section>
+
+                <section className="case-card">
+                  <h2 className="card-heading">Descripción</h2>
+                  <p className="data-value data-value-texto">{ficha.descripcion || 'Sin descripción cargada.'}</p>
+                </section>
+              </div>
+
+              {/* Derecha: ubicación y datos pendientes */}
+              <div className="case-col">
+                <section className="case-card">
+                  <h2 className="card-heading">Ubicación</h2>
+                  {mostrarMapa ? (
+                    <>
+                      <div className="minimap-frame">
+                        <div ref={miniMapRef} className="minimap-fill" />
+                      </div>
+                      <div className="coords-row coords-row-between">
+                        <span>
+                          {lat!.toFixed(5)}, {lng!.toFixed(5)}
+                        </span>
+                        <a className="link-accion" href={urlUbicacion(lat!, lng!)} target="_blank" rel="noopener noreferrer">
+                          Abrir
+                        </a>
+                      </div>
+                      <p className="nota-campo">
+                        {GEO_FUENTE_LABEL[ficha.geo_fuente] ?? ficha.geo_fuente} · {ficha.geo_verificado ? 'verificada' : 'sin verificar'}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="minimap-frame">
+                      <div className="minimap-vacio">Sin coordenadas registradas</div>
+                    </div>
+                  )}
+                </section>
+
+                <section className="case-card">
+                  <h2 className="card-heading">Datos pendientes</h2>
+                  {pendientes.length === 0 ? (
+                    <p className="nota-campo">No faltan datos.</p>
+                  ) : (
+                    <div className="subseccion subseccion-plana">
                       {pendientes.map((p) => (
                         <AdminDatoPendienteRow
                           key={p.campo}
@@ -306,15 +312,18 @@ export function AdminFigmaFicha({
                           accionAbierta={campoAbierto?.campo === p.campo ? campoAbierto.accion : null}
                           onAbrir={(accion) => setCampoAbierto({ campo: p.campo, accion })}
                           onCerrar={() => setCampoAbierto(null)}
+                          onCompletar={completable(p.campo)}
                           onMarcar={(campo, dto) => onMarcarDato(ficha.id, campo, dto)}
                         />
                       ))}
                     </div>
                   )}
+                </section>
 
-                  {marcados.length > 0 && (
-                    <div className="subseccion">
-                      <span className="card-heading card-heading-plain">Datos marcados</span>
+                {marcados.length > 0 && (
+                  <section className="case-card">
+                    <h2 className="card-heading">Datos marcados</h2>
+                    <div className="subseccion subseccion-plana">
                       {marcados.map((p) => (
                         <AdminDatoPendienteRow
                           key={p.campo}
@@ -326,112 +335,70 @@ export function AdminFigmaFicha({
                         />
                       ))}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === 'titularidad' && (
-                // La UI de titulares es solo para admin/tecnico; `lectura` ni siquiera recibe las claves (§8.3).
-                tieneTitulares && puedeEscribir && ficha.titulares && ficha.contactos ? (
-                  <AdminTitularidadPanel
-                    titulares={ficha.titulares}
-                    contactos={ficha.contactos}
-                    calidad={ficha.titularidad_calidad}
-                    acciones={titularidad}
-                  />
-                ) : (
-                  <div className="case-card">
-                    <span className="card-heading">Titularidad</span>
-                    <div className="tit-empty">Tu rol no accede a los datos de titulares y contactos.</div>
-                  </div>
-                )
-              )}
-
-              {activeTab === 'expedientes' && (
-                <AdminExpedientesPanel
-                  proyectos={ficha.proyectos}
-                  catalogo={proyectosCatalogo}
-                  puedeEscribir={puedeEscribir}
-                  onVincular={onVincularProyecto}
-                  onDesvincular={onDesvincularProyecto}
-                  onCrear={onCrearProyecto}
-                  onEditar={onEditarProyecto}
-                  vinculando={vinculandoProyecto}
-                  creando={creandoProyecto}
-                  editando={editandoProyecto}
-                />
-              )}
-
-              {/* Cronología real: historial de estados */}
-              <div className="case-card">
-                <span className="card-heading">Cronología de actuaciones</span>
-                <div className="timeline-list">
-                  {ficha.historial_estados.length === 0 && (
-                    <div className="timeline-vacio">Sin movimientos registrados.</div>
-                  )}
-                  {[...ficha.historial_estados].reverse().map((h, i) => {
-                    const e = estadoInfo(h.estado);
-                    return (
-                      <div key={i} className="timeline-item">
-                        <span className="timeline-bullet">●</span>
-                        <div>
-                          <strong>{formatearFechaDate(h.fecha)}</strong>
-                          {' — '}
-                          <span className="timeline-estado">{e.label}</span>
-                          {h.nota ? ` · ${h.nota}` : ''}
-                          <span className="timeline-usuario"> · {h.usuario}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Columna Derecha: Mapa */}
-            <div className="case-col">
-              <div className="case-card">
-                <span className="card-heading">Ubicación georreferenciada</span>
-                <div className="minimap-frame">
-                  {lat != null && lng != null ? (
-                    <div ref={miniMapRef} className="minimap-fill" />
-                  ) : (
-                    <div className="minimap-vacio">
-                      Sin coordenadas registradas
-                    </div>
-                  )}
-                </div>
-                {lat != null && lng != null && (
-                  <div className="coords-row">
-                    <span>Lat: {lat.toFixed(5)}</span>
-                    <span>·</span>
-                    <span>Lng: {lng.toFixed(5)}</span>
-                  </div>
+                  </section>
                 )}
               </div>
-
-              {/* Panel de resumen rápido */}
-              <div className="case-card summary-panel">
-                <span className="card-heading">Resumen del registro</span>
-                <div className="resumen-list">
-                  {[
-                    { label: 'Tipo de inmueble', val: tipoInfo.label },
-                    { label: 'Estado del registro', val: estado.label },
-                    { label: 'Distrito', val: ficha.distrito ?? '—' },
-                    { label: 'Vecinal', val: ficha.vecinal ?? '—' },
-                    { label: 'Valor patrimonial', val: PATRIMONIO_LABEL[ficha.patrimonio_tipo] ?? ficha.patrimonio_tipo },
-                    { label: 'Alta en el sistema', val: formatearFechaHora(ficha.creado_en) },
-                    { label: 'ID interno', val: String(ficha.id) },
-                  ].map((row, i) => (
-                    <div key={i} className="resumen-row">
-                      <span className="resumen-label">{row.label}</span>
-                      <span className="resumen-val">{row.val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
-          </div>
+          )}
+
+          {activeTab === 'titularidad' &&
+            // La UI de titulares es solo para admin/tecnico; `lectura` ni siquiera recibe las claves (§8.3).
+            (tieneTitulares && puedeEscribir && ficha.titulares && ficha.contactos ? (
+              <AdminTitularidadPanel
+                abrirAgregarAlMontar={agregarTitularAlAbrir}
+                titulares={ficha.titulares}
+                contactos={ficha.contactos}
+                calidad={ficha.titularidad_calidad}
+                acciones={titularidad}
+              />
+            ) : (
+              <div className="case-card">
+                <span className="card-heading">Titularidad</span>
+                <div className="tit-empty">Tu rol no accede a los datos de titulares y contactos.</div>
+              </div>
+            ))}
+
+          {activeTab === 'expedientes' && (
+            <AdminExpedientesPanel
+              proyectos={ficha.proyectos}
+              catalogo={proyectosCatalogo}
+              puedeEscribir={puedeEscribir}
+              onVincular={onVincularProyecto}
+              onDesvincular={onDesvincularProyecto}
+              onCrear={onCrearProyecto}
+              onEditar={onEditarProyecto}
+              vinculando={vinculandoProyecto}
+              creando={creandoProyecto}
+              editando={editandoProyecto}
+            />
+          )}
+
+          {/* Cronología real: historial de estados */}
+          <section className="case-card">
+            <h2 className="card-heading">Cronología de actuaciones</h2>
+            <div className="timeline-list">
+              {ficha.historial_estados.length === 0 && <div className="timeline-vacio">Sin movimientos registrados.</div>}
+              {[...ficha.historial_estados].reverse().map((h, i) => {
+                const e = estadoInfo(h.estado);
+                return (
+                  <div key={i} className="timeline-item">
+                    <span className="timeline-bullet">●</span>
+                    <div>
+                      <strong>{formatearFechaDate(h.fecha)}</strong>
+                      {' — '}
+                      <span className="timeline-estado">{e.label}</span>
+                      {h.nota ? ` · ${h.nota}` : ''}
+                      <span className="timeline-usuario"> · {h.usuario}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <p className="ficha-pie">
+            Alta en el sistema: {formatearFechaHora(ficha.creado_en)} · Actualizado: {formatearFechaHora(ficha.actualizado_en)} · ID interno: {ficha.id}
+          </p>
         </>
       )}
     </div>

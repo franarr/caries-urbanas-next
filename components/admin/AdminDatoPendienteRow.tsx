@@ -14,6 +14,8 @@ interface AdminDatoPendienteRowProps {
   accionAbierta?: Accion | null;
   onAbrir?: (accion: Accion) => void;
   onCerrar?: () => void;
+  /** "+": ir a cargar el dato (edición enfocada en el campo, o la pestaña de titulares). Sin esto no se muestra el botón. */
+  onCompletar?: () => void;
   onMarcar: (campo: CampoPendiente, dto: MarcarDatoPendienteDto) => Promise<unknown>;
 }
 
@@ -22,7 +24,7 @@ const ESTADO_DATO_LABEL: Record<string, string> = {
   inexistente: 'No existe',
 };
 
-export function AdminDatoPendienteRow({ campo, label, dato, puedeEscribir, accionAbierta = null, onAbrir, onCerrar, onMarcar }: AdminDatoPendienteRowProps) {
+export function AdminDatoPendienteRow({ campo, label, dato, puedeEscribir, accionAbierta = null, onAbrir, onCerrar, onCompletar, onMarcar }: AdminDatoPendienteRowProps) {
   const [nota, setNota] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,11 @@ export function AdminDatoPendienteRow({ campo, label, dato, puedeEscribir, accio
         <span className="dato-row-label">{label}</span>
         {puedeEscribir && !abierta && (
           <div className="fila-acciones">
+            {onCompletar && (
+              <button type="button" className="btn-outline btn-icono" onClick={onCompletar} aria-label={`Cargar ${label}`} title={`Cargar ${label}`}>
+                +
+              </button>
+            )}
             <button type="button" className="btn-outline" onClick={() => onAbrir?.('no_aplica')}>
               No aplica
             </button>

@@ -45,7 +45,7 @@ import {
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
 import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
-import { AdminCrudModal, type CrudResultado } from '@/components/admin/AdminCrudModal';
+import { AdminCrudModal, type CampoFoco, type CrudResultado } from '@/components/admin/AdminCrudModal';
 import { AdminEstadoModal } from '@/components/admin/AdminEstadoModal';
 import { keyFicha, parseCasoParam, parseTabParam, urlAdmin, type TabFicha } from '@/lib/admin-nav';
 import { FILTROS_INICIALES, aplicarFiltros, type FiltrosListado } from '@/lib/filtros-listado';
@@ -53,7 +53,7 @@ import { FILTROS_INICIALES, aplicarFiltros, type FiltrosListado } from '@/lib/fi
 type Modal =
   | { tipo: 'ninguno' }
   | { tipo: 'alta' }
-  | { tipo: 'editar'; ficha: FichaCompleta }
+  | { tipo: 'editar'; ficha: FichaCompleta; foco?: CampoFoco }
   | { tipo: 'estado'; ficha: FichaCompleta };
 
 type Toast = { texto: string; error?: boolean; onDeshacer?: () => void };
@@ -93,6 +93,8 @@ function AdminPanel() {
   const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
   const [toast, setToast] = useState<Toast | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  // "+" de titulares en Datos pendientes: al llegar a Titularidad se abre "Agregar titular". Cualquier cambio manual de pestaña lo apaga.
+  const [agregarTitularAlAbrir, setAgregarTitularAlAbrir] = useState(false);
 
   // Toast auto-cierre
   useEffect(() => {
@@ -364,7 +366,20 @@ function AdminPanel() {
 
   // `replace`: cambiar de pestaña no llena el historial.
   const handleTab = (nueva: TabFicha) => {
+    setAgregarTitularAlAbrir(false);
     router.replace(urlAdmin({ caso: casoId, tab: nueva }), { scroll: false });
+  };
+
+  // "+" de un dato pendiente: padrón y partida abren la edición en ese campo; dirección también; titulares va a su pestaña.
+  const handleCompletarDato = (campo: CampoPendiente) => {
+    if (campo === 'titulares') {
+      setAgregarTitularAlAbrir(true);
+      router.replace(urlAdmin({ caso: casoId, tab: 'titularidad' }), { scroll: false });
+      return;
+    }
+    if (!fichaQuery.data) return;
+    setModalError(null);
+    setModal({ tipo: 'editar', ficha: fichaQuery.data, foco: campo === 'padron' ? 'padrones' : campo === 'partida' ? 'partidas' : 'direccion' });
   };
 
   const handleFiltros = (parche: Partial<FiltrosListado>) => setFiltros((prev) => aplicarFiltros(prev, parche));
@@ -434,6 +449,8 @@ function AdminPanel() {
               onCambiarEstado={() => fichaQuery.data && setModal({ tipo: 'estado', ficha: fichaQuery.data })}
               onReintentar={() => fichaQuery.refetch()}
               onMarcarDato={(id, campo, dto) => mutDatoPendiente.mutateAsync({ id, campo, dto })}
+              onCompletarDato={handleCompletarDato}
+              agregarTitularAlAbrir={agregarTitularAlAbrir}
               proyectosCatalogo={proyectosCatalogo}
               onVincularProyecto={(proyectoId) => mutVincularProyecto.mutateAsync({ proyectoId })}
               onDesvincularProyecto={(proyectoId) => mutDesvincularProyecto.mutate({ proyectoId })}
@@ -467,6 +484,7 @@ function AdminPanel() {
           key={modal.tipo === 'editar' ? `edit-${modal.ficha.id}` : 'add'}
           mode={modal.tipo === 'alta' ? 'add' : 'edit'}
           initialData={modal.tipo === 'editar' ? modal.ficha : undefined}
+          focoInicial={modal.tipo === 'editar' ? modal.foco : undefined}
           catalogos={catalogos}
           guardando={mutCrear.isPending || mutEditar.isPending}
           saveError={modalError}

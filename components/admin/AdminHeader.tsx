@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { clearSession, esDemo, useUsuarioSesion } from '@/lib/api-admin';
+import { clearSession, useUsuarioSesion } from '@/lib/api-admin';
 
 interface AdminHeaderProps {
   activeSection: 'panel' | 'denuncias';
@@ -27,7 +27,6 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
       <div className="header-left">
         <span className="header-brand">Caries Urbanas</span>
         <span className="header-tag">Admin</span>
-        {esDemo() && <span className="header-tag header-tag-demo">Modo demo</span>}
         <nav className="header-nav">
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel

@@ -37,6 +37,8 @@ export interface AccionesTitularidad {
 }
 
 interface AdminTitularidadPanelProps {
+  /** Abre "Agregar titular" apenas se monta (viene del "+" de Datos pendientes). Solo se lee al montar. */
+  abrirAgregarAlMontar?: boolean;
   titulares: Titular[];
   contactos: Contacto[];
   calidad: TitularidadCalidad[] | undefined;
@@ -53,8 +55,8 @@ type ModalState =
   | { tipo: 'borrarContacto'; contactoId: number };
 
 /** Solo se monta para admin/tecnico, con las claves de titularidad presentes en la ficha (§8.3). */
-export function AdminTitularidadPanel({ titulares, contactos, calidad, acciones }: AdminTitularidadPanelProps) {
-  const [modal, setModal] = useState<ModalState>({ tipo: 'ninguno' });
+export function AdminTitularidadPanel({ abrirAgregarAlMontar = false, titulares, contactos, calidad, acciones }: AdminTitularidadPanelProps) {
+  const [modal, setModal] = useState<ModalState>(abrirAgregarAlMontar ? { tipo: 'agregar' } : { tipo: 'ninguno' });
   const cerrar = () => setModal({ tipo: 'ninguno' });
 
   const grupos = agruparPorFuente(titulares);
@@ -63,16 +65,13 @@ export function AdminTitularidadPanel({ titulares, contactos, calidad, acciones 
 
   return (
     <div className="case-card">
-      <div className="tit-header">
-        <span className="card-heading">Titularidad</span>
-        <span className="tit-audit">Acceso auditado · Ley 25.326</span>
-      </div>
-
-      <div className="panel-actions">
+      <div className="seccion-head">
+        <span className="seccion-titulo">Titularidad</span>
         <button type="button" className="btn-outline" onClick={() => setModal({ tipo: 'agregar' })}>
           Agregar titular
         </button>
       </div>
+      <span className="tit-audit">Acceso auditado · Ley 25.326</span>
 
       {grupos.length === 0 && <div className="tit-empty">Sin titulares registrados para este inmueble.</div>}
 
@@ -123,8 +122,8 @@ export function AdminTitularidadPanel({ titulares, contactos, calidad, acciones 
       })}
 
       <div className="tit-contactos">
-        <div className="tit-contactos-head">
-          <span className="card-heading">Contactos ({contactos.length})</span>
+        <div className="seccion-head">
+          <span className="seccion-titulo">Contactos ({contactos.length})</span>
           <button type="button" className="btn-outline" onClick={() => setModal({ tipo: 'contacto', contactoId: null })}>
             Agregar contacto
           </button>
