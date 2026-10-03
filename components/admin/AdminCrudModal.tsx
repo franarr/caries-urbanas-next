@@ -5,8 +5,10 @@ import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-
 import { dentroDeSantaFe } from '@/lib/api-admin';
 import { detectarCambiosRelevamiento, validarChip } from '@/lib/relevamiento-form';
 import { formatearNroCaso } from '@/lib/ficha-vista';
+import { MAPBOX_TOKEN, direccionDelPunto } from '@/lib/geocodificacion';
 import { AdminModalShell } from './AdminModalShell';
 import { MapaSelectorPin, type Coordenada } from './MapaSelectorPin';
+import { DireccionAutocomplete } from './DireccionAutocomplete';
 
 /** Lo que el modal entrega al guardar. Solo lo que cambió respecto del inicial. */
 export interface CrudResultado {
@@ -126,6 +128,19 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
   const [geo, setGeo] = useState<Coordenada | null>(
     initialData?.lat != null && initialData?.lng != null ? { lat: initialData.lat, lng: initialData.lng } : null,
   );
+  // Dirección del punto marcado en el mapa (Mapbox). Se completa sola solo si el campo está vacío o
+  // si lo que tiene lo había puesto el mapa; si la escribió el usuario, queda como sugerencia.
+  const [direccionDelPin, setDireccionDelPin] = useState<string | null>(null);
+  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
+  const direccionAutoRef = useRef<string | null>(null);
+  // La respuesta llega después: se compara con lo que haya en el campo en ese momento.
+  const direccionActualRef = useRef(direccion);
+  useEffect(() => {
+    direccionActualRef.current = direccion;
+  }, [direccion]);
+  const inversaRef = useRef<AbortController | null>(null);
+  useEffect(() => () => inversaRef.current?.abort(), []);
+
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -145,6 +160,38 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     }, 80);
     return () => clearTimeout(t);
   }, [focoInicial]);
+
+  function cambiarDireccion(texto: string) {
+    setDireccion(texto);
+    setDireccionDelPin(null);
+  }
+
+  function pinDesdeMapa(c: Coordenada) {
+    setGeo(c);
+    setDireccionDelPin(null);
+    if (!MAPBOX_TOKEN) return;
+    inversaRef.current?.abort();
+    const ctrl = new AbortController();
+    inversaRef.current = ctrl;
+    setBuscandoDireccion(true);
+    direccionDelPunto(c.lat, c.lng, ctrl.signal)
+      .then((d) => {
+        if (!d || ctrl.signal.aborted) return;
+        const actual = direccionActualRef.current;
+        if (actual.trim() === '' || actual === direccionAutoRef.current) {
+          direccionAutoRef.current = d;
+          setDireccion(d);
+        } else if (actual.trim() !== d) {
+          setDireccionDelPin(d);
+        }
+      })
+      .catch(() => {
+        // Sin dirección sugerida: el pin igual queda puesto y la dirección se escribe a mano.
+      })
+      .finally(() => {
+        if (inversaRef.current === ctrl) setBuscandoDireccion(false);
+      });
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -237,7 +284,12 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     >
       <div className="crud-form">
         <Seccion titulo="Ubicación">
-          <MapaSelectorPin valor={geo} onChange={setGeo} alto={200} />
+          <MapaSelectorPin
+            valor={geo}
+            onChange={pinDesdeMapa}
+            alto={200}
+            ayuda={MAPBOX_TOKEN ? 'Hacé click en el mapa o buscá la dirección más abajo.' : undefined}
+          />
           {!alta && initialData && (
             <>
               <div className="data-pairs">
@@ -282,14 +334,35 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
 
           <div className="form-field">
             <label className="form-label" htmlFor="crud-direccion">Dirección</label>
-            <input
+            <DireccionAutocomplete
               id="crud-direccion"
-              type="text"
-              className="form-input"
               placeholder="Ej: San Martín 1234"
               value={direccion}
-              onChange={(e) => setDireccion(e.target.value)}
+              onChange={cambiarDireccion}
+              onSelect={(s) => {
+                inversaRef.current?.abort();
+                setBuscandoDireccion(false);
+                direccionAutoRef.current = s.direccion;
+                setGeo({ lat: s.lat, lng: s.lng });
+              }}
             />
+            {buscandoDireccion && <p className="nota-campo">Buscando la dirección del punto…</p>}
+            {direccionDelPin && (
+              <p className="nota-campo dir-sugerida">
+                Dirección del pin: <strong>{direccionDelPin}</strong>
+                <button
+                  type="button"
+                  className="link-accion dir-sugerida-usar"
+                  onClick={() => {
+                    direccionAutoRef.current = direccionDelPin;
+                    setDireccion(direccionDelPin);
+                    setDireccionDelPin(null);
+                  }}
+                >
+                  Usar esta
+                </button>
+              </p>
+            )}
           </div>
 
           <div className="form-field">
