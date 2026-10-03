@@ -15,6 +15,8 @@ interface MapaSelectorPinProps {
   valor: Coordenada | null;
   onChange: (c: Coordenada) => void;
   alto?: number;
+  /** Texto mientras no hay pin. */
+  ayuda?: string;
 }
 
 const CENTRO_SANTA_FE: [number, number] = [-60.7, -31.635];
@@ -23,10 +25,11 @@ const CENTRO_SANTA_FE: [number, number] = [-60.7, -31.635];
  * Mini-mapa donde un click coloca el pin (y se puede arrastrar). Es la
  * fuente de `lat`/`lng` del alta (§8.4) y de la corrección de pin (§8.6).
  */
-export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPinProps) {
+export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé click en el mapa para ubicar el inmueble.' }: MapaSelectorPinProps) {
   const contRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
+  const colocarRef = useRef<((lngLat: maplibregl.LngLat) => void) | null>(null);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -72,6 +75,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
       }
     };
 
+    colocarRef.current = colocar;
     if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
 
     map.on('load', () => {
@@ -91,6 +95,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
     return () => {
       clearTimeout(t);
       markerRef.current = null;
+      colocarRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -98,13 +103,15 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Si el valor cambia desde afuera (p. ej. reset), mover el marcador.
+  // Si el valor cambia desde afuera (una dirección elegida en el buscador, un reset), poner el
+  // marcador ahí y llevar el mapa. Los cambios que vienen del propio mapa ya coinciden con el marcador.
   useEffect(() => {
-    if (!valor || !markerRef.current) return;
-    const actual = markerRef.current.getLngLat();
-    if (Math.abs(actual.lat - valor.lat) > 1e-9 || Math.abs(actual.lng - valor.lng) > 1e-9) {
-      markerRef.current.setLngLat([valor.lng, valor.lat]);
-    }
+    const map = mapRef.current;
+    if (!valor || !map || !colocarRef.current) return;
+    const actual = markerRef.current?.getLngLat();
+    if (actual && Math.abs(actual.lat - valor.lat) <= 1e-9 && Math.abs(actual.lng - valor.lng) <= 1e-9) return;
+    colocarRef.current(new maplibregl.LngLat(valor.lng, valor.lat));
+    map.easeTo({ center: [valor.lng, valor.lat], zoom: Math.max(map.getZoom(), 16) });
   }, [valor]);
 
   return (
@@ -120,7 +127,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220 }: MapaSelectorPin
             <span>Lng: {valor.lng.toFixed(6)}</span>
           </>
         ) : (
-          <span>Hacé click en el mapa para ubicar el inmueble.</span>
+          <span>{ayuda}</span>
         )}
       </div>
     </div>

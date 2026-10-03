@@ -3375,3 +3375,89 @@ input[type="checkbox"] {
     padding: var(--sp-3);
   }
 }
+
+/* ---------- DIRECCIÓN CON SUGERENCIAS (Mapbox) ---------- */
+.dir-autocomplete {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.dir-autocomplete .form-input {
+  padding-right: calc(var(--sp-3) + 20px);
+}
+
+.dir-autocomplete-spinner {
+  position: absolute;
+  right: var(--sp-3);
+  top: 50%;
+  margin-top: -8px;
+  color: var(--text-muted);
+  animation: dir-giro 0.8s linear infinite;
+}
+
+@keyframes dir-giro {
+  to { transform: rotate(360deg); }
+}
+
+.dir-autocomplete-lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--sp-1) 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-field);
+  box-shadow: var(--shadow-lg);
+}
+
+.dir-autocomplete-opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.dir-autocomplete-opcion svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.dir-autocomplete-opcion[aria-selected='true'] {
+  background: var(--surface-hover);
+}
+
+.dir-autocomplete-principal {
+  display: block;
+  font-size: var(--fs-2);
+  color: var(--text);
+}
+
+.dir-autocomplete-detalle {
+  display: block;
+  font-size: var(--fs-1);
+  color: var(--text-muted);
+}
+
+.dir-sugerida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.dir-sugerida-usar {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
