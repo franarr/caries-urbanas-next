@@ -693,7 +693,9 @@ usuario.
 ### 8.9 `GET /api/admin/denuncias` — moderación
 
 Params: `pagina`, `tamanio`, `estado` (`pendiente` | `en_curso` |
-`resuelta`). Cualquier rol autenticado.
+`resuelta`) y `relevamiento_id` (solo las denuncias asociadas a esa carie;
+sirve para la pestaña de antecedentes de la ficha, se combina con `estado`).
+Cualquier rol autenticado.
 
 ```json
 {
@@ -928,6 +930,72 @@ Vaciar el `nombre` de un contacto sin titular → `400`. DELETE lo borra de
 verdad (queda registrado en `acceso_log`). Contacto de otra carie o
 inexistente → `404`.
 
+### 8.16 Deudas de una carie
+
+#### `GET /api/admin/relevamientos/:id/deudas`
+
+Rol `admin` o `tecnico` (`lectura` → `403`). **Auditado**: cada llamada deja
+una fila en `acceso_log` (`accion = 'deudas'`). Pedilo cuando se abre la
+sección de deudas, no al cargar la ficha. Relevamiento inexistente → `404`.
+
+```json
+{
+  "municipal": [{
+    "padron": "0123456789", "fecha": "2026-02-01",
+    "tgi_mensual": 15230.5, "total_tgi": 182766, "sobretasa_baldio": true,
+    "multa_31bis": null, "deuda_vallas": null, "exento": false
+  }],
+  "titulos_ejecutivos": [
+    { "padron": "0123456789", "numero": "4521", "anio": 2024, "referencia": null }
+  ],
+  "provincial": [{
+    "partida": "0825000000000001", "fecha": "2026-02-01",
+    "deuda_api": 98000, "valuacion": null, "exento": false
+  }]
+}
+```
+
+- Municipal y títulos cuelgan de los **padrones** de la carie; provincial de
+  sus **partidas**. No hay relación entre ambos mundos (decisión del equipo).
+- Montos como número (pueden ser `null`). `exento: true` no es "deuda 0":
+  mostralo como "Exento".
+- Listas vacías = no hay dato cargado (el histórico fiscal es ralo).
+- Estos datos **no existen en ningún endpoint público** y no hay que
+  guardarlos en `localStorage`.
+
+### 8.17 Visitas
+
+Leer: cualquier rol. Escribir: `admin` o `tecnico`. Las `notas` son internas
+(nunca salen por `/api/public/*`).
+
+#### `GET /api/admin/relevamientos/:id/visitas`
+
+Array, más reciente primero. Las dadas de baja no aparecen.
+
+```json
+[{
+  "id": 5, "relevamiento_id": 42, "tipo": "realizada",
+  "fecha": "2026-09-30", "notas": "Pasto alto.",
+  "usuario": "Solange", "creado_en": "2026-10-01T12:00:00.000Z"
+}]
+```
+
+#### `POST /api/admin/relevamientos/:id/visitas`
+
+`{ "tipo": "realizada", "fecha": "2026-09-30", "notas": "…" }`. Solo `tipo` es
+obligatorio (`coordinada` | `realizada` | `no_realizada`); `fecha` formato
+`AAAA-MM-DD`. El autor es el usuario del token. Devuelve la visita (`201`).
+
+#### `PATCH /api/admin/visitas/:id`
+
+Mismos campos, opcionales; body vacío → `400`. Devuelve la visita.
+
+#### `DELETE /api/admin/visitas/:id`
+
+**Baja lógica**: `204` sin cuerpo; la visita desaparece del listado pero la
+fila se conserva (puede tener fotos o eventos asociados). Una visita ya dada
+de baja o inexistente → `404`.
+
 ---
 
 ## 9. Valores válidos
@@ -973,7 +1041,7 @@ No diseñes contra esto sin avisarme; cuando haga falta lo priorizamos.
 | Subida de fotos (`POST /admin/media/presign`) | Bloqueado: el bucket S3 privado no existe todavía |
 | Ficha PDF (`GET /admin/relevamientos/:id/ficha.pdf`) | Pendiente. Hay un ejemplo del formato esperado |
 | Street View (`GET /admin/streetview/check`) | Falta la API key de Google |
-| CRUD de visitas y eventos | Las tablas existen, los endpoints no. (Los "expedientes" del panel son los proyectos de ordenanza, §8.13) |
+| CRUD de eventos | La tabla existe, los endpoints no. (Los "expedientes" del panel son los proyectos de ordenanza, §8.13) |
 | Ordenar el listado por columna | Hoy el orden es fijo |
 | Refresh token | No hay. El JWT vence a las 8 h y se vuelve a loguear |
 | Módulo del procedimiento legal (notificaciones, plazos, sanciones) | **Diseñado, no implementado**: depende de que se apruebe la ordenanza |
