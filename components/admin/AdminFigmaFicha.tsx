@@ -18,7 +18,10 @@ import {
   type ProyectoCatalogo,
 } from '@/lib/api-admin';
 import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
+import { AdminDeudasPanel } from './AdminDeudasPanel';
+import { AdminDenunciasCarie } from './AdminDenunciasCarie';
 import { AdminExpedientesPanel } from './AdminExpedientesPanel';
+import { AdminVisitasPanel } from './AdminVisitasPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
 import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
 import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
@@ -70,7 +73,13 @@ const PATRIMONIO_LABEL: Record<string, string> = {
 
 const GEO_FUENTE_LABEL: Record<string, string> = { tablero: 'Tablero (importación)', manual: 'Manual (panel)', direccion: 'Geocodificado por dirección' };
 
-const TITULO_TAB: Record<TabFicha, string> = { datos: 'Datos del lote', titularidad: 'Titularidad', expedientes: 'Expedientes' };
+const TITULO_TAB: Record<TabFicha, string> = {
+  datos: 'Datos del lote',
+  titularidad: 'Titularidad',
+  deudas: 'Deudas',
+  expedientes: 'Antecedentes edilicios (expediente / año)',
+  visitas: 'Visitas',
+};
 
 export function AdminFigmaFicha({
   resumen,
@@ -235,7 +244,8 @@ export function AdminFigmaFicha({
       {ficha && (
         <>
           <div className="ficha-tabs">
-            {TABS_FICHA.map((tab) => (
+            {/* Deudas es auditado y `lectura` recibe 403: esa pestaña no se ofrece. */}
+            {TABS_FICHA.filter((tab) => tab !== 'deudas' || puedeEscribir).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -375,7 +385,12 @@ export function AdminFigmaFicha({
               </div>
             ))}
 
+          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} />}
+
+          {activeTab === 'visitas' && <AdminVisitasPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} />}
+
           {activeTab === 'expedientes' && (
+            <>
             <AdminExpedientesPanel
               proyectos={ficha.proyectos}
               catalogo={proyectosCatalogo}
@@ -388,6 +403,8 @@ export function AdminFigmaFicha({
               creando={creandoProyecto}
               editando={editandoProyecto}
             />
+            <AdminDenunciasCarie relevamientoId={ficha.id} puedeVerContacto={puedeEscribir} />
+            </>
           )}
 
           {/* Cronología real: historial de estados */}

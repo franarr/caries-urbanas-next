@@ -101,6 +101,7 @@ export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Pro
     throw new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle], titularId);
   }
 
+  if (respuesta.status === 204) return undefined as T;
   return respuesta.json() as Promise<T>;
 }
 
@@ -691,6 +692,8 @@ export interface DenunciasParams {
   pagina?: number;
   tamanio?: number;
   estado?: EstadoDenuncia;
+  /** Solo las denuncias asociadas a esa carie (pestaña de antecedentes, §8.9). */
+  relevamiento_id?: number;
 }
 
 /** Cualquier rol autenticado. Ordenadas por fecha descendente (§8.9). */
@@ -701,6 +704,7 @@ export async function fetchDenuncias(params: DenunciasParams = {}): Promise<Denu
   if (params.pagina) query.set('pagina', String(params.pagina));
   if (params.tamanio) query.set('tamanio', String(params.tamanio));
   if (params.estado) query.set('estado', params.estado);
+  if (params.relevamiento_id) query.set('relevamiento_id', String(params.relevamiento_id));
   const qs = query.toString();
   return apiAdmin<DenunciasResponse>(`/admin/denuncias${qs ? `?${qs}` : ''}`);
 }
@@ -758,6 +762,103 @@ export interface ContactoDenuncia {
 export function fetchContactoDenuncia(id: number): Promise<ContactoDenuncia> {
   if (esDemo()) return contactoDenunciaDemo(id);
   return apiAdmin<ContactoDenuncia>(`/admin/denuncias/${id}/contacto`);
+}
+
+// ─── Deudas de una carie (§8.16) ─────────────────────────
+export interface DeudaMunicipal {
+  padron: string;
+  fecha: string | null;
+  tgi_mensual: number | null;
+  total_tgi: number | null;
+  sobretasa_baldio: boolean;
+  multa_31bis: number | null;
+  deuda_vallas: number | null;
+  exento: boolean;
+}
+
+export interface TituloEjecutivo {
+  padron: string;
+  numero: string;
+  anio: number | null;
+  referencia: string | null;
+}
+
+export interface DeudaProvincial {
+  partida: string;
+  fecha: string | null;
+  deuda_api: number | null;
+  valuacion: number | null;
+  exento: boolean;
+}
+
+export interface DeudasCarie {
+  municipal: DeudaMunicipal[];
+  titulos_ejecutivos: TituloEjecutivo[];
+  provincial: DeudaProvincial[];
+}
+
+/**
+ * Rol admin o tecnico (`lectura` → 403). Auditado: pedir solo al abrir la
+ * pestaña de deudas, no al cargar la ficha; no guardar en localStorage.
+ */
+export function fetchDeudasCarie(relevamientoId: number): Promise<DeudasCarie> {
+  return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas`);
+}
+
+/** Montos como número (pueden ser `null`); `—` si falta. */
+export function formatearMonto(valor: number | null | undefined): string {
+  if (valor == null) return '—';
+  return valor.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 });
+}
+
+// ─── Visitas (§8.17) ─────────────────────────────────────
+export type TipoVisita = 'coordinada' | 'realizada' | 'no_realizada';
+
+export const TIPOS_VISITA: { valor: TipoVisita; label: string }[] = [
+  { valor: 'coordinada', label: 'Coordinada' },
+  { valor: 'realizada', label: 'Realizada' },
+  { valor: 'no_realizada', label: 'No realizada' },
+];
+
+export function tipoVisitaLabel(tipo: string): string {
+  return TIPOS_VISITA.find((t) => t.valor === tipo)?.label ?? tipo;
+}
+
+export interface Visita {
+  id: number;
+  relevamiento_id: number;
+  tipo: TipoVisita;
+  /** DATE `AAAA-MM-DD`; formatear con `formatearFechaDate`. */
+  fecha: string | null;
+  notas: string | null;
+  usuario: string | null;
+  creado_en: string;
+}
+
+export interface CrearEditarVisitaDto {
+  tipo?: TipoVisita;
+  fecha?: string | null;
+  notas?: string | null;
+}
+
+/** Cualquier rol. Más reciente primero; las dadas de baja no aparecen. */
+export function fetchVisitasCarie(relevamientoId: number): Promise<Visita[]> {
+  return apiAdmin<Visita[]>(`/admin/relevamientos/${relevamientoId}/visitas`);
+}
+
+/** Rol admin o tecnico. Solo `tipo` es obligatorio. */
+export function crearVisita(relevamientoId: number, dto: CrearEditarVisitaDto & { tipo: TipoVisita }): Promise<Visita> {
+  return apiAdmin<Visita>(`/admin/relevamientos/${relevamientoId}/visitas`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/** Rol admin o tecnico. Campos opcionales; body vacío → 400. */
+export function editarVisita(id: number, dto: CrearEditarVisitaDto): Promise<Visita> {
+  return apiAdmin<Visita>(`/admin/visitas/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+/** Baja lógica (204 sin cuerpo). */
+export function borrarVisita(id: number): Promise<void> {
+  return apiAdmin<void>(`/admin/visitas/${id}`, { method: 'DELETE' });
 }
 
 // ─── Utilidades de presentación ─────────────────────────

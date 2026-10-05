@@ -33,10 +33,12 @@ describe('parseCasoParam', () => {
 });
 
 describe('parseTabParam', () => {
-  it('reconoce las tres pestañas', () => {
+  it('reconoce todas las pestañas', () => {
     expect(parseTabParam('datos')).toBe('datos');
     expect(parseTabParam('titularidad')).toBe('titularidad');
     expect(parseTabParam('expedientes')).toBe('expedientes');
+    expect(parseTabParam('deudas')).toBe('deudas');
+    expect(parseTabParam('visitas')).toBe('visitas');
   });
 
   it('una pestaña ausente o desconocida cae en `datos`', () => {

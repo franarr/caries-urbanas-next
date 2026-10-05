@@ -6,9 +6,10 @@
  * Sin React ni fetch: es lo que se testea en `admin-nav.test.ts`.
  */
 
-export type TabFicha = 'datos' | 'titularidad' | 'expedientes';
+/** `expedientes` es la pestaña "Antecedentes edilicios": se mantiene la clave para no romper enlaces. */
+export type TabFicha = 'datos' | 'titularidad' | 'deudas' | 'expedientes' | 'visitas';
 
-export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'expedientes'];
+export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas', 'expedientes', 'visitas'];
 
 /** Clave del cache de la ficha completa (lectura auditada, §2.3 del contrato). */
 export const keyFicha = (id: number) => ['admin-ficha', id] as const;
