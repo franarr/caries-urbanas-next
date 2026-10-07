@@ -29,6 +29,7 @@
   --tipo-carie: #1f2937;
   --tipo-vacancia: #64748b;
   --tipo-patrimonio: #0f766e;
+  --tipo-baja: #9ca3af; /* bajas en el mapa: gris tenue */
 
   /* ----- Ámbar: solo "falta un dato" o "revisar" ----- */
   --warn: #b45309;
@@ -339,6 +340,7 @@ body {
   border: 2px solid var(--tipo-patrimonio);
   box-sizing: border-box;
 }
+.dot-baja { background: var(--tipo-baja); }
 .dot-warn { background: var(--warn); }
 .dot-estado { background: var(--text-muted); }
 

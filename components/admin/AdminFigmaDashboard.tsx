@@ -201,12 +201,17 @@ export function AdminFigmaDashboard({
             <span className="legend-item" title="Marca: el punto conserva el color de su tipo y suma un aro">
               <span className="legend-dot dot-patrimonio-aro" /> Patrimonio ({totalPatrimonio})
             </span>
+            {soloBajas && (
+              <span className="legend-item">
+                <span className="legend-dot dot-baja" /> Bajas ({filtered.length})
+              </span>
+            )}
           </div>
         </div>
 
         <div className="map-container-wrap">
           <AdminFigmaMap
-            items={filtered.filter((i) => i.estado_registro !== 'eliminada')}
+            items={filtered}
             onSelectCase={onSelectCase}
           />
           {/* Mobile: botón flotante para agregar, sobre la cajonera cerrada y oculto al abrirla. En desktop el alta está en la barra. */}

@@ -25,6 +25,7 @@ const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
 
 /** Pastilla aparte para la marca de patrimonio: acompaña al tipo, no lo reemplaza. */
 const PASTILLA_PATRIMONIAL = '<span class="pill pill-tipo-patrimonio">Patrimonial</span>';
+const PASTILLA_BAJA = '<span class="pill">Baja</span>';
 
 /** GeoJSON de los puntos. `tv` (tipo) y `pat` (marca de patrimonio) viajan como propiedades: la capa y los popups las usan sin recalcular. */
 function featuresDe(items: RelevamientoResumen[]) {
@@ -43,6 +44,7 @@ function featuresDe(items: RelevamientoResumen[]) {
           distrito: i.distrito || '',
           tv: tipoVisual(i.tipo),
           pat: Boolean(i.patrimonio),
+          baja: i.estado_registro === 'eliminada',
           estado: i.estado_registro || 'carga',
         },
       })),
@@ -61,6 +63,7 @@ function htmlTooltip(p: Record<string, unknown>): string {
         <span class="hover-id">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
         <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
         ${p.pat ? PASTILLA_PATRIMONIAL : ''}
+        ${p.baja ? PASTILLA_BAJA : ''}
       </div>
       <div class="hover-address">${escapeHtml(p.direccion)}</div>
     </div>`;
@@ -76,6 +79,7 @@ function htmlPopup(p: Record<string, unknown>, idBoton: string): string {
         <span class="map-popup-nro">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
         <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
         ${p.pat ? PASTILLA_PATRIMONIAL : ''}
+        ${p.baja ? PASTILLA_BAJA : ''}
       </div>
       <div class="map-popup-address">${escapeHtml(p.direccion)}</div>
       <div class="map-popup-meta">${escapeHtml(estado)}${distrito}</div>
@@ -124,16 +128,20 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
       map.addSource('figma-points', { type: 'geojson', data: featuresDe(itemsRef.current) });
 
       // Un punto chico del color de su tipo. Si es patrimonial, lleva un aro del color de patrimonio y conserva
-      // el color base. Borde blanco fino el resto (MapLibre no acepta var(): ver lib/admin-tokens)
+      // el color base. Las bajas (vista "Ver bajas") van en gris tenue. Borde blanco fino el resto
+      // (MapLibre no acepta var(): ver lib/admin-tokens)
       map.addLayer({
         id: 'figma-points-dot',
         type: 'circle',
         source: 'figma-points',
         paint: {
-          'circle-radius': ['case', ['get', 'pat'], 4, 3.5],
-          'circle-color': ['match', ['get', 'tv'], 'vacancia', colorTipo('vacancia'), colorTipo('carie')],
-          'circle-stroke-width': ['case', ['get', 'pat'], 2, 1],
-          'circle-stroke-color': ['case', ['get', 'pat'], colorTipo('patrimonio'), TOKENS['--surface']],
+          'circle-radius': ['case', ['get', 'baja'], 3.5, ['get', 'pat'], 4, 3.5],
+          'circle-color': ['case', ['get', 'baja'], colorTipo('baja'), ['match', ['get', 'tv'], 'vacancia', colorTipo('vacancia'), colorTipo('carie')]],
+          'circle-stroke-width': ['case', ['get', 'baja'], 1, ['get', 'pat'], 2, 1],
+          'circle-stroke-color': ['case', ['get', 'baja'], TOKENS['--surface'], ['get', 'pat'], colorTipo('patrimonio'), TOKENS['--surface']],
+          // Las bajas se ven, pero tenues: no compiten con los casos vivos.
+          'circle-opacity': ['case', ['get', 'baja'], 0.55, 1],
+          'circle-stroke-opacity': ['case', ['get', 'baja'], 0.55, 1],
         },
       });
 

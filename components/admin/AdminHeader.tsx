@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { clearSession, puedeEscribir, useUsuarioSesion } from '@/lib/api-admin';
 
 interface AdminHeaderProps {
+  /** `denuncias` sigue existiendo como página, pero sin link en el menú hasta que se vincule con los reclamos oficiales. */
   activeSection: 'panel' | 'denuncias' | 'contactos';
   /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
@@ -57,9 +58,6 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel
           </Link>
-          <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
-            Denuncias
-          </Link>
           {verContactos && (
             <Link href="/admin/contactos" className={`header-nav-link ${activeSection === 'contactos' ? 'active' : ''}`}>
               Contactos
@@ -97,9 +95,6 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
         <nav id="menu-movil" className="header-menu-panel" aria-label="Menú">
           <Link href="/admin" className={`header-menu-link ${activeSection === 'panel' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
             Panel
-          </Link>
-          <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
-            Denuncias
           </Link>
           {verContactos && (
             <Link href="/admin/contactos" className={`header-menu-link ${activeSection === 'contactos' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>

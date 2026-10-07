@@ -5,7 +5,7 @@ import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-
 import { dentroDeSantaFe } from '@/lib/api-admin';
 import { detectarCambiosRelevamiento, territorioInicial, validarChip } from '@/lib/relevamiento-form';
 import { formatearNroCaso } from '@/lib/ficha-vista';
-import { MAPBOX_TOKEN, direccionDelPunto } from '@/lib/geocodificacion';
+import { MAPBOX_TOKEN, direccionDelPunto, textoAyudaUbicacion } from '@/lib/geocodificacion';
 import { AdminModalShell } from './AdminModalShell';
 import { MapaSelectorPin, type Coordenada } from './MapaSelectorPin';
 import { DireccionAutocomplete } from './DireccionAutocomplete';
@@ -304,7 +304,7 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
             valor={geo}
             onChange={pinDesdeMapa}
             alto={200}
-            ayuda={MAPBOX_TOKEN ? 'Hacé click en el mapa o buscá la dirección más abajo.' : undefined}
+            ayuda={textoAyudaUbicacion(Boolean(MAPBOX_TOKEN))}
           />
           {!alta && initialData && (
             <>

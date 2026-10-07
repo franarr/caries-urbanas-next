@@ -9,6 +9,7 @@ export const TOKENS = {
   '--tipo-carie': '#1f2937',
   '--tipo-vacancia': '#64748b',
   '--tipo-patrimonio': '#0f766e',
+  '--tipo-baja': '#9ca3af',
   '--accent': '#B5451B',
   '--surface': '#ffffff',
   '--border': '#e5e7eb',
@@ -17,8 +18,8 @@ export const TOKENS = {
 /** Los tipos de inmueble son dos. Patrimonio no es un tipo: es una marca que puede tener cualquiera de los dos. */
 export type TipoInmueble = 'carie' | 'vacancia';
 
-/** Colores disponibles: los dos tipos y el de la marca de patrimonio (aro). */
-export type ColorTipo = TipoInmueble | 'patrimonio';
+/** Colores disponibles: los dos tipos, el de la marca de patrimonio (aro) y el gris tenue de las bajas. */
+export type ColorTipo = TipoInmueble | 'patrimonio' | 'baja';
 
 export function tipoVisual(tipo: string | null | undefined): TipoInmueble {
   return tipo === 'vacancia' ? 'vacancia' : 'carie';

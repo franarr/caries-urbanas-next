@@ -18,6 +18,11 @@ describe('admin-tokens', () => {
     expect(tipoVisual(undefined)).toBe('carie');
   });
 
+  it('las bajas tienen un gris propio, distinto de los dos tipos', () => {
+    expect(colorTipo('baja')).not.toBe(colorTipo('carie'));
+    expect(colorTipo('baja')).not.toBe(colorTipo('vacancia'));
+  });
+
   it('el color de patrimonio sigue disponible para el aro', () => {
     expect(colorTipo('patrimonio')).toBe('#0f766e');
     expect(colorTipo('vacancia')).not.toBe(colorTipo('patrimonio'));
