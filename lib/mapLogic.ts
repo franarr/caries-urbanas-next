@@ -930,12 +930,15 @@ export function initMapApp() {
             if (!modal) return;
             modal.classList.remove('hidden');
             
+            // Sin el botón "Participar" (NEXT_PUBLIC_PARTICIPACION=0) ese paso no tiene a qué apuntar: se omite y se renumera.
             const steps = [
-                { el: '#fab-layers', text: '1. Aquí puedes cambiar el mapa base, encender los clusters y filtrar por Distrito.' },
-                { el: '#fab-participate', text: '2. ¡Sumate! Ayudanos a relevar información sobre caries urbanas en tu barrio.' },
-                { el: '#bottom-bar-container', text: '3. En este panel inferior verás las estadísticas generales y gráficos detallados del observatorio.' },
-                { el: '.quick-filters', text: '4. Filtra rápidamente por los estados de tratamiento de cada lote.' }
-            ];
+                { el: '#fab-layers', text: 'Aquí puedes cambiar el mapa base, encender los clusters y filtrar por Distrito.' },
+                { el: '#fab-participate', text: '¡Sumate! Ayudanos a relevar información sobre caries urbanas en tu barrio.' },
+                { el: '#bottom-bar-container', text: 'En este panel inferior verás las estadísticas generales y gráficos detallados del observatorio.' },
+                { el: '.quick-filters', text: 'Filtra rápidamente por los estados de tratamiento de cada lote.' }
+            ]
+                .filter((s) => document.querySelector(s.el))
+                .map((s, i) => ({ ...s, text: `${i + 1}. ${s.text}` }));
             
             let currentStep = -1;
             const startBtn = document.getElementById('tour-start');

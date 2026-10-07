@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { initMapApp } from '../lib/mapLogic';
+import { PARTICIPACION_ACTIVA } from '../lib/funcionalidades';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 export default function MapApp() {
@@ -71,7 +72,8 @@ export default function MapApp() {
                         </button>
                         <span className="fab-label">Info</span>
                     </div>
-                    {/* Participate */}
+                    {/* Participate (se apaga con NEXT_PUBLIC_PARTICIPACION=0) */}
+                    {PARTICIPACION_ACTIVA && (
                     <div className="fab-item">
                         <button className="fab" id="fab-participate" title="Participación Ciudadana">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -80,6 +82,7 @@ export default function MapApp() {
                         </button>
                         <span className="fab-label">Participar</span>
                     </div>
+                    )}
                     {/* Layers */}
                     <div className="fab-item">
                         <button className="fab" id="fab-layers" title="Capas">
@@ -334,6 +337,7 @@ export default function MapApp() {
             </div>
 
             {/* ========== MODAL: CITIZEN PARTICIPATION ========== */}
+            {PARTICIPACION_ACTIVA && (
             <div id="modal-participate" className="modal hidden">
                 <div className="modal-overlay"></div>
                 <div className="modal-card bottom-sheet">
@@ -391,6 +395,7 @@ export default function MapApp() {
                     </div>
                 </div>
             </div>
+            )}
 
             {/* ========== FEATURE DETAIL (TARJETA HORIZONTAL) ========== */}
             <div id="feature-detail" className="feature-detail hidden">
