@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ErrorApi, getToken, login, loginConGoogle, mensajeDeError } from '@/lib/api-admin';
@@ -69,6 +70,8 @@ export default function AdminLoginPage() {
       <div className="login-main">
         <div className="login-card">
           <div className="login-head">
+            {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
+            <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="login-logo" />
             <h1 className="login-title">Ingreso al Sistema</h1>
             <p className="login-subtitle">Caries Urbanas · Administración de relevamientos</p>
           </div>

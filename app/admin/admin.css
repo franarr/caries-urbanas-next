@@ -2659,6 +2659,14 @@ input[type="checkbox"] {
   margin-bottom: var(--sp-5);
 }
 
+.login-logo {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto var(--sp-4);
+}
+
 .login-title {
   font-family: var(--font-heading);
   font-size: var(--fs-4);
