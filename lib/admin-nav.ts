@@ -11,6 +11,16 @@ export type TabFicha = 'datos' | 'titularidad' | 'deudas' | 'expedientes' | 'vis
 
 export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas', 'expedientes', 'visitas', 'fotos'];
 
+/**
+ * Interruptor del link "Denuncias" del menú: solo se muestra si `NEXT_PUBLIC_MENU_DENUNCIAS` vale "1".
+ * La página `/admin/denuncias` existe siempre; esto solo decide si el menú la ofrece.
+ */
+export function menuDenunciasActivo(valor: string | null | undefined): boolean {
+  return valor === '1';
+}
+
+export const MENU_DENUNCIAS = menuDenunciasActivo(process.env.NEXT_PUBLIC_MENU_DENUNCIAS);
+
 /** Clave del cache de la ficha completa (lectura auditada, §2.3 del contrato). */
 export const keyFicha = (id: number) => ['admin-ficha', id] as const;
 

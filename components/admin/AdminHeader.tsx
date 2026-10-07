@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearSession, puedeEscribir, useUsuarioSesion } from '@/lib/api-admin';
+import { MENU_DENUNCIAS } from '@/lib/admin-nav';
 
 interface AdminHeaderProps {
-  /** `denuncias` sigue existiendo como página, pero sin link en el menú hasta que se vincule con los reclamos oficiales. */
+  /** El link "Denuncias" del menú solo aparece con `NEXT_PUBLIC_MENU_DENUNCIAS=1` (ver `.env.example`). */
   activeSection: 'panel' | 'denuncias' | 'contactos';
   /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
@@ -58,6 +59,11 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel
           </Link>
+          {MENU_DENUNCIAS && (
+            <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
+              Denuncias
+            </Link>
+          )}
           {verContactos && (
             <Link href="/admin/contactos" className={`header-nav-link ${activeSection === 'contactos' ? 'active' : ''}`}>
               Contactos
@@ -96,6 +102,11 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-menu-link ${activeSection === 'panel' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
             Panel
           </Link>
+          {MENU_DENUNCIAS && (
+            <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+              Denuncias
+            </Link>
+          )}
           {verContactos && (
             <Link href="/admin/contactos" className={`header-menu-link ${activeSection === 'contactos' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
               Contactos
