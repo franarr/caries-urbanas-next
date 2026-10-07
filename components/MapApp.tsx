@@ -150,20 +150,6 @@ export default function MapApp() {
                     <p className="modal-subtitle">Visualización del mapa</p>
 
                     <div className="layer-group">
-                        <h3 className="layer-group-title">Mapa Base</h3>
-                        <label className="layer-option">
-                            <input type="radio" name="base-map" value="vector" />
-                            <span className="radio-custom"></span>
-                            Vector Oscuro
-                        </label>
-                        <label className="layer-option">
-                            <input type="radio" name="base-map" value="satellite" defaultChecked />
-                            <span className="radio-custom"></span>
-                            Satelital (Predeterminado)
-                        </label>
-                    </div>
-
-                    <div className="layer-group">
                         <h3 className="layer-group-title">Capas de Datos</h3>
                         <label className="layer-option">
                             <input type="checkbox" id="layer-heatmap" />
@@ -187,6 +173,20 @@ export default function MapApp() {
                         <div id="district-checkboxes" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                             {/* JS fills this */}
                         </div>
+                    </div>
+
+                    <div className="layer-group">
+                        <h3 className="layer-group-title">Mapa Base</h3>
+                        <label className="layer-option">
+                            <input type="radio" name="base-map" value="vector" />
+                            <span className="radio-custom"></span>
+                            Vector Oscuro
+                        </label>
+                        <label className="layer-option">
+                            <input type="radio" name="base-map" value="satellite" defaultChecked />
+                            <span className="radio-custom"></span>
+                            Satelital (Predeterminado)
+                        </label>
                     </div>
                 </div>
             </div>
