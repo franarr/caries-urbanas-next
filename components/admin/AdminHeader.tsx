@@ -55,7 +55,8 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
     <header className="admin-header" ref={raiz}>
       <div className="header-left">
         {/* Desktop: el sello (48 px de alto, archivo a doble densidad). Mobile: la marca "CU". Ya vienen a su tamaño: sin optimizador. */}
-        <Image src="/brand/logo-header.png" alt="Caries Urbanas" width={78} height={48} unoptimized className="header-logo" />
+        {/* width/height del sello son los del archivo (155×96): el CSS fija el alto en 48 px y el ancho sale de la proporción (77,5 px). Con 78×48 Next avisa de que se modificó solo el ancho. */}
+        <Image src="/brand/logo-header.png" alt="Caries Urbanas" width={155} height={96} unoptimized className="header-logo" />
         <Image src="/brand/marca-cu.png" alt="Caries Urbanas" width={32} height={32} unoptimized className="header-marca" />
         <span className="header-tag">Admin</span>
         <nav className="header-nav" aria-label="Secciones">
