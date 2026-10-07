@@ -281,28 +281,28 @@ export default function MapApp() {
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                             </div>
                             <div className="stat-number" id="stat-total">0</div>
-                            <div className="stat-label">Lotes Relevados</div>
-                        </div>
-                        <div className="stat-card">
-                            <div className="stat-icon">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-                            </div>
-                            <div className="stat-number" id="stat-districts">0</div>
-                            <div className="stat-label">Distritos</div>
+                            <div className="stat-label">Relevamientos</div>
                         </div>
                         <div className="stat-card">
                             <div className="stat-icon">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                             </div>
-                            <div className="stat-number" id="stat-zones">0</div>
-                            <div className="stat-label">Zonas Inmob.</div>
+                            <div className="stat-number" id="stat-vacancias">0</div>
+                            <div className="stat-label">Vacancias</div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-icon">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18"/><path d="M5 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="M19 21V10"/><path d="M2 10l10-7 10 7"/></svg>
+                            </div>
+                            <div className="stat-number" id="stat-patrimoniales">0</div>
+                            <div className="stat-label">Patrimoniales</div>
                         </div>
                         <div className="stat-card stat-critical">
                             <div className="stat-icon">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                             </div>
                             <div className="stat-number" id="stat-critical" style={{ fontSize: '18px', paddingTop: '4px' }}>—</div>
-                            <div className="stat-label">Distrito Crítico</div>
+                            <div className="stat-label">Distrito con más casos</div>
                         </div>
                     </div>
 
@@ -414,10 +414,6 @@ export default function MapApp() {
                     <div className="detail-row">
                         <span className="detail-key">Zona Inmobiliaria</span>
                         <span className="detail-val" id="detail-zone">—</span>
-                    </div>
-                    <div className="detail-row">
-                        <span className="detail-key">ID Relevamiento</span>
-                        <span className="detail-val" id="detail-id">—</span>
                     </div>
                     <div className="detail-row">
                         <span className="detail-key">Manzana</span>

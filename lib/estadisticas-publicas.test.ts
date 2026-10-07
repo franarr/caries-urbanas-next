@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { textoActualizado, topZonasConOtras, ultimaActualizacion } from './estadisticas-publicas';
+import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras, ultimaActualizacion } from './estadisticas-publicas';
 
 describe('topZonasConOtras', () => {
   it('sin datos no hay barras', () => {
@@ -78,5 +78,36 @@ describe('ultimaActualizacion', () => {
   it('devuelve la fecha más reciente como Date', () => {
     const f = ultimaActualizacion([{ properties: { actualizado_en: '2026-01-01T00:00:00Z' } }, { properties: { actualizado_en: '2026-02-01T00:00:00Z' } }]);
     expect(f?.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+  });
+});
+
+describe('contarVacancias y contarPatrimoniales', () => {
+  const casos = [
+    { properties: { tipo: 'carie', patrimonio: false } },
+    { properties: { tipo: 'vacancia', patrimonio: false } },
+    { properties: { tipo: 'vacancia', patrimonio: true } },
+    { properties: { tipo: 'carie', patrimonio: true } },
+    { properties: { tipo: 'carie' } },
+    { properties: null },
+    {},
+  ];
+
+  it('cuenta las vacancias', () => {
+    expect(contarVacancias(casos)).toBe(2);
+  });
+
+  it('cuenta los patrimoniales, sea cual sea su tipo', () => {
+    expect(contarPatrimoniales(casos)).toBe(2);
+  });
+
+  it('una vacancia patrimonial cuenta en las dos tarjetas', () => {
+    const uno = [{ properties: { tipo: 'vacancia', patrimonio: true } }];
+    expect(contarVacancias(uno)).toBe(1);
+    expect(contarPatrimoniales(uno)).toBe(1);
+  });
+
+  it('sin casos o sin esos datos, cero', () => {
+    expect(contarVacancias([])).toBe(0);
+    expect(contarPatrimoniales([{ properties: {} }, {}])).toBe(0);
   });
 });

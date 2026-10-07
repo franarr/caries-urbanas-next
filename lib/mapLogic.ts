@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
-import { textoActualizado, topZonasConOtras } from './estadisticas-publicas';
+import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
 import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
 import { colorDePuntos } from './mapa-publico-capas';
 import { CHIPS_PUBLICOS } from './publico-config';
@@ -626,7 +626,6 @@ export function initMapApp() {
         setTxt('detail-rou', p.rou || '—');
         setTxt('detail-vecinal', p.vecinal || '—');
         setTxt('detail-zone', `Zona ${p.zona_inmobiliaria || '—'}`);
-        setTxt('detail-id', `#${p.nro_relevamiento || '—'}`);
         setTxt('detail-manzana', '—');
 
         const descEl = document.getElementById('detail-desc');
@@ -768,8 +767,9 @@ export function initMapApp() {
         let maxD = '—', maxC = 0; for (const [d, c] of Object.entries(dc) as any) { if (c > maxC) { maxC = c; maxD = d; } }
         
         animateNum(document.getElementById('stat-total'), features.length);
-        animateNum(document.getElementById('stat-districts'), new Set(features.map((f: any) => f.properties.distrito)).size);
-        animateNum(document.getElementById('stat-zones'), new Set(features.map((f: any) => f.properties.zona_inmobiliaria).filter(Boolean)).size);
+        // Vacancias y patrimoniales cambian con el relevamiento (y con el filtro de distrito, como los demás totales)
+        animateNum(document.getElementById('stat-vacancias'), contarVacancias(features));
+        animateNum(document.getElementById('stat-patrimoniales'), contarPatrimoniales(features));
         const stCrit = document.getElementById('stat-critical');
         if(stCrit) stCrit.textContent = maxD;
 

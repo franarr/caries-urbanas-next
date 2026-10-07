@@ -62,3 +62,20 @@ export function textoActualizado(casos: readonly CasoConFecha[]): string | null 
   const anio = partes.find((p) => p.type === 'year')?.value;
   return mes && anio ? `Actualizado: ${mes} ${anio}` : null;
 }
+
+// ─── Tarjetas del Observatorio: vacancias y patrimoniales ─────────────────────
+
+/** Los casos del geojson público: de cada uno solo se leen `properties.tipo` y `properties.patrimonio`. */
+interface CasoConTipo {
+  properties?: { tipo?: string | null; patrimonio?: boolean | null } | null;
+}
+
+/** Cuántos casos son vacancias (`tipo: "vacancia"`). */
+export function contarVacancias(casos: readonly CasoConTipo[]): number {
+  return casos.filter((c) => c.properties?.tipo === 'vacancia').length;
+}
+
+/** Cuántos casos son patrimoniales: patrimonio es una marca que puede tener una carie o una vacancia. */
+export function contarPatrimoniales(casos: readonly CasoConTipo[]): number {
+  return casos.filter((c) => c.properties?.patrimonio === true).length;
+}
