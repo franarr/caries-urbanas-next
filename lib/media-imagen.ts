@@ -46,3 +46,34 @@ export async function reducirImagen(archivo: File): Promise<File> {
     return archivo;
   }
 }
+
+/**
+ * Para las fotos de un vecino (§7.6): **siempre** redibuja la imagen en un canvas y la exporta a JPEG, lo
+ * que descarta todos los metadatos (ubicación exacta de quien la sacó, fecha, modelo del teléfono) y de paso
+ * la achica. Si el navegador no puede decodificarla devuelve `null`: la original no se manda nunca, porque
+ * todavía tendría el EXIF.
+ */
+export async function limpiarImagen(archivo: File): Promise<File | null> {
+  if (!archivo.type.startsWith('image/') || typeof createImageBitmap !== 'function') return null;
+  try {
+    const bitmap = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
+    try {
+      const { ancho, alto } = calcularTamano(bitmap.width, bitmap.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = ancho;
+      canvas.height = alto;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, ancho, alto);
+      ctx.drawImage(bitmap, 0, 0, ancho, alto);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+      if (!blob || blob.size === 0) return null;
+      return new File([blob], archivo.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return null;
+  }
+}

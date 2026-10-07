@@ -11,8 +11,9 @@ import {
 } from '@/lib/api-admin';
 import { keyDenunciasCarie } from '@/lib/admin-nav';
 import { AdminDenunciaContacto } from './AdminDenunciaContacto';
+import { AdminDenunciaImagenes } from './AdminDenunciaImagenes';
 
-/** Denuncias asociadas a la carie (§8.9 con `relevamiento_id`). Cualquier rol; el contacto solo para admin/tecnico. */
+/** Denuncias asociadas a la carie (§8.9 con `relevamiento_id`). Cualquier rol; el contacto y las imágenes (de un vecino) solo para admin/tecnico. */
 export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { relevamientoId: number; puedeVerContacto: boolean }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: keyDenunciasCarie(relevamientoId),
@@ -55,7 +56,11 @@ export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { rele
                 <td data-label="Estado"><span className="pill">{estadoDenunciaLabel(d.estado)}</span></td>
                 <td data-label="Origen">{ORIGEN_DENUNCIA_LABEL[d.origen] ?? d.origen}</td>
                 <td data-label="Descripción">{d.descripcion}</td>
-                <td data-label="Imágenes">{d.cantidad_imagenes > 0 ? d.cantidad_imagenes : '—'}</td>
+                <td data-label="Imágenes">
+                  {puedeVerContacto ? (
+                    <AdminDenunciaImagenes denunciaId={d.id} cantidad={d.cantidad_imagenes} />
+                  ) : d.cantidad_imagenes > 0 ? d.cantidad_imagenes : '—'}
+                </td>
                 {puedeVerContacto && <td data-label="Contacto">{d.tiene_contacto ? <AdminDenunciaContacto denunciaId={d.id} /> : '—'}</td>}
               </tr>
             ))}
