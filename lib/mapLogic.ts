@@ -230,7 +230,7 @@ export function initMapApp() {
             source: 'caries-points',
             paint: {
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 6, 16, 10],
-                // Un solo color para todos los puntos (el rojo del logo, variable CSS --punto): el público no ve estados
+                // Un solo color para todos los puntos (el naranja de la marca, variable CSS --punto): el público no ve estados
                 'circle-color': colorDePuntos(getComputedStyle(document.documentElement).getPropertyValue('--punto')),
                 'circle-opacity': 0.95,
                 // Solo un borde blanco fino, para que se distingan sobre el satélite. Patrimonio no se marca acá:
