@@ -73,7 +73,7 @@ export default function AdminLoginPage() {
             {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
             <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="login-logo" />
             <h1 className="login-title">Ingreso al Sistema</h1>
-            <p className="login-subtitle">Caries Urbanas · Administración de relevamientos</p>
+            <p className="login-subtitle">Administración de relevamientos</p>
           </div>
 
           {errorMsg && <div className="form-error login-error">{errorMsg}</div>}
