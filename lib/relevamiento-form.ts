@@ -23,9 +23,27 @@ export interface RelevamientoFormValues {
   planoAnio: string;
   padronesFinal: string[];
   partidasFinal: string[];
+  /** Territorio (§8.5): el id del catálogo como texto (`''` = sin asignar) y el código ROU (`''` = sin ROU). */
+  distritoId: string;
+  vecinalId: string;
+  zonaId: string;
+  rou: string;
+  /** Si se pide recalcular desde el pin (§8.6), el territorio manual no se manda: el backend lo vuelve a derivar. */
+  recalcularTerritorio: boolean;
+}
+
+/** Valores iniciales del territorio, tal como los guarda el formulario. */
+export function territorioInicial(ficha: FichaCompleta | undefined): Pick<RelevamientoFormValues, 'distritoId' | 'vecinalId' | 'zonaId' | 'rou'> {
+  return {
+    distritoId: ficha?.distrito_id != null ? String(ficha.distrito_id) : '',
+    vecinalId: ficha?.vecinal_id != null ? String(ficha.vecinal_id) : '',
+    zonaId: ficha?.zona_inmobiliaria_id != null ? String(ficha.zona_inmobiliaria_id) : '',
+    rou: ficha?.rou_codigo ?? '',
+  };
 }
 
 const numOrNull = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
+const textoOrNull = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 const setsIguales = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /**
@@ -71,6 +89,15 @@ export function detectarCambiosRelevamiento(
     if (numOrNull(actual.planoAnio) !== (initialData?.plano_registrado_anio ?? null)) campos.plano_registrado_anio = numOrNull(actual.planoAnio);
     if (!setsIguales(actual.padronesFinal, initialData?.padrones ?? [])) campos.padrones = actual.padronesFinal;
     if (!setsIguales(actual.partidasFinal, initialData?.partidas ?? [])) campos.partidas = actual.partidasFinal;
+
+    // Territorio: solo lo que el usuario cambió. Cualquiera de los cuatro deja `territorio_manual` en la ficha.
+    if (!actual.recalcularTerritorio) {
+      const t = territorioInicial(initialData);
+      if (actual.distritoId !== t.distritoId) campos.distrito_id = numOrNull(actual.distritoId);
+      if (actual.vecinalId !== t.vecinalId) campos.vecinal_id = numOrNull(actual.vecinalId);
+      if (actual.zonaId !== t.zonaId) campos.zona_inmobiliaria_id = numOrNull(actual.zonaId);
+      if (actual.rou !== t.rou) campos.rou = textoOrNull(actual.rou);
+    }
   }
 
   return campos;

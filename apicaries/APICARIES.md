@@ -102,8 +102,31 @@ Content-Type: application/json
 
 ```json
 200 OK
-{ "token": "eyJhbGciOi…", "nombre": "Solange", "rol": "tecnico" }
+{ "token": "eyJhbGciOi…", "nombre": "Solange", "rol": "admin", "expira_en": "2026-10-08T03:00:00.000Z" }
 ```
+
+**Continuar con Google** (mismo resultado, mismo token). El frontend obtiene el ID token de
+Google (Google Identity Services o Auth.js) y lo manda:
+
+```http
+POST /api/admin/auth/google
+{ "id_token": "<ID token de Google>" }
+```
+
+Solo entran cuentas cuyo email esté en `publico.usuario` y activo; el rol sale de esa tabla.
+Cualquier otro caso (token inválido, email sin verificar, cuenta desconocida o inactiva) es `401`
+con el mismo mensaje. Si el backend no tiene `GOOGLE_CLIENT_ID`, responde `404`.
+
+**Renovar la sesión** (requiere el token vigente):
+
+```http
+POST /api/admin/auth/renovar
+Authorization: Bearer eyJhbGciOi…
+```
+
+Devuelve el mismo formato que el login, con token nuevo. Llamalo antes de `expira_en`
+(por ejemplo, cuando falte menos de 1 h, o al volver a la pestaña). Si el usuario fue
+desactivado, responde `401`.
 
 A partir de ahí, en cada request al panel:
 
@@ -111,10 +134,10 @@ A partir de ahí, en cada request al panel:
 Authorization: Bearer eyJhbGciOi…
 ```
 
-- El token es un **JWT que dura 8 horas** y **no hay refresh token**. Cuando
-  vence, el backend responde `401` y hay que volver a loguearse. Manejá el
-  `401` de forma centralizada en tu cliente HTTP: limpiás la sesión y
-  mandás al login. No intentes renovarlo, no existe el endpoint.
+- El token es un **JWT que dura 12 horas**; `POST /admin/auth/renovar` lo
+  renueva mientras siga vigente. Si ya venció, el backend responde `401` y hay
+  que volver a entrar. Manejá el `401` de forma centralizada en tu cliente HTTP:
+  limpiás la sesión y mandás al login.
 - Credenciales incorrectas → `401` con el mismo mensaje para email
   inexistente, usuario inactivo y contraseña mal. Es deliberado: no le
   regalamos a nadie la lista de emails válidos del equipo. No lo desagregues
@@ -122,6 +145,10 @@ Authorization: Bearer eyJhbGciOi…
 - **`401` = no sé quién sos** (falta el token, está vencido o es inválido).
   **`403` = sé quién sos y tu rol no puede hacer esto.** La distinción está
   hecha para que puedas depurar sin adivinar; usala en los mensajes de la UI.
+
+> El equipo usa **dos** roles en la práctica: `admin` (lee y edita todo) y `lectura`.
+> `tecnico` existe en el enum pero no se asigna. Crear un usuario admin:
+> `pnpm usuario:crear` (ver el script) con rol `admin`.
 
 **Los tres roles** (vienen en el `rol` del login, usalo para pintar la UI):
 
@@ -218,6 +245,10 @@ Los valores son configurables por entorno; estos son los de hoy.
 ### 7.1 `GET /api/public/inmuebles.geojson`
 
 Los pines del mapa. Un `FeatureCollection` listo para tirarle a MapLibre.
+
+> **Solo casos `confirmada`** (desde el 07/10/2026). Los casos en `carga`, `en_revision` o
+> dados de baja NO son públicos: ni en el mapa, ni en la ficha (`404`), ni en el heatmap.
+> El mapa interno los ve por `GET /api/admin/relevamientos/mapa.geojson` (§8.1b).
 
 ```json
 {
@@ -385,6 +416,7 @@ Query params, todos opcionales:
 | `distrito_id` | entero | — | id numérico, no el nombre: lo da §8.2 |
 | `vecinal_id` | entero | — | id de §8.2 |
 | `zona_inmobiliaria_id` | entero | — | id de §8.2 |
+| `rou` | string ≤ 20 | — | **código** del distrito ROU (`R2a`, `C3`…), no un id: la lista es `rou_codigos` de §8.2. Un código que no existe → `total: 0`. Cada ítem trae su `rou` (`null` si no se pudo derivar) |
 | `con_pendientes` | `true` \| `false` | — | `true`: solo casos con algún dato `pendiente`; `false`: solo los completos |
 | `campo_pendiente` | enum | — | solo casos a los que les falta ESE campo: `partida` \| `padron` \| `titulares` \| `direccion` |
 | `q` | string ≤ 100 | — | busca en nombre, dirección o nro de relevamiento |
@@ -404,6 +436,7 @@ Query params, todos opcionales:
       "distrito": "CENTRO",
       "vecinal": "Barrio Sur",
       "zona_inmobiliaria": "Z12",
+      "rou": "R2a",
       "estado_registro": "carga",
       "patrimonio": false,
       "pendientes": 1,
@@ -430,17 +463,26 @@ listado, sin pedir el geojson público.
 contada, no hace falta abrir la ficha para pintar el "faltan X". Las marcas
 `no_aplica` / `inexistente` no suman.
 
+### 8.1b `GET /api/admin/relevamientos/mapa.geojson` — mapa interno
+
+Cualquier rol autenticado. `FeatureCollection` con **todos** los casos activos con
+coordenada, de cualquier estado (`carga`, `en_revision`, `confirmada`, `eliminada`). En
+`properties` viene `estado_registro` y `motivo_baja` para pintar cada estado distinto.
+Sin titulares ni deuda. Se llama una vez al abrir el mapa interno y se filtra en el cliente.
+
 ### 8.2 `GET /api/admin/catalogos` — listas de selección
 
-Cualquier rol autenticado. Los cuatro catálogos que necesitan los filtros y
-el alta del panel, en una sola respuesta.
+Cualquier rol autenticado. Los catálogos que necesitan los filtros y el alta
+del panel (cuatro listas `{ id, nombre }` y los códigos ROU), en una sola
+respuesta.
 
 ```json
 {
   "tipos_relevamiento": [ { "id": 1, "nombre": "carie" }, { "id": 2, "nombre": "vacancia" } ],
   "distritos":          [ { "id": 7, "nombre": "CENTRO" }, { "id": 3, "nombre": "ESTE" } ],
   "vecinales":          [ { "id": 12, "nombre": "Barrio Sur" } ],
-  "zonas_inmobiliarias":[ { "id": 4, "nombre": "Z12" } ]
+  "zonas_inmobiliarias":[ { "id": 4, "nombre": "Z12" } ],
+  "rou_codigos":        [ "C3", "EE", "R2a" ]
 }
 ```
 
@@ -456,9 +498,12 @@ el alta del panel, en una sola respuesta.
   endpoints.
 - Responde con `Cache-Control: private, max-age=300`. Podés pedirlo al montar
   el panel y olvidarte; cambian por migración, no por uso.
-- **No incluye `distrito_rou` (8.606) ni el catálogo patrimonial (2.223)**:
-  no son listas de selección, son capas que el backend cruza por geometría.
-  Si alguna vez las necesitás, van paginadas y con su propio endpoint.
+- `rou_codigos` es un array de **strings** (los códigos ROU distintos,
+  ordenados): es el valor del filtro `rou` del listado. Las 8.606 filas de
+  `distrito_rou` no viajan, solo sus códigos.
+- **No incluye el catálogo patrimonial (2.223)**: es una capa que el backend
+  cruza por geometría. Si alguna vez la necesitás, va paginada y con su
+  propio endpoint.
 
 Los enums (`estado_registro`, `motivo_baja`, tipos de denuncia…) **no** están
 acá: son valores fijos del schema, no filas de una tabla. Los tenés en §9.
@@ -611,12 +656,15 @@ que cambian. Devuelve la ficha completa.
   "superficie_terreno_m2": 480, "sup_construida_m2": 312.5,
   "plano_registrado_anio": 1974,
   "padrones": ["11588"],
-  "partidas": ["1010203040506070"]
+  "partidas": ["1010203040506070"],
+  "distrito_id": 3, "vecinal_id": 12, "zona_inmobiliaria_id": 7, "rou": "R2a"
 }
 ```
 
 | Campo | Regla |
 |---|---|
+| `distrito_id`, `vecinal_id`, `zona_inmobiliaria_id` | id del catálogo (`/admin/catalogos`); `null` lo deja sin asignar; id inexistente → `400` |
+| `rou` | **código** ROU (`rou_codigos` de `/admin/catalogos`); `null` lo borra; inexistente → `400` |
 | `nombre`, `direccion`, `descripcion`, `manzana` | texto; `null` lo borra |
 | `patrimonio` | booleano, **no admite `null`** |
 | `patrimonio_tipo` | enum (§9), no admite `null` (`ninguno` es "sin protección") |
@@ -635,6 +683,11 @@ que cambian. Devuelve la ficha completa.
   `patrimonio: false` en un caso `cautelar` → `400`. Al revés
   (`patrimonio: true` + `ninguno`) se permite: son los casos "SI sin tipo"
   que el equipo tiene que completar.
+- **Territorio editable.** Distrito, vecinal, zona y ROU se derivan solos del pin,
+  pero se pueden corregir a mano. Mandar cualquiera de esos cuatro campos deja
+  `territorio_manual: true` en la ficha (también vienen `distrito_id`, `vecinal_id`,
+  `zona_inmobiliaria_id` y `rou_codigo` para precargar el formulario). Mientras la marca
+  esté activa, mover el pin **no** los recalcula.
 - Todo el PATCH es una transacción: si algo falla, no se aplica nada.
 
 Lo geográfico y el estado tienen endpoints propios a propósito: un PATCH
@@ -648,7 +701,9 @@ Rol `admin` o `tecnico`. `{ "lat": -31.64, "lng": -60.70 }`.
 
 Es el endpoint del pin arrastrable. Marca `geo_verificado: true` y re-deriva
 distrito, vecinal, zona y ROU: si el pin cambió de distrito, la ficha lo
-acompaña. Devuelve la ficha completa, así que podés repintar todo con la
+acompaña — **salvo** que el territorio se haya corregido a mano
+(`territorio_manual: true`): ahí se respeta. Para forzar el recálculo y apagar
+la marca, mandá `"recalcular_territorio": true` junto con `lat` y `lng`. Devuelve la ficha completa, así que podés repintar todo con la
 respuesta.
 
 Esa marca es lo que hace seguro re-correr el ETL: un punto verificado a mano
@@ -710,6 +765,7 @@ Cualquier rol autenticado.
     "lat": -31.64, "lng": -60.70,
     "relevamiento_id": null,
     "tiene_contacto": true,
+    "cantidad_imagenes": 0,
     "creado_en": "2026-09-01T10:00:00.000Z"
   }]
 }
@@ -719,8 +775,42 @@ Cualquier rol autenticado.
 viaja en el listado**: mostrá "dejó contacto" y un botón "ver contacto" que
 llame a §8.11 cuando una persona lo pida.
 
-Ordenadas por fecha descendente. `origen` puede ser `web` (formulario) o
-`linea_0800` (carga interna).
+Ordenadas por fecha descendente. `origen` es `web` en todas las denuncias
+nuevas (el 0800 no existe; el valor `linea_0800` queda en el enum por las
+cargas históricas).
+
+#### `POST /api/admin/denuncias` — alta desde el panel
+
+Rol `admin` o `tecnico` (`lectura` → `403`). Devuelve la denuncia (`201`, misma
+forma que el listado).
+
+```json
+{
+  "tipo": "baldio",
+  "descripcion": "Baldío con pasto alto y basura",
+  "direccion": "Rivadavia al 3400",
+  "lat": -31.64, "lng": -60.70,
+  "contacto": "342-555-1234",
+  "relevamiento_id": 42,
+  "estado": "pendiente"
+}
+```
+
+- Obligatorios: `tipo` y `descripcion` (10–1000). Hace falta además una
+  ubicación: `lat` + `lng` (juntas, dentro de la caja de Santa Fe) o
+  `direccion`; sin ninguna → `400`.
+- `relevamiento_id` (opcional) asocia la denuncia a una carie existente;
+  inexistente → `400`. `estado` (opcional) es `pendiente` por defecto.
+- **`origen` no se manda**: el servidor lo fija en `web`. Mandarlo → `400`.
+- `contacto` se guarda pero **nunca vuelve en la respuesta** (solo
+  `tiene_contacto`), igual que en el listado.
+- La imagen se registra aparte, con §8.11 bis.
+
+> **Idea a futuro (no existe hoy):** tramitar una denuncia → crear el
+> relevamiento a partir de ella (coordenada, dirección, tipo y descripción
+> heredados; FK territoriales por intersección; alta en el historial; copia
+> de las imágenes a `media`). Hoy solo se puede **vincular** a una carie que
+> ya existe (§8.10). Se retoma cuando el equipo termine lo que tiene en curso.
 
 ### 8.10 `PATCH /api/admin/denuncias/:id` — moderar
 
@@ -746,6 +836,24 @@ una fila en `acceso_log` con la denuncia, igual que abrir una ficha.
 - Denuncia sin contacto → `404 "Esa denuncia no dejó contacto."` (usá
   `tiene_contacto` del listado para no mostrar el botón en ese caso).
 - No lo guardes en estado global ni en `localStorage`.
+
+#### 8.11 bis `POST /api/admin/denuncias/:id/media` — registrar una imagen
+
+Rol `admin` o `tecnico`. Registra la **clave de un objeto que ya está en el
+bucket**; no sube nada. La subida (presign) todavía no existe: depende del
+bucket S3, que es el siguiente paso.
+
+```json
+{ "clave": "denuncias/<token>/foto-1.jpg", "tipo": "foto", "fecha": "2026-09-01" }
+```
+
+- `tipo`: `foto` (default) | `documento`. `fecha` `AAAA-MM-DD`, opcional.
+- La clave tiene que empezar con `denuncias/<token de la denuncia>/`: así una
+  denuncia no puede apuntar a un objeto de otra denuncia ni de una carie.
+  Prefijo ajeno → `400`; clave repetida → `409`; denuncia inexistente → `404`.
+- Devuelve `{ id, denuncia_id, tipo, clave, fecha, creado_en }` (`201`).
+- En el listado (§8.9) cada denuncia trae `cantidad_imagenes`; las claves no
+  viajan ahí. Las imágenes son siempre privadas.
 
 ### 8.12 Datos pendientes
 
@@ -962,6 +1070,31 @@ sección de deudas, no al cargar la ficha. Relevamiento inexistente → `404`.
 - Listas vacías = no hay dato cargado (el histórico fiscal es ralo).
 - Estos datos **no existen en ningún endpoint público** y no hay que
   guardarlos en `localStorage`.
+- Cada título trae su `id` (lo que se manda al editarlo).
+
+#### Escritura de deudas
+
+Rol `admin` o `tecnico` (`lectura` → `403`). **Solo alta y edición: no hay
+borrado.** Todas devuelven el mismo objeto del `GET` (ya actualizado) y
+dejan una fila en `acceso_log` con `accion = 'deudas_escritura'`.
+Relevamiento inexistente → `404`.
+
+El padrón (o la partida) **tiene que estar vinculado a esa carie**; si no →
+`400`. Se mandan como **texto**, igual que en el PATCH del relevamiento.
+
+| Endpoint | Body | Qué hace |
+|---|---|---|
+| `PUT /api/admin/relevamientos/:id/deudas/municipal` | `padron`, `fecha`, y opcionales `tgi_mensual`, `total_tgi`, `sobretasa_baldio`, `multa_31bis`, `deuda_vallas`, `exento` | Upsert del mes por (padrón, fecha) |
+| `PUT /api/admin/relevamientos/:id/deudas/provincial` | `partida`, `fecha`, y opcionales `deuda_api`, `valuacion`, `exento` | Upsert del mes por (partida, fecha) |
+| `POST /api/admin/relevamientos/:id/deudas/titulos-ejecutivos` | `padron` y opcionales `numero`, `anio`, `referencia` | Alta (`201`) |
+| `PATCH /api/admin/relevamientos/:id/deudas/titulos-ejecutivos/:tituloId` | `numero`, `anio`, `referencia`, todos opcionales (body vacío → `400`) | Edita; un título que no es de esta carie → `404` |
+
+- `fecha` es `AAAA-MM-DD` (estricta: `2026-02-31` → `400`). El upsert crea el
+  mes si no existe y lo actualiza si existe: **no duplica**.
+- En el upsert, un campo **ausente no se toca**; `null` **borra** ese monto.
+  `exento` no admite `null`.
+- Montos ≥ 0 con hasta 2 decimales. Más de 2 decimales o negativos → `400`.
+- `exento: true` no es "deuda 0": no mandes `0` para decir "exento".
 
 ### 8.17 Visitas
 
@@ -1038,7 +1171,10 @@ No diseñes contra esto sin avisarme; cuando haga falta lo priorizamos.
 
 | Falta | Estado |
 |---|---|
-| Subida de fotos (`POST /admin/media/presign`) | Bloqueado: el bucket S3 privado no existe todavía |
+| Subida de fotos (`POST /admin/media/presign`) | Bloqueado: el bucket S3 privado (Railway Bucket) no existe todavía; es lo siguiente, junto con la migración de las imágenes de las caries existentes |
+| Foto en la denuncia ciudadana (`POST /public/denuncias`) | El modelo ya existe (0011, §8.11 bis); falta el presign público, que depende del bucket |
+| Tramitar una denuncia → crear el relevamiento | **Idea a futuro, no se desarrolla ahora.** Hoy solo se puede *vincular* a una carie existente (§8.10). Se retoma cuando el equipo termine lo que tiene en curso |
+| Borrar deudas y títulos ejecutivos | Decisión: solo alta y edición (§8.16); un dato mal cargado se corrige editándolo |
 | Ficha PDF (`GET /admin/relevamientos/:id/ficha.pdf`) | Pendiente. Hay un ejemplo del formato esperado |
 | Street View (`GET /admin/streetview/check`) | Falta la API key de Google |
 | CRUD de eventos | La tabla existe, los endpoints no. (Los "expedientes" del panel son los proyectos de ordenanza, §8.13) |
@@ -1111,9 +1247,10 @@ void api('/admin/relevamientos/agregados/refrescar', { method: 'POST' }, token);
 
 ### Sesión vencida
 
-El 401 llega en cualquier momento (el token dura 8 h). Un interceptor que
+El 401 llega en cualquier momento (el token dura 12 h). Un interceptor que
 limpia la sesión y redirige al login evita que el usuario vea ocho errores
-distintos. **No autorrenueves**: no existe el endpoint.
+distintos. Para que no pase mientras se trabaja, renová con
+`POST /admin/auth/renovar` antes de `expira_en` (§4).
 
 ---
 

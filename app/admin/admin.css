@@ -3461,3 +3461,10 @@ input[type="checkbox"] {
   font-family: inherit;
   cursor: pointer;
 }
+
+/* Botón "Continuar con Google" (Google Identity Services lo dibuja adentro) */
+.login-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}

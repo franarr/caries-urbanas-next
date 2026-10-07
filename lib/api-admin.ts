@@ -5,11 +5,12 @@
  *
  * Reglas que este módulo respeta y que no hay que romper desde la UI:
  * - Todo va con `Authorization: Bearer <jwt>`; nunca se mezcla con `/public/*`.
- * - `401` limpia la sesión y lanza `SesionVencida`; el redirect lo hace la UI.
+ * - `401` limpia la sesión y lanza `SesionVencida`; el redirect lo hace la UI. La sesión se
+ *   renueva antes de vencer con `renovarSesion` (§4).
  * - `/completo` es auditado: se pide cuando una persona abre la ficha. Nada
  *   de prefetch, polling ni cache en disco de lo que devuelve.
  */
-import { getToken, clearSession, setToken, setUser, type RolUsuario } from './sesion';
+import { getToken, clearSession, setExpiracion, setToken, setUser, type RolUsuario } from './sesion';
 import {
   DEMO_HABILITADO,
   DEMO_TOKEN,
@@ -18,6 +19,7 @@ import {
   catalogosDemo,
   contactoDenunciaDemo,
   crearContactoDemo,
+  crearDenunciaDemo,
   crearProyectoDemo,
   denunciasDemo,
   desvincularProyectoDemo,
@@ -36,7 +38,7 @@ import {
   vincularTitularDemo,
 } from './api-admin-demo';
 
-export { getToken, setToken, clearSession, getUser, setUser, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
+export { getToken, setToken, clearSession, getUser, setUser, getExpiracion, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
 export type { RolUsuario, UsuarioSesion } from './sesion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
@@ -146,6 +148,14 @@ export interface LoginResponse {
   token: string;
   nombre: string;
   rol: RolUsuario;
+  /** ISO 8601: cuándo vence el JWT (12 h). Se renueva con `renovarSesion` antes de esa hora (§4). */
+  expira_en: string;
+}
+
+function guardarSesion(data: LoginResponse) {
+  setToken(data.token);
+  setUser(data.nombre, data.rol);
+  setExpiracion(data.expira_en);
 }
 
 export async function login(email: string, contrasena: string): Promise<LoginResponse> {
@@ -153,9 +163,40 @@ export async function login(email: string, contrasena: string): Promise<LoginRes
     method: 'POST',
     body: JSON.stringify({ email, contrasena }),
   });
-  setToken(data.token);
-  setUser(data.nombre, data.rol);
+  guardarSesion(data);
   return data;
+}
+
+/**
+ * "Continuar con Google": el ID token lo obtiene el frontend (Google Identity Services) y el backend
+ * lo valida. Solo entran cuentas ya cargadas en el panel; cualquier otro caso es 401 (§4). Sin
+ * `GOOGLE_CLIENT_ID` en el backend responde 404.
+ */
+export async function loginConGoogle(idToken: string): Promise<LoginResponse> {
+  const data = await apiAdmin<LoginResponse>('/admin/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ id_token: idToken }),
+  });
+  guardarSesion(data);
+  return data;
+}
+
+let renovacionEnCurso: Promise<LoginResponse> | null = null;
+
+/**
+ * Pide un token nuevo mientras el actual siga vigente (§4). Si ya venció es 401 y `apiAdmin` limpia la
+ * sesión. Las llamadas simultáneas comparten una sola request.
+ */
+export function renovarSesion(): Promise<LoginResponse> {
+  renovacionEnCurso ??= apiAdmin<LoginResponse>('/admin/auth/renovar', { method: 'POST' })
+    .then((data) => {
+      guardarSesion(data);
+      return data;
+    })
+    .finally(() => {
+      renovacionEnCurso = null;
+    });
+  return renovacionEnCurso;
 }
 
 // ─── Catálogos ──────────────────────────────────────────
@@ -165,6 +206,8 @@ export interface Catalogos {
   distritos: CatalogoItem[];
   vecinales: CatalogoItem[];
   zonas_inmobiliarias: CatalogoItem[];
+  /** Códigos ROU distintos, ordenados (`R2a`, `C3`…): es el valor del filtro `rou` y del campo `rou` del PATCH (§8.2). */
+  rou_codigos: string[];
 }
 
 export async function fetchCatalogos(): Promise<Catalogos> {
@@ -182,6 +225,8 @@ export interface RelevamientoResumen {
   distrito: string | null;
   vecinal: string | null;
   zona_inmobiliaria: string | null;
+  /** Código ROU (`R2a`); `null` si no se pudo derivar. */
+  rou: string | null;
   estado_registro: string;
   patrimonio: boolean;
   pendientes: number;
@@ -364,6 +409,13 @@ export interface FichaCompleta {
   vecinal: string | null;
   zona_inmobiliaria: string | null;
   rou: string | null;
+  /** `true` si distrito/vecinal/zona/ROU se corrigieron a mano: mover el pin ya no los recalcula (§8.5). */
+  territorio_manual: boolean;
+  /** Ids del catálogo (`/admin/catalogos`) y código ROU, para precargar el formulario de edición. */
+  distrito_id: number | null;
+  vecinal_id: number | null;
+  zona_inmobiliaria_id: number | null;
+  rou_codigo: string | null;
   patrimonio: boolean;
   patrimonio_tipo: string;
   manzana: string | null;
@@ -408,6 +460,7 @@ export function fichaAResumen(f: FichaCompleta): RelevamientoResumen {
     distrito: f.distrito,
     vecinal: f.vecinal,
     zona_inmobiliaria: f.zona_inmobiliaria,
+    rou: f.rou,
     estado_registro: f.estado_registro,
     patrimonio: f.patrimonio,
     pendientes: f.datos_pendientes.filter((d) => d.estado === 'pendiente').length,
@@ -448,6 +501,12 @@ export interface EditarRelevamientoDto {
   plano_registrado_anio?: number | null;
   padrones?: string[];
   partidas?: string[];
+  /** Territorio a mano (§8.5): ids de `/admin/catalogos`; `null` lo deja sin asignar. Cualquiera de los cuatro activa `territorio_manual`. */
+  distrito_id?: number | null;
+  vecinal_id?: number | null;
+  zona_inmobiliaria_id?: number | null;
+  /** Código ROU (`rou_codigos` de `/admin/catalogos`); `null` lo borra. */
+  rou?: string | null;
 }
 
 /** Campos del DTO editables; mandar solo lo que cambió (§8.5). Padrones/partidas siempre completos si cambiaron. */
@@ -459,8 +518,11 @@ export function editarRelevamiento(id: number, dto: EditarRelevamientoDto): Prom
   });
 }
 
-/** Corrige el pin; el backend re-deriva distrito, vecinal, zona y ROU (§8.6). */
-export function corregirGeo(id: number, geo: { lat: number; lng: number }): Promise<FichaCompleta> {
+/**
+ * Corrige el pin; el backend re-deriva distrito, vecinal, zona y ROU (§8.6), salvo que el territorio
+ * esté corregido a mano (`territorio_manual`): `recalcular_territorio` fuerza el recálculo y apaga la marca.
+ */
+export function corregirGeo(id: number, geo: { lat: number; lng: number; recalcular_territorio?: boolean }): Promise<FichaCompleta> {
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/geo`, {
     method: 'PATCH',
     body: JSON.stringify(geo),
@@ -678,6 +740,8 @@ export interface Denuncia {
   lng: number | null;
   relevamiento_id: number | null;
   tiene_contacto: boolean;
+  /** Cantidad de imágenes registradas; las claves no viajan en el listado (§8.9). */
+  cantidad_imagenes: number;
   creado_en: string;
 }
 
@@ -749,6 +813,29 @@ export function moderarDenuncia(id: number, dto: ModerarDenunciaDto): Promise<De
   return apiAdmin<Denuncia>(`/admin/denuncias/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
+export interface CrearDenunciaDto {
+  tipo: TipoDenuncia;
+  /** 10–1000 caracteres. */
+  descripcion: string;
+  direccion?: string;
+  /** `lat` y `lng` viajan juntas, dentro de la caja de Santa Fe. Hace falta ubicación: coordenada o dirección. */
+  lat?: number;
+  lng?: number;
+  /** Se guarda pero nunca vuelve en la respuesta (solo `tiene_contacto`). */
+  contacto?: string;
+  relevamiento_id?: number;
+  estado?: EstadoDenuncia;
+}
+
+/**
+ * Rol admin o tecnico. Alta de una denuncia desde el panel (§8.9). `origen` no se manda: el servidor
+ * lo fija en `web`.
+ */
+export function crearDenuncia(dto: CrearDenunciaDto): Promise<Denuncia> {
+  if (esDemo()) return crearDenunciaDemo(dto);
+  return apiAdmin<Denuncia>('/admin/denuncias', { method: 'POST', body: JSON.stringify(dto) });
+}
+
 export interface ContactoDenuncia {
   denuncia_id: number;
   contacto_reportante: string;
@@ -777,6 +864,8 @@ export interface DeudaMunicipal {
 }
 
 export interface TituloEjecutivo {
+  /** Es lo que se manda al editar el título (§8.16). */
+  id: number;
   padron: string;
   numero: string;
   anio: number | null;
@@ -803,6 +892,65 @@ export interface DeudasCarie {
  */
 export function fetchDeudasCarie(relevamientoId: number): Promise<DeudasCarie> {
   return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas`);
+}
+
+/**
+ * Escritura de deudas (§8.16): rol admin o tecnico, solo alta y edición (no hay borrado), auditado.
+ * El padrón o la partida tienen que estar vinculados a la carie (si no, 400). Todas devuelven el
+ * mismo objeto del GET, ya actualizado.
+ *
+ * En el upsert un campo ausente no se toca y `null` borra ese monto; `exento` no admite `null`.
+ */
+export interface DeudaMunicipalDto {
+  padron: string;
+  /** `AAAA-MM-DD`, estricta. */
+  fecha: string;
+  tgi_mensual?: number | null;
+  total_tgi?: number | null;
+  sobretasa_baldio?: boolean;
+  multa_31bis?: number | null;
+  deuda_vallas?: number | null;
+  exento?: boolean;
+}
+
+export interface DeudaProvincialDto {
+  partida: string;
+  fecha: string;
+  deuda_api?: number | null;
+  valuacion?: number | null;
+  exento?: boolean;
+}
+
+export interface CrearTituloEjecutivoDto {
+  padron: string;
+  numero?: string;
+  anio?: number;
+  referencia?: string;
+}
+
+export interface EditarTituloEjecutivoDto {
+  numero?: string | null;
+  anio?: number | null;
+  referencia?: string | null;
+}
+
+/** Upsert del mes por (padrón, fecha): crea el mes si no existe y lo actualiza si existe. */
+export function guardarDeudaMunicipal(relevamientoId: number, dto: DeudaMunicipalDto): Promise<DeudasCarie> {
+  return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas/municipal`, { method: 'PUT', body: JSON.stringify(dto) });
+}
+
+/** Upsert del mes por (partida, fecha). */
+export function guardarDeudaProvincial(relevamientoId: number, dto: DeudaProvincialDto): Promise<DeudasCarie> {
+  return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas/provincial`, { method: 'PUT', body: JSON.stringify(dto) });
+}
+
+export function crearTituloEjecutivo(relevamientoId: number, dto: CrearTituloEjecutivoDto): Promise<DeudasCarie> {
+  return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas/titulos-ejecutivos`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/** Body vacío → 400; un título que no es de esta carie → 404. */
+export function editarTituloEjecutivo(relevamientoId: number, tituloId: number, dto: EditarTituloEjecutivoDto): Promise<DeudasCarie> {
+  return apiAdmin<DeudasCarie>(`/admin/relevamientos/${relevamientoId}/deudas/titulos-ejecutivos/${tituloId}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
 /** Montos como número (pueden ser `null`); `—` si falta. */

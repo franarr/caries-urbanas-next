@@ -18,6 +18,7 @@ interface AdminFiltrosSheetProps {
   distritos: OpcionConteo[];
   vecinales: OpcionConteo[];
   zonas: OpcionConteo[];
+  rous: OpcionConteo[];
   /** Cuántos casos quedan con los filtros actuales: va en el botón "Ver N casos". */
   totalMostrado: number;
   /** Para mostrar los nombres como en desktop ("Centro", no "CENTRO"). */
@@ -29,6 +30,7 @@ const SIN_FILTROS: Partial<FiltrosListado> = {
   distrito: 'todos',
   vecinal: 'todos',
   zona: 'todos',
+  rou: 'todos',
   tipo: 'todos',
   patrimonio: 'todos',
   soloPendientes: false,
@@ -36,7 +38,7 @@ const SIN_FILTROS: Partial<FiltrosListado> = {
 };
 
 /** Mobile: los filtros viven acá, en una hoja que sube desde abajo, y no ocupan lugar en la pantalla principal. */
-export function AdminFiltrosSheet({ filtros, onFiltros, cantidades, distritos, vecinales, zonas, totalMostrado, formatearNombre, onClose }: AdminFiltrosSheetProps) {
+export function AdminFiltrosSheet({ filtros, onFiltros, cantidades, distritos, vecinales, zonas, rous, totalMostrado, formatearNombre, onClose }: AdminFiltrosSheetProps) {
   const activos = contarFiltrosActivos(filtros);
 
   return (
@@ -89,6 +91,15 @@ export function AdminFiltrosSheet({ filtros, onFiltros, cantidades, distritos, v
               <option value="todos">Todas</option>
               {zonas.map((z) => (
                 <option key={z.nombre} value={z.nombre}>Zona {z.nombre} ({z.cantidad})</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label className="form-label" htmlFor="sheet-rou">Zonificación (ROU)</label>
+            <select id="sheet-rou" className="form-select" value={filtros.rou} onChange={(e) => onFiltros({ rou: e.target.value })}>
+              <option value="todos">Todas</option>
+              {rous.map((r) => (
+                <option key={r.nombre} value={r.nombre}>{r.nombre} ({r.cantidad})</option>
               ))}
             </select>
           </div>

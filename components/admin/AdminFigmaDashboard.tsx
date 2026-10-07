@@ -48,6 +48,7 @@ export function AdminFigmaDashboard({
     patrimonio: selectedPatrimonio,
     vecinal: selectedVecinal,
     zona: selectedZona,
+    rou: selectedRou,
     soloPendientes,
     soloBajas,
     pagina: currentPage,
@@ -97,7 +98,7 @@ export function AdminFigmaDashboard({
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   // Mobile: lista continua. La cantidad cargada se guarda con la clave de los filtros, así vuelve al primer paso si cambian.
-  const claveFiltros = JSON.stringify([search, selectedDistrito, selectedTipo, selectedPatrimonio, selectedVecinal, selectedZona, soloPendientes, soloBajas]);
+  const claveFiltros = JSON.stringify([search, selectedDistrito, selectedTipo, selectedPatrimonio, selectedVecinal, selectedZona, selectedRou, soloPendientes, soloBajas]);
   const [cargadas, setCargadas] = useState({ clave: '', cantidad: PASO_LISTA });
   const mostradas = cantidadVigente(cargadas, claveFiltros);
   const tarjetas = filtered.slice(0, mostradas);
@@ -166,9 +167,15 @@ export function AdminFigmaDashboard({
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .map((nombre) => ({ nombre, cantidad: vivos.filter((i) => i.zona_inmobiliaria === nombre).length }));
 
+  // Solo los códigos que tienen casos (el catálogo trae miles de combinaciones sin ninguno), como vecinales y zonas.
+  const rous = Array.from(new Set(vivos.map((i) => i.rou).filter((v): v is string => Boolean(v))))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((nombre) => ({ nombre, cantidad: vivos.filter((i) => i.rou === nombre).length }));
+
   const opcionesDistrito: OpcionFiltro[] = distritos.map((d) => ({ valor: d.nombre, etiqueta: capitalizar(d.nombre), cantidad: d.cantidad }));
   const opcionesVecinal: OpcionFiltro[] = vecinales.map((v) => ({ valor: v.nombre, etiqueta: capitalizar(v.nombre), cantidad: v.cantidad }));
   const opcionesZona: OpcionFiltro[] = zonas.map((z) => ({ valor: z.nombre, etiqueta: `Zona ${z.nombre}`, cantidad: z.cantidad }));
+  const opcionesRou: OpcionFiltro[] = rous.map((r) => ({ valor: r.nombre, etiqueta: r.nombre, cantidad: r.cantidad }));
 
   const filtrosActivos = contarFiltrosActivos(filtros);
   const conteoMobile = textoResumen({ total: filtered.length, confirmados: 0 }).total;
@@ -287,6 +294,16 @@ export function AdminFigmaDashboard({
                   onChange={(v) => onFiltros({ zona: v })}
                 />
               </div>
+              <div className="district-select-wrap">
+                <AdminFiltroCombo
+                  etiqueta="ROU"
+                  titulo="Zonificación (ROU)"
+                  valor={selectedRou}
+                  opciones={opcionesRou}
+                  todosLabel="Todas"
+                  onChange={(v) => onFiltros({ rou: v })}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -401,6 +418,7 @@ export function AdminFigmaDashboard({
           distritos={distritos}
           vecinales={vecinales}
           zonas={zonas}
+          rous={rous}
           totalMostrado={filtered.length}
           formatearNombre={capitalizar}
           onClose={() => {

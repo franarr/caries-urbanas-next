@@ -285,7 +285,11 @@ export function AdminFigmaFicha({
                     {dato('Zonificación (ROU)', ficha.rou ?? '—')}
                     {dato('Zona inmobiliaria', ficha.zona_inmobiliaria ?? '—')}
                   </div>
-                  <p className="nota-campo">Se calcula según la ubicación.</p>
+                  <p className="nota-campo">
+                    {ficha.territorio_manual
+                      ? 'Distrito, vecinal, zona y zonificación corregidos a mano: mover el pin no los recalcula.'
+                      : 'Se calcula según la ubicación.'}
+                  </p>
                 </section>
 
                 <section className="case-card">
@@ -385,7 +389,7 @@ export function AdminFigmaFicha({
               </div>
             ))}
 
-          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} />}
+          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} padrones={ficha.padrones} partidas={ficha.partidas} />}
 
           {activeTab === 'visitas' && <AdminVisitasPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} />}
 
