@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -53,7 +54,9 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
   return (
     <header className="admin-header" ref={raiz}>
       <div className="header-left">
-        <span className="header-brand">Caries Urbanas</span>
+        {/* Desktop: el sello (48 px de alto, archivo a doble densidad). Mobile: la marca "CU". Ya vienen a su tamaño: sin optimizador. */}
+        <Image src="/brand/logo-header.png" alt="Caries Urbanas" width={78} height={48} unoptimized className="header-logo" />
+        <Image src="/brand/marca-cu.png" alt="Caries Urbanas" width={32} height={32} unoptimized className="header-marca" />
         <span className="header-tag">Admin</span>
         <nav className="header-nav" aria-label="Secciones">
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>

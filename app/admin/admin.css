@@ -127,7 +127,7 @@ body {
 
 /* ---------- CABECERA INSTITUCIONAL ---------- */
 .admin-header {
-  height: 48px;
+  height: 64px; /* el logo mide 48 px; en mobile vuelve a 48 px (ver la sección responsive) */
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -142,19 +142,21 @@ body {
 
 .header-left {
   display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
+  align-items: center;
+  gap: var(--sp-3);
 }
 
-.header-brand {
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: var(--fs-2);
-  color: var(--text);
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  border-left: 3px solid var(--accent);
-  padding-left: var(--sp-2);
+.header-logo {
+  display: block;
+  width: auto;
+  height: 48px;
+}
+
+/* La marca "CU" es solo para mobile */
+.header-marca {
+  display: none;
+  width: 32px;
+  height: 32px;
 }
 
 .header-tag {
@@ -1694,11 +1696,14 @@ body {
     flex-shrink: 0;
   }
 
-  .header-brand {
-    font-size: var(--fs-2);
-    font-weight: 800;
-    white-space: nowrap;
-    color: var(--text);
+  /* Mobile: la marca "CU" a 32 px, a la izquierda, en lugar del logo */
+  .header-logo {
+    display: none;
+  }
+
+  .header-marca {
+    display: block;
+    flex-shrink: 0;
   }
 
   .header-tag {
