@@ -272,7 +272,7 @@ export default function MapApp() {
                 <div className="modal-card bottom-sheet modal-card-wide">
                     <button className="modal-close" data-close="modal-stats">✕</button>
                     <h2 className="modal-title">Observatorio</h2>
-                    <p className="modal-subtitle">Análisis espacial del relevamiento · <strong>Actualizado: Junio 2026</strong></p>
+                    <p className="modal-subtitle">Análisis espacial del relevamiento<span id="stats-updated"></span></p>
 
                     <div className="stats-grid">
                         <div className="stat-card stat-accent">

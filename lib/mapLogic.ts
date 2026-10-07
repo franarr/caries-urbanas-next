@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
-import { topZonasConOtras } from './estadisticas-publicas';
+import { textoActualizado, topZonasConOtras } from './estadisticas-publicas';
 import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
 import { colorDePuntos } from './mapa-publico-capas';
 
@@ -762,6 +762,20 @@ export function initMapApp() {
         animateNum(document.getElementById('stat-zones'), new Set(features.map((f: any) => f.properties.zona_inmobiliaria).filter(Boolean)).size);
         const stCrit = document.getElementById('stat-critical');
         if(stCrit) stCrit.textContent = maxD;
+
+        // "Actualizado: mes año" con la fecha más reciente de los datos que ya recibe el mapa (todos los casos,
+        // no solo los filtrados). Si los datos no traen fecha, se quita el texto.
+        const actualizadoEl = document.getElementById('stats-updated');
+        if (actualizadoEl) {
+            const textoFecha = textoActualizado(State.geojson.features);
+            if (textoFecha) {
+                const fuerte = document.createElement('strong');
+                fuerte.textContent = textoFecha;
+                actualizadoEl.replaceChildren(' · ', fuerte);
+            } else {
+                actualizadoEl.replaceChildren();
+            }
+        }
 
         const sortedD = Object.entries(dc).sort((a: any, b: any) => b[1] - a[1]);
         const maxDVal = sortedD[0] ? (sortedD[0][1] as number) : 1;

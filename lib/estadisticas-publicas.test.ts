@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { topZonasConOtras } from './estadisticas-publicas';
+import { textoActualizado, topZonasConOtras, ultimaActualizacion } from './estadisticas-publicas';
 
 describe('topZonasConOtras', () => {
   it('sin datos no hay barras', () => {
@@ -47,5 +47,36 @@ describe('topZonasConOtras', () => {
   it('el máximo es configurable', () => {
     const r = topZonasConOtras({ A: 3, B: 2, C: 1 }, 2);
     expect(r.map((z) => z.nombre)).toEqual(['A', 'B', 'Otras (1)']);
+  });
+});
+
+describe('textoActualizado', () => {
+  const caso = (actualizado_en: string | null | undefined) => ({ properties: { actualizado_en } });
+
+  it('toma la fecha más reciente de todos los casos y la escribe como "mes año"', () => {
+    const casos = [caso('2026-06-10T12:00:00.000+00:00'), caso('2026-09-01T18:22:10.481+00:00'), caso('2026-08-20T09:00:00Z')];
+    expect(textoActualizado(casos)).toBe('Actualizado: septiembre 2026');
+  });
+
+  it('el mes se cuenta en hora argentina: la 01:00 UTC del 1° de octubre aún es septiembre', () => {
+    expect(textoActualizado([caso('2026-10-01T01:00:00Z')])).toBe('Actualizado: septiembre 2026');
+    expect(textoActualizado([caso('2026-10-01T04:00:00Z')])).toBe('Actualizado: octubre 2026');
+  });
+
+  it('ignora los casos sin fecha o con una fecha ilegible', () => {
+    const casos = [caso(null), caso(undefined), caso('no es una fecha'), { properties: null }, {}, caso('2026-03-15T10:00:00Z')];
+    expect(textoActualizado(casos)).toBe('Actualizado: marzo 2026');
+  });
+
+  it('si los datos no traen ninguna fecha, no hay texto', () => {
+    expect(textoActualizado([])).toBeNull();
+    expect(textoActualizado([caso(null), caso('basura')])).toBeNull();
+  });
+});
+
+describe('ultimaActualizacion', () => {
+  it('devuelve la fecha más reciente como Date', () => {
+    const f = ultimaActualizacion([{ properties: { actualizado_en: '2026-01-01T00:00:00Z' } }, { properties: { actualizado_en: '2026-02-01T00:00:00Z' } }]);
+    expect(f?.toISOString()).toBe('2026-02-01T00:00:00.000Z');
   });
 });

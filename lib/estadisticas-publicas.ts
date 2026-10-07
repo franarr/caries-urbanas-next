@@ -31,3 +31,34 @@ export function topZonasConOtras(conteos: Readonly<Record<string, number>>, max 
     },
   ];
 }
+
+// ─── "Actualizado: mes año" ───────────────────────────────────────────────────
+
+/** Los casos del geojson público: de cada uno solo se lee `properties.actualizado_en`. */
+interface CasoConFecha {
+  properties?: { actualizado_en?: string | null } | null;
+}
+
+const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
+
+/** La fecha de actualización más reciente entre los casos, o null si ninguno trae una fecha legible. */
+export function ultimaActualizacion(casos: readonly CasoConFecha[]): Date | null {
+  let masReciente: number | null = null;
+  for (const caso of casos) {
+    const bruto = caso.properties?.actualizado_en;
+    if (!bruto) continue;
+    const marca = Date.parse(bruto);
+    if (!Number.isNaN(marca) && (masReciente === null || marca > masReciente)) masReciente = marca;
+  }
+  return masReciente === null ? null : new Date(masReciente);
+}
+
+/** "Actualizado: octubre 2026", con el mes en hora argentina; null si los datos no traen fecha (se quita el texto). */
+export function textoActualizado(casos: readonly CasoConFecha[]): string | null {
+  const fecha = ultimaActualizacion(casos);
+  if (!fecha) return null;
+  const partes = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: ZONA_HORARIA }).formatToParts(fecha);
+  const mes = partes.find((p) => p.type === 'month')?.value;
+  const anio = partes.find((p) => p.type === 'year')?.value;
+  return mes && anio ? `Actualizado: ${mes} ${anio}` : null;
+}
