@@ -546,7 +546,7 @@ lectura. Pedilo cuando una persona abre la ficha, no antes (§2.3).
   "padrones": ["11588"],
   "partidas": ["1010203040506070"],
   "proyectos": [
-    { "id": 3, "numero_expediente": "CM-2025-0412", "titulo": "…", "estado": "Comisión de Gobierno", "numero_resolucion": null, "fecha_presentacion": "2025-04-12" }
+    { "id": 3, "numero_expediente": "CM-2025-0412", "titulo": "…", "estado": "Comisión de Gobierno", "numero_resolucion": null, "fecha_presentacion": "2025-04-12", "enlace_siem": "https://siem…/expedientes/CM-2025-0412" }
   ],
   "datos_pendientes": [
     { "campo": "partida", "estado": "no_aplica", "nota": "Blanco parcelario." },
@@ -609,7 +609,8 @@ Cosas que hay que entender para mostrarla bien:
   es lo que usás para editar o quitar ese vínculo (§8.14). `titular_id` es
   la persona, que puede estar en varias caries.
 - `proyectos` son los proyectos de ordenanza que el panel llama
-  "expedientes" (§8.13).
+  "expedientes" (§8.13). `enlace_siem` es el link al expediente en el SIEM
+  (`null` si no se cargó): mostralo como enlace que abre en otra pestaña.
 - `padrones` es municipal (hasta 10 caracteres), `partidas` es provincial
   (16 dígitos). **Los dos son texto, siempre.** No los conviertas a número
   ni para ordenar: las partidas de 16 dígitos ya rompieron el Excel original
@@ -909,6 +910,7 @@ cubren:
   "numero_resolucion": "25344",
   "fecha_presentacion": "2025-04-12",
   "nota": null,
+  "enlace_siem": "https://siem…/expedientes/CO-0062",
   "relevamientos": [27, 37, 54, 55, 56, 57, 58, 59],
   "actualizado_en": "2026-09-22T18:00:00.000Z"
 }]
@@ -918,9 +920,13 @@ cubren:
 
 Rol `admin` o `tecnico`. Mismos campos en los dos, todos opcionales:
 `numero_expediente`, `titulo`, `estado` (radicación actual, texto libre),
-`numero_resolucion`, `fecha_presentacion` (`AAAA-MM-DD`), `nota`. Devuelven
-el proyecto.
+`numero_resolucion`, `fecha_presentacion` (`AAAA-MM-DD`), `nota`,
+`enlace_siem` (link al expediente en el SIEM). Devuelven el proyecto.
 
+- `enlace_siem`: URL `http`/`https` de hasta 500 caracteres; `null` lo borra.
+  Cualquier otro esquema (`javascript:`, `ftp:`) o texto suelto → `400`. También
+  viene en cada elemento de `proyectos` de la ficha de la carie (`null` si no
+  tiene). Solo del panel: no aparece en ningún endpoint público.
 - `numero_expediente` repetido → `409`.
 - Fecha imposible (`2026-02-31`) → `400`.
 - Un proyecto no se borra.
@@ -1019,6 +1025,8 @@ UI. Si el nuevo CUIT/DNI ya es de otra persona → `409` con su
 ### 8.15 Contactos
 
 Mismas reglas que §8.14: `admin`/`tecnico`, auditado, devuelven la ficha.
+La agenda global (todos los contactos de todas las caries) está al final de
+esta sección: `GET /api/admin/contactos`.
 
 #### `POST /api/admin/relevamientos/:id/contactos`
 
@@ -1037,6 +1045,36 @@ PATCH con los mismos campos, opcionales (`null` borra, salvo `vinculo`).
 Vaciar el `nombre` de un contacto sin titular → `400`. DELETE lo borra de
 verdad (queda registrado en `acceso_log`). Contacto de otra carie o
 inexistente → `404`.
+
+#### `GET /api/admin/contactos` — agenda global
+
+Rol `admin` o `tecnico` (`lectura` → `403`). Todos los contactos de todas las
+caries activas, para buscar por persona o por carie sin abrir ficha por ficha.
+**Auditado**: cada respuesta con resultados deja en `acceso_log`
+(`accion = 'agenda_contactos'`) una fila por cada par (carie, titular)
+entregado; una respuesta vacía no deja nada.
+
+Query (todos opcionales): `nro_relevamiento` (número de carie, no el id
+interno), `q` (mín. 2 caracteres: nombre del contacto o del titular, teléfono,
+email o nota; sin distinguir mayúsculas ni acentos; si `q` parece un teléfono
+también compara solo por dígitos), `vinculo`, `tipo`, `pagina` (1) y `tamanio`
+(25, máx. 100). Orden: nro de carie, nombre.
+
+```json
+{
+  "total": 2, "pagina": 1, "tamanio": 25,
+  "items": [{
+    "id": 14, "relevamiento_id": 1180, "nro_relevamiento": 435,
+    "direccion": "San Martín 1236", "titular_id": null,
+    "nombre": "Vecina del 1236", "vinculo": "vecino", "tipo": "telefono",
+    "valor": "342 456-7890", "nota": null,
+    "actualizado_en": "2026-10-07T06:00:26.620Z"
+  }]
+}
+```
+
+Para editar o borrar un contacto se usan las rutas de la carie (`relevamiento_id`
+viene en cada fila).
 
 ### 8.16 Deudas de una carie
 

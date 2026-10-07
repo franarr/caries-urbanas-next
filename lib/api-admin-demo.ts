@@ -135,6 +135,7 @@ let proyectosStore: ProyectoCatalogo[] = [
     estado: 'Comisión de Gobierno',
     numero_resolucion: null,
     fecha_presentacion: '2025-04-12',
+    enlace_siem: null,
     nota: null,
     relevamientos: [],
     actualizado_en: '2026-09-01T12:00:00.000Z',
@@ -146,6 +147,7 @@ let proyectosStore: ProyectoCatalogo[] = [
     estado: 'Juzgado de Faltas N°7',
     numero_resolucion: '25344',
     fecha_presentacion: '2025-01-20',
+    enlace_siem: null,
     nota: null,
     relevamientos: [],
     actualizado_en: '2026-08-15T09:30:00.000Z',
@@ -157,6 +159,7 @@ let proyectosStore: ProyectoCatalogo[] = [
     estado: 'Mesa de entradas',
     numero_resolucion: null,
     fecha_presentacion: null,
+    enlace_siem: null,
     nota: 'Nota interna de demostración.',
     relevamientos: [],
     actualizado_en: '2026-09-20T15:00:00.000Z',
@@ -171,6 +174,7 @@ const aEmbebido = (p: ProyectoCatalogo): Proyecto => ({
   estado: p.estado,
   numero_resolucion: p.numero_resolucion,
   fecha_presentacion: p.fecha_presentacion,
+  enlace_siem: p.enlace_siem,
 });
 
 function buscarProyectoDemo(id: number): ProyectoCatalogo {
@@ -461,6 +465,7 @@ export async function crearProyectoDemo(dto: CrearEditarProyectoDto): Promise<Pr
     estado: dto.estado?.trim() || '',
     numero_resolucion: dto.numero_resolucion?.trim() || null,
     fecha_presentacion: dto.fecha_presentacion || null,
+    enlace_siem: null,
     nota: dto.nota?.trim() || null,
     relevamientos: [],
     actualizado_en: new Date().toISOString(),

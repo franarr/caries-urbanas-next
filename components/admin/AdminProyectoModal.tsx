@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ErrorApi, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
+import { normalizarEnlaceSiem } from '@/lib/proyecto-form';
 import { AdminModalShell } from './AdminModalShell';
 
 interface AdminProyectoModalPropsBase {
@@ -35,6 +36,7 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
   const [numeroResolucion, setNumeroResolucion] = useState(inicial?.numero_resolucion ?? '');
   const [fechaPresentacion, setFechaPresentacion] = useState(inicial?.fecha_presentacion ?? '');
   const [nota, setNota] = useState(mode === 'editar' ? (props.catalogEntry?.nota ?? '') : '');
+  const [enlaceSiem, setEnlaceSiem] = useState(inicial?.enlace_siem ?? '');
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -44,6 +46,12 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
     const tituloLimpio = titulo.trim();
     if (!tituloLimpio) {
       setError('El título es obligatorio.');
+      return;
+    }
+
+    const enlace = normalizarEnlaceSiem(enlaceSiem);
+    if ('error' in enlace) {
+      setError(enlace.error);
       return;
     }
 
@@ -59,6 +67,7 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
       if (numRes) dto.numero_resolucion = numRes;
       if (fechaPresentacion) dto.fecha_presentacion = fechaPresentacion;
       if (notaLimpia) dto.nota = notaLimpia;
+      if (enlace.valor) dto.enlace_siem = enlace.valor;
     } else {
       // Edición: mandar solo lo que cambió respecto del valor inicial.
       dto = {};
@@ -70,6 +79,8 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
       if (numeroResolucion.trim() !== (base.numero_resolucion ?? '')) dto.numero_resolucion = numeroResolucion.trim();
       if (fechaPresentacion !== (base.fecha_presentacion ?? '')) dto.fecha_presentacion = fechaPresentacion;
       if (nota.trim() !== notaInicial) dto.nota = nota.trim();
+      // Vaciar el campo manda null: es la forma de borrar el enlace.
+      if (enlace.valor !== (base.enlace_siem ?? null)) dto.enlace_siem = enlace.valor;
 
       if (Object.keys(dto).length === 0) {
         setError('No cambiaste ningún dato.');
@@ -190,6 +201,19 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
                 onChange={(e) => setFechaPresentacion(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="form-field">
+            <label className="form-label" htmlFor="proy-siem">Enlace al SIEM</label>
+            <input
+              id="proy-siem"
+              type="url"
+              className="form-input"
+              placeholder="https://…"
+              maxLength={500}
+              value={enlaceSiem}
+              onChange={(e) => setEnlaceSiem(e.target.value)}
+            />
           </div>
 
           <div className="form-field">
