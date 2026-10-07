@@ -5,6 +5,7 @@ import { origenDeApi, urlFotoPublica } from './media-publica';
 import { textoActualizado, topZonasConOtras } from './estadisticas-publicas';
 import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
 import { colorDePuntos } from './mapa-publico-capas';
+import { CHIPS_PUBLICOS } from './publico-config';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -595,19 +596,28 @@ export function initMapApp() {
 
         const statusInfo = CONFIG.statusMap[p.estado_registro] || { color: '#E85D26', label: p.estado_registro };
         
+        // El estado (en carga, en revisión, confirmada) solo se muestra con NEXT_PUBLIC_PUBLICO_CHIPS=1. Apagado,
+        // no hay pastilla de estado y el rótulo del lote usa el color de los puntos, no el del estado.
+        const colorRotulo = CHIPS_PUBLICOS ? statusInfo.color : colorDePuntos(getComputedStyle(document.documentElement).getPropertyValue('--punto'));
+
         const badge = document.getElementById('detail-badge');
         if(badge) {
             badge.textContent = `LOTE #${p.nro_relevamiento || '—'}`;
-            badge.style.background = `${statusInfo.color}18`;
-            badge.style.color = statusInfo.color;
+            badge.style.background = `${colorRotulo}18`;
+            badge.style.color = colorRotulo;
         }
 
         const statusPill = document.getElementById('detail-status-pill');
         if (statusPill) {
-            statusPill.style.display = 'inline-block';
-            statusPill.textContent = statusInfo.label.toUpperCase();
-            statusPill.style.background = `${statusInfo.color}18`;
-            statusPill.style.color = statusInfo.color;
+            if (CHIPS_PUBLICOS) {
+                statusPill.style.display = 'inline-block';
+                statusPill.textContent = statusInfo.label.toUpperCase();
+                statusPill.style.background = `${statusInfo.color}18`;
+                statusPill.style.color = statusInfo.color;
+            } else {
+                statusPill.style.display = 'none';
+                statusPill.textContent = '';
+            }
         }
 
         const setTxt = (id: string, txt: string) => { const e = document.getElementById(id); if(e) e.textContent = txt; };
