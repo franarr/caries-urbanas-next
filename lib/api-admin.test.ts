@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campoPendienteLabel, fichaAResumen, pendientesLabel, type FichaCompleta } from './api-admin';
+import { ErrorApi, campoPendienteLabel, fichaAResumen, mensajeDeError, pendientesLabel, type FichaCompleta } from './api-admin';
 
 /** Ficha mínima válida, basada en el ejemplo de §8.3 de apicaries/APICARIES.md. */
 function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
@@ -112,5 +112,17 @@ describe('campoPendienteLabel', () => {
 
   it('campo desconocido: fallback capitalizado con espacios en vez de guiones bajos', () => {
     expect(campoPendienteLabel('estado_civil')).toBe('Estado civil');
+  });
+});
+
+describe('mensajeDeError', () => {
+  it('el 503 del bucket sin configurar muestra el mensaje del backend', () => {
+    const msg = 'El almacenamiento de imágenes todavía no está configurado.';
+    expect(mensajeDeError(new ErrorApi(503, [msg]))).toBe(msg);
+  });
+
+  it('cualquier otro 5xx sigue siendo el mensaje genérico', () => {
+    expect(mensajeDeError(new ErrorApi(503, ['Service Unavailable']))).toMatch(/Error del servidor/);
+    expect(mensajeDeError(new ErrorApi(500, ['boom']))).toMatch(/Error del servidor/);
   });
 });

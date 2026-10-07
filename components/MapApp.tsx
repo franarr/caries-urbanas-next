@@ -412,7 +412,9 @@ export default function MapApp() {
 
                 <div id="detail-image-container" style={{ width: '100%', height: '140px', borderRadius: '8px', overflow: 'hidden', marginBottom: '10px', display: 'none', background: 'var(--bg-off)', position: 'relative', border: '1px solid var(--border)' }}>
                     <img id="detail-image" alt="Vista del Inmueble" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    <span id="detail-image-count" style={{ display: 'none', position: 'absolute', top: '8px', right: '8px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: '11px', fontWeight: 600, pointerEvents: 'none' }}></span>
                 </div>
+                <p id="detail-image-caption" style={{ display: 'none', fontSize: '12px', color: 'var(--text-secondary)', margin: '-4px 0 10px 0' }}></p>
 
                 <div className="detail-rows">
                     <div className="detail-row">

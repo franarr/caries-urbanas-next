@@ -3485,3 +3485,92 @@ input[type="checkbox"] {
   justify-content: center;
   min-height: 44px;
 }
+
+/* Fotos y documentos de la ficha */
+.fotos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.foto-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.foto-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: var(--row-bg);
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.foto-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.foto-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-2);
+}
+
+.foto-doc strong {
+  font-family: var(--font-heading);
+  font-size: var(--fs-4);
+  color: var(--text);
+}
+
+.foto-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  flex: 1;
+}
+
+.foto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.foto-desc {
+  font-size: var(--fs-2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.foto-meta {
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}
+
+.foto-aviso {
+  font-size: var(--fs-1);
+  color: var(--warn);
+}
+
+.foto-advertencias {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-2);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}

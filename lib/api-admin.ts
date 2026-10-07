@@ -71,6 +71,8 @@ export function mensajeDeError(err: unknown): string {
     if (err.status === 403) return 'Tu rol no puede hacer esta operación.';
     if (err.status === 404) return 'El registro no existe.';
     if (err.status === 429) return 'Demasiadas solicitudes. Esperá un momento.';
+    // 503 del bucket sin configurar (§8.18): es un estado del entorno y el mensaje del backend lo explica.
+    if (err.status === 503 && /almacenamiento/i.test(err.message)) return err.message;
     if (err.status >= 500) return 'Error del servidor. Intentá de nuevo más tarde.';
     return err.detalles.join('. ');
   }
@@ -1063,6 +1065,112 @@ export function editarVisita(id: number, dto: CrearEditarVisitaDto): Promise<Vis
 /** Baja lógica (204 sin cuerpo). */
 export function borrarVisita(id: number): Promise<void> {
   return apiAdmin<void>(`/admin/visitas/${id}`, { method: 'DELETE' });
+}
+
+// ─── Fotos y documentos (§8.18) ──────────────────────────
+export interface MediaCarie {
+  id: number;
+  relevamiento_id: number;
+  visita_id: number | null;
+  tipo: 'foto' | 'documento';
+  tipo_contenido: string;
+  tamano_bytes: number;
+  /** DATE `AAAA-MM-DD` de la toma; formatear con `formatearFechaDate`. */
+  fecha: string | null;
+  descripcion: string | null;
+  publica: boolean;
+  subida_por: string | null;
+  creado_en: string;
+  /** URL prefirmada que vence a los 5 minutos: para el `<img src>`, nunca se guarda. */
+  url: string;
+  url_expira_en: string;
+}
+
+export interface PresignRespuesta {
+  clave: string;
+  url_subida: string;
+  metodo: string;
+  content_type: string;
+  expira_en: string;
+  tamano_maximo_bytes: number;
+}
+
+export interface RegistrarMediaDto {
+  clave: string;
+  fecha?: string;
+  descripcion?: string;
+  visita_id?: number;
+  publica?: boolean;
+}
+
+export interface EditarMediaDto {
+  fecha?: string;
+  descripcion?: string | null;
+  visita_id?: number | null;
+  publica?: boolean;
+}
+
+/** Cualquier rol (no hay datos personales). Más reciente primero. Sin bucket configurado devuelve `[]`. */
+export function fetchMediaCarie(relevamientoId: number): Promise<MediaCarie[]> {
+  return apiAdmin<MediaCarie[]>(`/admin/relevamientos/${relevamientoId}/media`);
+}
+
+/** Rol admin o tecnico. Paso 1: URL para subir UN archivo directo al bucket. */
+export function pedirPresign(dto: { relevamiento_id: number; tipo_contenido: string; tamano_bytes: number }): Promise<PresignRespuesta> {
+  return apiAdmin<PresignRespuesta>('/admin/media/presign', { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/**
+ * Paso 2: `PUT` directo al bucket. No es la API: **no lleva `Authorization`** (rompería la firma) y el
+ * `Content-Type` tiene que ser exactamente el del presign.
+ */
+export async function subirABucket(presign: PresignRespuesta, archivo: Blob): Promise<void> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(presign.url_subida, {
+      method: presign.metodo,
+      headers: { 'Content-Type': presign.content_type },
+      body: archivo,
+    });
+  } catch {
+    // El navegador no distingue un bloqueo por CORS de una caída de red: los dos llegan como TypeError.
+    throw new Error('No se pudo subir el archivo. Revisá la conexión; si sigue pasando, puede faltar la configuración (CORS) del bucket.');
+  }
+  if (!respuesta.ok) throw new Error(`No se pudo subir el archivo (el almacenamiento respondió ${respuesta.status}).`);
+}
+
+/** Paso 3: el backend verifica el archivo en el bucket y registra la foto. */
+export function registrarMedia(relevamientoId: number, dto: RegistrarMediaDto): Promise<MediaCarie> {
+  return apiAdmin<MediaCarie>(`/admin/relevamientos/${relevamientoId}/media`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/** Rol admin o tecnico. Campos opcionales; body vacío → 400. `publica: true` solo en fotos. */
+export function editarMedia(id: number, dto: EditarMediaDto): Promise<MediaCarie> {
+  return apiAdmin<MediaCarie>(`/admin/media/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+}
+
+/** Baja lógica (204): sale de la galería y del mapa público; el archivo se conserva en el bucket. */
+export function borrarMedia(id: number): Promise<void> {
+  return apiAdmin<void>(`/admin/media/${id}`, { method: 'DELETE' });
+}
+
+/** Presign → PUT al bucket → registro. La foto nace privada (`publica` queda en `false`). */
+export async function subirArchivoCarie(
+  relevamientoId: number,
+  archivo: File,
+  datos: { fecha: string | null; descripcion: string | null; visitaId: number | null },
+  onPaso?: (paso: 'subiendo' | 'registrando') => void,
+): Promise<MediaCarie> {
+  const presign = await pedirPresign({ relevamiento_id: relevamientoId, tipo_contenido: archivo.type, tamano_bytes: archivo.size });
+  onPaso?.('subiendo');
+  await subirABucket(presign, archivo);
+  onPaso?.('registrando');
+  return registrarMedia(relevamientoId, {
+    clave: presign.clave,
+    ...(datos.fecha ? { fecha: datos.fecha } : {}),
+    ...(datos.descripcion ? { descripcion: datos.descripcion } : {}),
+    ...(datos.visitaId != null ? { visita_id: datos.visitaId } : {}),
+  });
 }
 
 // ─── Utilidades de presentación ─────────────────────────

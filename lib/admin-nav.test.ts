@@ -39,6 +39,7 @@ describe('parseTabParam', () => {
     expect(parseTabParam('expedientes')).toBe('expedientes');
     expect(parseTabParam('deudas')).toBe('deudas');
     expect(parseTabParam('visitas')).toBe('visitas');
+    expect(parseTabParam('fotos')).toBe('fotos');
   });
 
   it('una pestaña ausente o desconocida cae en `datos`', () => {
