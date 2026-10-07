@@ -768,58 +768,6 @@ export function initMapApp() {
         const stCrit = document.getElementById('stat-critical');
         if(stCrit) stCrit.textContent = maxD;
 
-        // Usar estado_registro real de la API
-        const nConfirmada  = features.filter((f: any) => f.properties.estado_registro === 'confirmada').length;
-        const nEnRevision  = features.filter((f: any) => f.properties.estado_registro === 'en_revision').length;
-        const nCarga       = features.filter((f: any) => f.properties.estado_registro === 'carga').length;
-        const total = features.length || 1;
-        const CIRC = 251.3;
-
-        const pConfirmada = nConfirmada / total;
-        const pEnRevision = nEnRevision / total;
-        const pCarga      = nCarga / total;
-
-        const dConfirmada = pConfirmada * CIRC;
-        const dEnRevision = pEnRevision * CIRC;
-        const dCarga      = pCarga * CIRC;
-
-        const elT  = document.getElementById('donut-treated');
-        const elTg = document.getElementById('donut-treating');
-        const elU  = document.getElementById('donut-untreated');
-
-        if (elT)  { elT.setAttribute('stroke-dasharray',  `${dConfirmada}  ${CIRC - dConfirmada}`);  elT.setAttribute('stroke-dashoffset', '0'); }
-        if (elTg) { elTg.setAttribute('stroke-dasharray', `${dEnRevision} ${CIRC - dEnRevision}`); elTg.setAttribute('stroke-dashoffset', `-${dConfirmada}`); }
-        if (elU)  { elU.setAttribute('stroke-dasharray',  `${dCarga} ${CIRC - dCarga}`); elU.setAttribute('stroke-dashoffset', `-${dConfirmada + dEnRevision}`); }
-
-        const legendEl = document.getElementById('status-legend');
-        if (legendEl) {
-            const items = [
-                { color: '#E85D26', label: 'En carga',       count: nCarga },
-                { color: '#F9A825', label: 'En revisión',    count: nEnRevision },
-                { color: '#34A853', label: 'Confirmadas',    count: nConfirmada },
-            ];
-            legendEl.innerHTML = items.map(item => `
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:12px; height:12px; border-radius:3px; background:${item.color}; flex-shrink:0;"></div>
-                    <div style="flex:1; font-size:13px; color:var(--text-body);">${item.label}</div>
-                    <div style="font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--text-dark);">${item.count}</div>
-                    <div style="font-size:11px; color:var(--text-muted); min-width:34px; text-align:right;">${Math.round(item.count/total*100)}%</div>
-                </div>
-            `).join('');
-        }
-
-        const pt = document.getElementById('prog-treated');
-        const pg = document.getElementById('prog-treating');
-        const pu = document.getElementById('prog-untreated');
-        if (pt) pt.style.width = `${pConfirmada * 100}%`;
-        if (pg) pg.style.width = `${pEnRevision * 100}%`;
-        if (pu) pu.style.width = `${pCarga * 100}%`;
-        const progLabel = document.getElementById('prog-label');
-        if (progLabel) {
-            const resolved = Math.round((nConfirmada + nEnRevision) / total * 100);
-            progLabel.textContent = `${resolved}% de lotes con intervención activa o confirmada`;
-        }
-
         const sortedD = Object.entries(dc).sort((a: any, b: any) => b[1] - a[1]);
         const maxDVal = sortedD[0] ? (sortedD[0][1] as number) : 1;
         const dChart = document.getElementById('district-chart');

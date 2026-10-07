@@ -301,29 +301,6 @@ export default function MapApp() {
                         </div>
                     </div>
 
-                    <div className="chart-section" style={{ marginTop: '20px' }}>
-                        <h3 className="filter-label">Estado General</h3>
-                        <div id="status-donut-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '8px 0' }}>
-                            <svg id="status-donut" width="110" height="110" viewBox="0 0 110 110" style={{ flexShrink: 0, transform: 'rotate(-90deg)' }}>
-                                <circle cx="55" cy="55" r="40" fill="none" stroke="var(--border)" strokeWidth="18"/>
-                                <circle id="donut-treated"  cx="55" cy="55" r="40" fill="none" stroke="#34A853" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                                <circle id="donut-treating" cx="55" cy="55" r="40" fill="none" stroke="#F9A825" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                                <circle id="donut-untreated" cx="55" cy="55" r="40" fill="none" stroke="#E85D26" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                            </svg>
-                            <div id="status-legend" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}></div>
-                        </div>
-                    </div>
-
-                    <div className="chart-section" style={{ marginTop: '4px' }}>
-                        <h3 className="filter-label">Progreso de Resolución</h3>
-                        <div style={{ height: '10px', borderRadius: '100px', overflow: 'hidden', display: 'flex', marginTop: '8px', background: 'var(--border)' }}>
-                            <div id="prog-treated"  style={{ background: '#34A853', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                            <div id="prog-treating" style={{ background: '#F9A825', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                            <div id="prog-untreated" style={{ background: '#E85D26', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                        </div>
-                        <div id="prog-label" style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px', textAlign: 'center' }}></div>
-                    </div>
-
                     <div className="chart-section" style={{ marginTop: '20px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
                         <h3 className="filter-label">Distribución por Distrito</h3>
                         <div id="district-chart" className="district-chart"></div>
