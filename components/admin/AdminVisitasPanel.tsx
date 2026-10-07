@@ -14,10 +14,9 @@ import {
   type TipoVisita,
   type Visita,
 } from '@/lib/api-admin';
+import { keyVisitasCarie as keyVisitas } from '@/lib/admin-nav';
 import { AdminModalShell } from './AdminModalShell';
 import { AdminRowMenu } from './AdminRowMenu';
-
-const keyVisitas = (id: number) => ['admin-ficha-visitas', id] as const;
 
 type Modal = { tipo: 'ninguno' } | { tipo: 'crear' } | { tipo: 'editar'; visita: Visita } | { tipo: 'borrar'; visita: Visita };
 
@@ -82,10 +81,10 @@ export function AdminVisitasPanel({ relevamientoId, puedeEscribir }: { relevamie
           <tbody>
             {data.map((v) => (
               <tr key={v.id}>
-                <td>{formatearFechaDate(v.fecha)}</td>
-                <td><span className="pill">{tipoVisitaLabel(v.tipo)}</span></td>
-                <td>{v.notas || '—'}</td>
-                <td>{v.usuario ?? '—'}</td>
+                <td data-label="Fecha">{formatearFechaDate(v.fecha)}</td>
+                <td data-label="Tipo"><span className="pill">{tipoVisitaLabel(v.tipo)}</span></td>
+                <td data-label="Notas">{v.notas || '—'}</td>
+                <td data-label="Registró">{v.usuario ?? '—'}</td>
                 {puedeEscribir && (
                   <td className="exp-col-actions">
                     <AdminRowMenu

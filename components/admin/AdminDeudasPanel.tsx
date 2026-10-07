@@ -111,17 +111,17 @@ export function AdminDeudasPanel({ relevamientoId, padrones, partidas }: AdminDe
             <tbody>
               {data.municipal.map((m, i) => (
                 <tr key={`${m.padron}-${m.fecha}-${i}`}>
-                  <td className="data-mono">{m.padron}</td>
-                  <td>{formatearFechaDate(m.fecha)}</td>
+                  <td className="data-mono" data-label="Padrón">{m.padron}</td>
+                  <td data-label="Fecha">{formatearFechaDate(m.fecha)}</td>
                   {m.exento ? (
-                    <td colSpan={5}>{exento}</td>
+                    <td colSpan={5} data-label="Situación">{exento}</td>
                   ) : (
                     <>
-                      <td>{formatearMonto(m.tgi_mensual)}</td>
-                      <td>{formatearMonto(m.total_tgi)}</td>
-                      <td>{m.sobretasa_baldio ? 'Sí' : 'No'}</td>
-                      <td>{formatearMonto(m.multa_31bis)}</td>
-                      <td>{formatearMonto(m.deuda_vallas)}</td>
+                      <td data-label="TGI mensual">{formatearMonto(m.tgi_mensual)}</td>
+                      <td data-label="Total TGI">{formatearMonto(m.total_tgi)}</td>
+                      <td data-label="Sobretasa baldío">{m.sobretasa_baldio ? 'Sí' : 'No'}</td>
+                      <td data-label="Multa 31 bis">{formatearMonto(m.multa_31bis)}</td>
+                      <td data-label="Vallas">{formatearMonto(m.deuda_vallas)}</td>
                     </>
                   )}
                   <td className="exp-col-actions">
@@ -156,10 +156,10 @@ export function AdminDeudasPanel({ relevamientoId, padrones, partidas }: AdminDe
             <tbody>
               {data.titulos_ejecutivos.map((t) => (
                 <tr key={t.id}>
-                  <td className="data-mono">{t.padron}</td>
-                  <td>{t.numero}</td>
-                  <td>{t.anio ?? '—'}</td>
-                  <td>{t.referencia ?? '—'}</td>
+                  <td className="data-mono" data-label="Padrón">{t.padron}</td>
+                  <td data-label="Número">{t.numero}</td>
+                  <td data-label="Año">{t.anio ?? '—'}</td>
+                  <td data-label="Referencia">{t.referencia ?? '—'}</td>
                   <td className="exp-col-actions">
                     <AdminRowMenu items={[{ label: 'Editar', onClick: () => abrir({ tipo: 'titulo', titulo: t }) }]} />
                   </td>
@@ -192,14 +192,14 @@ export function AdminDeudasPanel({ relevamientoId, padrones, partidas }: AdminDe
             <tbody>
               {data.provincial.map((p, i) => (
                 <tr key={`${p.partida}-${p.fecha}-${i}`}>
-                  <td className="data-mono">{p.partida}</td>
-                  <td>{formatearFechaDate(p.fecha)}</td>
+                  <td className="data-mono" data-label="Partida">{p.partida}</td>
+                  <td data-label="Fecha">{formatearFechaDate(p.fecha)}</td>
                   {p.exento ? (
-                    <td colSpan={2}>{exento}</td>
+                    <td colSpan={2} data-label="Situación">{exento}</td>
                   ) : (
                     <>
-                      <td>{formatearMonto(p.deuda_api)}</td>
-                      <td>{formatearMonto(p.valuacion)}</td>
+                      <td data-label="Deuda API">{formatearMonto(p.deuda_api)}</td>
+                      <td data-label="Valuación">{formatearMonto(p.valuacion)}</td>
                     </>
                   )}
                   <td className="exp-col-actions">

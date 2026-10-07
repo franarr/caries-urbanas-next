@@ -738,6 +738,11 @@ export interface DenunciasParams {
   relevamiento_id?: number;
 }
 
+/** Las denuncias asociadas a una carie (§8.9 con `relevamiento_id`). */
+export function fetchDenunciasDeCarie(relevamientoId: number): Promise<DenunciasResponse> {
+  return fetchDenuncias({ relevamiento_id: relevamientoId, tamanio: 100 });
+}
+
 /** Cualquier rol autenticado. Ordenadas por fecha descendente (§8.9). */
 export async function fetchDenuncias(params: DenunciasParams = {}): Promise<DenunciasResponse> {
 

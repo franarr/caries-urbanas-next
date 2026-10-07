@@ -865,6 +865,60 @@ body {
   text-align: center;
 }
 
+/* Mobile: las tablas de la ficha se apilan como tarjetas (una por fila, con el nombre de cada dato),
+   sin scroll horizontal ni columnas cortadas. Cada <td> trae su `data-label`. */
+@media (max-width: 768px) {
+  .exp-table,
+  .exp-table tbody,
+  .exp-table tr,
+  .exp-table td {
+    display: block;
+    width: 100%;
+  }
+
+  /* Los encabezados quedan solo para lectores de pantalla: cada celda ya muestra su nombre */
+  .exp-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .exp-table tbody tr {
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    cursor: default;
+  }
+
+  .exp-table td {
+    display: flex;
+    gap: var(--sp-3);
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 0;
+    padding: var(--sp-1) 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .exp-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 36%;
+    text-align: left;
+    font-size: var(--fs-1);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .exp-table td.exp-col-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .exp-empty {
   font-size: var(--fs-2);
   color: var(--text-muted);

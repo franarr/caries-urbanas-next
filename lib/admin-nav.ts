@@ -14,6 +14,10 @@ export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas'
 /** Clave del cache de la ficha completa (lectura auditada, §2.3 del contrato). */
 export const keyFicha = (id: number) => ['admin-ficha', id] as const;
 
+/** Visitas y denuncias de una carie: las comparten sus paneles y la cronología, así se piden una sola vez. */
+export const keyVisitasCarie = (id: number) => ['admin-ficha-visitas', id] as const;
+export const keyDenunciasCarie = (id: number) => ['admin-ficha-denuncias', id] as const;
+
 /** `?caso=` válido: entero positivo, sin signo ni decimales ni texto de más. Cualquier otra cosa es "sin caso". */
 export function parseCasoParam(valor: string | null | undefined): number | null {
   if (!valor || !/^[1-9]\d*$/.test(valor)) return null;
