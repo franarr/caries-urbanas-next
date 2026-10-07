@@ -217,6 +217,7 @@ log del servidor.
 | `/api/admin/*` — todo el panel menos el login | **exento** | — |
 | Mapa público y resto de la API | 300 requests / minuto | IP |
 | `POST /api/public/denuncias` | **3 por hora** | IP |
+| `POST /api/public/denuncias/fotos/presign` | **15 por hora** (cupo propio, aparte del de denuncias) | IP |
 | `POST /api/admin/auth/login` | 10 cada 15 minutos | IP |
 
 **El panel no tiene límite.** Es una decisión de puesta en marcha
@@ -408,6 +409,8 @@ El formulario de "reportar un caso" del mapa público.
 { "estado": "pendiente", "mensaje": "Denuncia recibida. El equipo la va a revisar." }
 ```
 
+Si el vecino adjunta fotos, el POST suma un único campo opcional, `token` (ver §7.6).
+
 **Fijate que es `202`, no `201`, y que no devuelve id.** No hay forma de que
 el vecino consulte su denuncia después: sería un endpoint público que lee
 datos de contacto. La UI tiene que ser "recibimos tu reporte" y nada más;
@@ -426,6 +429,125 @@ MapLibre. No hace falta `fetch` ni CORS para mostrarla.
 - `Cache-Control: public, max-age=60`: el redirect se cachea menos de lo que
   dura la URL firmada, así que no vas a ver imágenes vencidas.
 - **No guardes la URL a la que redirige**: vence. Guardá el id.
+
+### 7.6 `POST /api/public/denuncias/fotos/presign` — fotos de la denuncia
+
+Permite que el vecino adjunte **hasta 3 fotos** a su denuncia. Es **opcional**: una
+denuncia sin fotos sigue funcionando igual, sin tocar nada de esto. Anónimo.
+
+El archivo **no pasa por el backend**: se sube directo al bucket y después la
+denuncia se manda con un `token` que la une a esas fotos.
+
+```
+1. POST /api/public/denuncias/fotos/presign   (una vez por foto)  → { token, url_subida, … }
+2. PUT  <url_subida>                          (directo al bucket) → el archivo
+3. POST /api/public/denuncias   { …, "token": "<el del paso 1>" }
+```
+
+#### Paso 1 — pedir la URL de subida
+
+```json
+{ "orden": 1, "tipo_contenido": "image/jpeg", "tamano_bytes": 2480113 }
+```
+
+- `orden`: **1, 2 o 3.** Es el casillero de la foto. Repetir un casillero
+  **reemplaza** esa foto; no existe un cuarto. Por eso una denuncia nunca puede
+  tener más de 3 fotos, por muchas veces que se pida la URL.
+- `tipo_contenido`: `image/jpeg` | `image/png` | `image/webp`. **Nada de PDF** ni
+  de ningún otro tipo (`400`).
+- `tamano_bytes`: el tamaño **exacto** del archivo, `1 … 10 MB`. Va firmado.
+- `token`: **omitilo en la primera foto**; el servidor emite uno y lo devuelve.
+  En la 2ª y la 3ª mandá **el mismo** que devolvió la primera. Tiene que ser un
+  UUID v4 emitido por este endpoint; uno inventado igual "funciona", pero esa
+  denuncia quedaría sin fotos.
+
+Respuesta `200`:
+
+```json
+{
+  "token": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "orden": 1,
+  "url_subida": "https://…/denuncias/0f8fad5b-…/foto-1?X-Amz-Signature=…",
+  "metodo": "PUT",
+  "content_type": "image/jpeg",
+  "expira_en": "2026-10-08T15:05:00.000Z",
+  "tamano_maximo_bytes": 10485760
+}
+```
+
+La URL vence a los **5 minutos**: pedila cuando el vecino ya eligió la foto, no
+al abrir el formulario.
+
+#### Paso 2 — subir el archivo
+
+```ts
+async function subirFoto(archivo: Blob, orden: 1 | 2 | 3, token?: string) {
+  const p = await fetch(`${API}/public/denuncias/fotos/presign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orden, tipo_contenido: archivo.type, tamano_bytes: archivo.size, token }),
+  }).then((r) => (r.ok ? r.json() : Promise.reject(r)));
+
+  const subida = await fetch(p.url_subida, {
+    method: p.metodo,
+    headers: { 'Content-Type': p.content_type }, // EXACTO: va firmado
+    body: archivo,                                // el navegador pone el Content-Length solo
+  });
+  if (!subida.ok) throw new Error('No se pudo subir la foto');
+  return p.token; // guardalo para las demás fotos y para el POST de la denuncia
+}
+```
+
+- Es una llamada **directa al bucket**: sin `Authorization` ni ninguna cabecera
+  extra. Mandar otro `Content-Type` u otro tamaño que los pedidos rompe la firma
+  y el bucket responde `403`.
+- Si `token` viene `undefined`, `JSON.stringify` lo omite: justo lo que hace
+  falta en la primera foto.
+- **Mostrá el progreso y dejá enviar la denuncia aunque falle la subida** (con un
+  aviso). No bloquees un reporte por una foto.
+
+#### Paso 3 — mandar la denuncia
+
+El mismo POST de §7.4 con el `token` como único campo nuevo:
+
+```json
+{ "tipo": "baldio", "descripcion": "…", "lat": -31.64, "lng": -60.70, "token": "0f8fad5b-…" }
+```
+
+- El servidor **cuenta él mismo** cuántas fotos válidas quedaron en el bucket
+  (imagen de un tipo admitido, de hasta 10 MB). No hay campo para "declarar" una
+  cantidad: `fotos`, `fotos_adjuntas` o similares dan `400`.
+- Un `token` ya usado en otra denuncia → `409` ("Esa denuncia ya fue enviada").
+  Si el vecino quiere mandar otra, hay que volver a subir las fotos con un token
+  nuevo (omitiendo `token` en la primera).
+- Token que no es UUID v4 → `400`.
+- La respuesta es la misma `202` de siempre. **No dice cuántas fotos se
+  recibieron**: no hay eco.
+
+#### Errores y límites
+
+| Código | Cuándo |
+|---|---|
+| `400` | Tipo no admitido, tamaño 0 o mayor al máximo, `orden` fuera de 1–3, token mal formado, campo de más |
+| `429` | **15 pedidos de URL por hora por IP** (cupo propio: no gasta el de denuncias) |
+| `503` | El almacenamiento no está configurado. Mostrá "ahora no podemos recibir fotos, podés enviar la denuncia sin ellas" |
+
+Tratá el `503` como un estado normal del entorno, no como un error del sistema.
+
+#### Dos cosas que tiene que resolver la UI
+
+**1. Metadatos de las fotos (EXIF).** Las fotos del celular traen **la
+ubicación exacta de quien las sacó**, la fecha y el modelo del teléfono. El
+sistema no las publica nunca (solo las ve el equipo, con rol admin o técnico),
+pero **avisalo en el formulario** ("las fotos pueden incluir tu ubicación") y,
+mejor, **sacalas antes de subir**: volver a dibujar la imagen en un `<canvas>` y
+exportarla (`toBlob('image/jpeg', 0.85)`) descarta todos los metadatos y,
+de paso, **achica el archivo** (una foto de 8 MB queda en ~1 MB). El navegador
+aplica la rotación del EXIF al dibujarla, así que no sale girada.
+
+**2. Esto no es una vía para publicar.** Nada de lo que sube un vecino aparece en
+el mapa ni en ninguna respuesta pública. Las fotos de una denuncia las ve el
+panel (`GET /api/admin/denuncias/:id/media`, §8.18) y solo roles admin y técnico.
 
 ---
 
@@ -872,7 +994,9 @@ una fila en `acceso_log` con la denuncia, igual que abrir una ficha.
 
 Rol `admin` o `tecnico`. Registra la **clave de un objeto que ya está en el
 bucket**; no sube nada. Para subir el archivo usá `POST /api/admin/media/presign`
-con `denuncia_id` (§8.18) y después registrá acá la `clave` que devolvió. Para
+con `denuncia_id` (§8.18) y después registrá acá la `clave` que devolvió. (Las fotos que sube el
+vecino desde el formulario público, §7.6, NO se registran a mano: se registran solas al abrir la
+denuncia con `GET /api/admin/denuncias/:id/media`.) Para
 verlas: `GET /api/admin/denuncias/:id/media` (§8.18).
 
 ```json
@@ -1373,7 +1497,13 @@ Cómo la consume el mapa público: §7.1 (`foto_id`), §7.3 (`fotos`) y §7.5.
 
 Rol `admin` o `tecnico` (es contenido de un vecino). Array
 `[{ id, denuncia_id, tipo, fecha, creado_en, url, url_expira_en }]`, con la
-misma URL prefirmada de 5 minutos. Para subir una imagen a una denuncia: el
+misma URL prefirmada de 5 minutos.
+
+**Incluye las fotos que subió el vecino** (§7.6): al abrir la denuncia, el backend revisa los 3
+casilleros del bucket y registra las imágenes válidas que todavía no estaban (una foto que no es
+imagen o pesa de más se ignora y nunca se firma). Es idempotente. En el listado de denuncias
+(§8.9), `cantidad_imagenes` ya cuenta las fotos que avisó el POST del vecino aunque nadie haya
+abierto la denuncia todavía, así que sirve para mostrar el ícono de "trae fotos". Para subir una imagen a una denuncia: el
 mismo presign con `denuncia_id` y después §8.11 bis para registrar la clave.
 
 ---
@@ -1419,7 +1549,6 @@ No diseñes contra esto sin avisarme; cuando haga falta lo priorizamos.
 | Falta | Estado |
 |---|---|
 | Migrar las fotos que ya existen (Google My Maps / Drive) al bucket | Pendiente: es un proceso aparte (script), no un endpoint. Hasta entonces las caries arrancan sin fotos |
-| Foto en la denuncia ciudadana (`POST /public/denuncias`) | El modelo y el almacenamiento ya existen (0011, §8.18); falta el presign **público** (subida anónima: rate limit, tope por denuncia) |
 | Tramitar una denuncia → crear el relevamiento | **Idea a futuro, no se desarrolla ahora.** Hoy solo se puede *vincular* a una carie existente (§8.10). Se retoma cuando el equipo termine lo que tiene en curso |
 | Borrar deudas y títulos ejecutivos | Decisión: solo alta y edición (§8.16); un dato mal cargado se corrige editándolo |
 | Ficha PDF (`GET /admin/relevamientos/:id/ficha.pdf`) | Pendiente. Hay un ejemplo del formato esperado |

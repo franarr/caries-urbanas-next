@@ -387,6 +387,12 @@ export default function MapApp() {
                                 <label className="filter-label" htmlFor="denuncia-contacto">Contacto (opcional)</label>
                                 <input type="text" name="contacto" id="denuncia-contacto" className="ui-select" placeholder="Teléfono o email" maxLength={200} />
                             </div>
+                            <div style={{ marginBottom: '16px' }}>
+                                <label className="filter-label" htmlFor="denuncia-fotos">Fotos (opcional, hasta 3)</label>
+                                <input type="file" id="denuncia-fotos" className="ui-select" accept="image/jpeg,image/png,image/webp" multiple />
+                                <ul id="denuncia-fotos-lista" style={{ listStyle: 'none', margin: '6px 0 0 0', padding: 0, fontSize: '12px' }}></ul>
+                                <p style={{ fontSize: '11px', margin: '6px 0 0 0', color: 'var(--text-secondary)' }}>Las fotos del celular pueden incluir tu ubicación: la quitamos antes de enviarlas. Solo las ve el equipo, nunca se publican.</p>
+                            </div>
                             <p id="denuncia-msg" style={{ fontSize: '13px', marginBottom: '10px', minHeight: '18px', fontWeight: 500 }}></p>
                             <button type="submit" id="denuncia-submit" className="btn-primary btn-full">
                                 Enviar Denuncia

@@ -23,6 +23,7 @@ import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminAsociarCasoModal } from '@/components/admin/AdminAsociarCasoModal';
 import { AdminDenunciaModal } from '@/components/admin/AdminDenunciaModal';
 import { AdminDenunciaContacto } from '@/components/admin/AdminDenunciaContacto';
+import { AdminDenunciaImagenes } from '@/components/admin/AdminDenunciaImagenes';
 
 const KEY_LISTADO = ['admin-relevamientos'] as const;
 const TAMANIO = 20;
@@ -174,8 +175,13 @@ export default function AdminDenunciasPage() {
                         <td>
                           {tipoDenunciaLabel(d.tipo)}
                           <div className="case-district">{d.descripcion}</div>
-                          {d.cantidad_imagenes > 0 && (
-                            <div className="case-district">{d.cantidad_imagenes === 1 ? '1 imagen' : `${d.cantidad_imagenes} imágenes`}</div>
+                          {/* Las imágenes son de un vecino: solo admin/técnico las abre; `lectura` ve la cantidad. */}
+                          {escribe ? (
+                            <div><AdminDenunciaImagenes denunciaId={d.id} cantidad={d.cantidad_imagenes} /></div>
+                          ) : (
+                            d.cantidad_imagenes > 0 && (
+                              <div className="case-district">{d.cantidad_imagenes === 1 ? '1 imagen' : `${d.cantidad_imagenes} imágenes`}</div>
+                            )
                           )}
                         </td>
                         <td>{ubicacionDenuncia(d)}</td>
