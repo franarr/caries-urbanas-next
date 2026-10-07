@@ -23,9 +23,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // tiene que manejar por su cuenta (§4 y §11 del contrato).
   const [queryClient] = useState(() => {
     const alLogin = (err: unknown) => {
-      if (err instanceof SesionVencida) router.replace('/admin/login');
+      if (!(err instanceof SesionVencida)) return;
+      // Un 401 tardío de la sesión anterior no tiene que sacar a quien ya volvió a ingresar.
+      if (getToken() != null) return;
+      // Se vacía la caché: si no, las consultas en error de la sesión vencida siguen ahí al reingresar.
+      cliente.clear();
+      router.replace('/admin/login');
     };
-    return new QueryClient({
+    const cliente: QueryClient = new QueryClient({
       queryCache: new QueryCache({ onError: alLogin }),
       mutationCache: new MutationCache({ onError: alLogin }),
       defaultOptions: {
@@ -36,6 +41,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         mutations: { retry: false },
       },
     });
+    return cliente;
   });
 
   // Se lee el storage real y no el snapshot: durante la hidratación el

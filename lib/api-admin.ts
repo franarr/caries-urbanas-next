@@ -53,6 +53,24 @@ export function mensajeDeError(err: unknown): string {
 }
 
 // ─── Cliente HTTP genérico ──────────────────────────────
+/**
+ * Un 401 solo vence la sesión si el token con el que se hizo la petición sigue siendo el de la
+ * sesión actual. Si la persona ya volvió a ingresar mientras la petición viajaba, ese 401 es de
+ * la sesión anterior y no puede borrar el token nuevo.
+ */
+export function debeLimpiarSesion(tokenUsado: string | null, tokenActual: string | null): boolean {
+  return tokenUsado === tokenActual;
+}
+
+/** Arma el `ErrorApi` de una respuesta que no fue ok (el 401 no pasa por acá: lo maneja cada llamador). */
+async function errorDeRespuesta(respuesta: Response): Promise<ErrorApi> {
+  const cuerpo = await respuesta.json().catch(() => ({}));
+  // `message` puede ser string o string[]; `mensaje` aparece en 429 y 500.
+  const detalle = cuerpo.message ?? cuerpo.mensaje ?? 'Error inesperado';
+  const titularId = typeof cuerpo.titular_id === 'number' ? cuerpo.titular_id : undefined;
+  return new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle], titularId);
+}
+
 export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const token = getToken();
   const respuesta = await fetch(`${API_URL}${ruta}`, {
@@ -65,17 +83,11 @@ export async function apiAdmin<T>(ruta: string, opciones: RequestInit = {}): Pro
   });
 
   if (respuesta.status === 401) {
-    clearSession();
+    if (debeLimpiarSesion(token, getToken())) clearSession();
     throw new SesionVencida();
   }
 
-  if (!respuesta.ok) {
-    const cuerpo = await respuesta.json().catch(() => ({}));
-    // `message` puede ser string o string[]; `mensaje` aparece en 429 y 500.
-    const detalle = cuerpo.message ?? cuerpo.mensaje ?? 'Error inesperado';
-    const titularId = typeof cuerpo.titular_id === 'number' ? cuerpo.titular_id : undefined;
-    throw new ErrorApi(respuesta.status, Array.isArray(detalle) ? detalle : [detalle], titularId);
-  }
+  if (!respuesta.ok) throw await errorDeRespuesta(respuesta);
 
   if (respuesta.status === 204) return undefined as T;
   return respuesta.json() as Promise<T>;
@@ -132,13 +144,24 @@ function guardarSesion(data: LoginResponse) {
   setExpiracion(data.expira_en);
 }
 
-export async function login(email: string, contrasena: string): Promise<LoginResponse> {
-  const data = await apiAdmin<LoginResponse>('/admin/auth/login', {
+/**
+ * El login (y el de Google) no usan `apiAdmin`: no mandan `Authorization` (un token viejo no tiene que
+ * intervenir) y su 401 no es una sesión vencida sino credenciales incorrectas o una cuenta sin acceso (§4).
+ */
+async function pedirSesion(ruta: string, cuerpo: unknown): Promise<LoginResponse> {
+  const respuesta = await fetch(`${API_URL}${ruta}`, {
     method: 'POST',
-    body: JSON.stringify({ email, contrasena }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo),
   });
+  if (!respuesta.ok) throw await errorDeRespuesta(respuesta);
+  const data = (await respuesta.json()) as LoginResponse;
   guardarSesion(data);
   return data;
+}
+
+export function login(email: string, contrasena: string): Promise<LoginResponse> {
+  return pedirSesion('/admin/auth/login', { email, contrasena });
 }
 
 /**
@@ -146,13 +169,8 @@ export async function login(email: string, contrasena: string): Promise<LoginRes
  * lo valida. Solo entran cuentas ya cargadas en el panel; cualquier otro caso es 401 (§4). Sin
  * `GOOGLE_CLIENT_ID` en el backend responde 404.
  */
-export async function loginConGoogle(idToken: string): Promise<LoginResponse> {
-  const data = await apiAdmin<LoginResponse>('/admin/auth/google', {
-    method: 'POST',
-    body: JSON.stringify({ id_token: idToken }),
-  });
-  guardarSesion(data);
-  return data;
+export function loginConGoogle(idToken: string): Promise<LoginResponse> {
+  return pedirSesion('/admin/auth/google', { id_token: idToken });
 }
 
 let renovacionEnCurso: Promise<LoginResponse> | null = null;
