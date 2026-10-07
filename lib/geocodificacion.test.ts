@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aSugerencia, direccionCorta, urlBusqueda, urlInversa, type FeatureMapbox } from './geocodificacion';
+import { aSugerencia, direccionCorta, textoAyudaUbicacion, urlBusqueda, urlInversa, type FeatureMapbox } from './geocodificacion';
 
 const CALLE: FeatureMapbox = {
   id: 'address.1',
@@ -56,5 +56,15 @@ describe('urlInversa', () => {
     expect(url.pathname).toBe('/geocoding/v5/mapbox.places/-60.705100,-31.648900.json');
     expect(url.searchParams.get('types')).toBe('address');
     expect(url.searchParams.get('limit')).toBe('1');
+  });
+});
+
+describe('textoAyudaUbicacion', () => {
+  it('con buscador de direcciones invita a hacer clic o buscar', () => {
+    expect(textoAyudaUbicacion(true)).toBe('Hacé clic en el mapa o buscá la dirección más abajo.');
+  });
+
+  it('sin buscador pide la ubicación en el mapa y la dirección escrita a mano', () => {
+    expect(textoAyudaUbicacion(false)).toBe('Hacé clic en el mapa para indicar la ubicación y agregá la dirección más abajo.');
   });
 });

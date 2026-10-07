@@ -58,7 +58,7 @@ export function setUser(nombre: string, rol: RolUsuario) {
   notificar();
 }
 
-/** Cuándo vence el token (ms desde epoch), o `null` si no se conoce (modo demo, sesión anterior al cambio). */
+/** Cuándo vence el token (ms desde epoch), o `null` si no se conoce (sesión anterior al cambio). */
 export function getExpiracion(): number | null {
   const ms = Date.parse(storage()?.getItem(CLAVE_EXPIRA) ?? '');
   return Number.isNaN(ms) ? null : ms;

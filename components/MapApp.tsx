@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { initMapApp } from '../lib/mapLogic';
 import { PARTICIPACION_ACTIVA } from '../lib/funcionalidades';
+import { CHIPS_PUBLICOS } from '../lib/publico-config';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 export default function MapApp() {
@@ -21,9 +23,9 @@ export default function MapApp() {
             <div id="loading-screen">
                 <div className="loader-content">
                     <div className="loader-pin">
-                        <img src="/image/cariesurbanas.svg" alt="Logo Caries Urbanas" style={{ width: '80px' }} />
+                        {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
+                        <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="loader-logo" />
                     </div>
-                    <h1 className="loader-brand">Caries Urbanas</h1>
                     <p className="loader-text">Cargando observatorio urbano...</p>
                     <div className="loader-bar">
                         <div className="loader-bar-fill" id="loader-bar-fill"></div>
@@ -44,11 +46,14 @@ export default function MapApp() {
                     <div id="search-results" className="search-results hidden"></div>
                 </div>
 
-                <div className="quick-filters">
-                    <button className="chip" data-status="carga"><span className="chip-dot chip-dot-red"></span>En carga</button>
-                    <button className="chip" data-status="en_revision"><span className="chip-dot chip-dot-orange"></span>En revisión</button>
-                    <button className="chip" data-status="confirmada"><span className="chip-dot chip-dot-green"></span>Confirmadas</button>
-                </div>
+                {/* Los chips de filtro quedan ocultos salvo que NEXT_PUBLIC_PUBLICO_CHIPS=1 (ver .env.example) */}
+                {CHIPS_PUBLICOS && (
+                    <div className="quick-filters">
+                        <button className="chip" data-status="carga"><span className="chip-dot chip-dot-red"></span>En carga</button>
+                        <button className="chip" data-status="en_revision"><span className="chip-dot chip-dot-orange"></span>En revisión</button>
+                        <button className="chip" data-status="confirmada"><span className="chip-dot chip-dot-green"></span>Confirmadas</button>
+                    </div>
+                )}
             </div>
 
             {/* ========== SIDEBAR (RIGHT FABS) ========== */}
@@ -119,7 +124,7 @@ export default function MapApp() {
                 
                 <div className="tour-card" style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--bg-white)', borderRadius: '20px', padding: '24px', width: '300px', zIndex: 10000, textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
                     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 16px' }}>
-                        <img src="/image/cariesurbanas.svg" alt="Caries Urbanas Logo" style={{ width: '48px' }} />
+                        <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={160} height={99} unoptimized className="tour-logo" />
                     </div>
                     <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontFamily: 'var(--font)', fontWeight: 800 }}>¡Bienvenido al Observatorio!</h2>
                     <p style={{ margin: '0 0 20px', fontSize: '14px', color: 'var(--text-muted)' }}>Te mostramos rápidamente cómo explorar el mapa de Caries Urbanas.</p>
@@ -146,20 +151,6 @@ export default function MapApp() {
                     <p className="modal-subtitle">Visualización del mapa</p>
 
                     <div className="layer-group">
-                        <h3 className="layer-group-title">Mapa Base</h3>
-                        <label className="layer-option">
-                            <input type="radio" name="base-map" value="vector" />
-                            <span className="radio-custom"></span>
-                            Vector Oscuro
-                        </label>
-                        <label className="layer-option">
-                            <input type="radio" name="base-map" value="satellite" defaultChecked />
-                            <span className="radio-custom"></span>
-                            Satelital (Predeterminado)
-                        </label>
-                    </div>
-
-                    <div className="layer-group">
                         <h3 className="layer-group-title">Capas de Datos</h3>
                         <label className="layer-option">
                             <input type="checkbox" id="layer-heatmap" />
@@ -183,6 +174,20 @@ export default function MapApp() {
                         <div id="district-checkboxes" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                             {/* JS fills this */}
                         </div>
+                    </div>
+
+                    <div className="layer-group">
+                        <h3 className="layer-group-title">Mapa Base</h3>
+                        <label className="layer-option">
+                            <input type="radio" name="base-map" value="vector" />
+                            <span className="radio-custom"></span>
+                            Vector Oscuro
+                        </label>
+                        <label className="layer-option">
+                            <input type="radio" name="base-map" value="satellite" defaultChecked />
+                            <span className="radio-custom"></span>
+                            Satelital (Predeterminado)
+                        </label>
                     </div>
                 </div>
             </div>
@@ -268,7 +273,7 @@ export default function MapApp() {
                 <div className="modal-card bottom-sheet modal-card-wide">
                     <button className="modal-close" data-close="modal-stats">✕</button>
                     <h2 className="modal-title">Observatorio</h2>
-                    <p className="modal-subtitle">Análisis espacial del relevamiento · <strong>Actualizado: Junio 2026</strong></p>
+                    <p className="modal-subtitle">Análisis espacial del relevamiento<span id="stats-updated"></span></p>
 
                     <div className="stats-grid">
                         <div className="stat-card stat-accent">
@@ -276,52 +281,29 @@ export default function MapApp() {
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                             </div>
                             <div className="stat-number" id="stat-total">0</div>
-                            <div className="stat-label">Lotes Relevados</div>
-                        </div>
-                        <div className="stat-card">
-                            <div className="stat-icon">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-                            </div>
-                            <div className="stat-number" id="stat-districts">0</div>
-                            <div className="stat-label">Distritos</div>
+                            <div className="stat-label">Relevamientos</div>
                         </div>
                         <div className="stat-card">
                             <div className="stat-icon">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                             </div>
-                            <div className="stat-number" id="stat-zones">0</div>
-                            <div className="stat-label">Zonas Inmob.</div>
+                            <div className="stat-number" id="stat-vacancias">0</div>
+                            <div className="stat-label">Vacancias</div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-icon">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18"/><path d="M5 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="M19 21V10"/><path d="M2 10l10-7 10 7"/></svg>
+                            </div>
+                            <div className="stat-number" id="stat-patrimoniales">0</div>
+                            <div className="stat-label">Patrimoniales</div>
                         </div>
                         <div className="stat-card stat-critical">
                             <div className="stat-icon">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                             </div>
                             <div className="stat-number" id="stat-critical" style={{ fontSize: '18px', paddingTop: '4px' }}>—</div>
-                            <div className="stat-label">Distrito Crítico</div>
+                            <div className="stat-label">Distrito con más casos</div>
                         </div>
-                    </div>
-
-                    <div className="chart-section" style={{ marginTop: '20px' }}>
-                        <h3 className="filter-label">Estado General</h3>
-                        <div id="status-donut-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '8px 0' }}>
-                            <svg id="status-donut" width="110" height="110" viewBox="0 0 110 110" style={{ flexShrink: 0, transform: 'rotate(-90deg)' }}>
-                                <circle cx="55" cy="55" r="40" fill="none" stroke="var(--border)" strokeWidth="18"/>
-                                <circle id="donut-treated"  cx="55" cy="55" r="40" fill="none" stroke="#34A853" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                                <circle id="donut-treating" cx="55" cy="55" r="40" fill="none" stroke="#F9A825" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                                <circle id="donut-untreated" cx="55" cy="55" r="40" fill="none" stroke="#E85D26" strokeWidth="18" strokeLinecap="butt" strokeDasharray="0 251.3"/>
-                            </svg>
-                            <div id="status-legend" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}></div>
-                        </div>
-                    </div>
-
-                    <div className="chart-section" style={{ marginTop: '4px' }}>
-                        <h3 className="filter-label">Progreso de Resolución</h3>
-                        <div style={{ height: '10px', borderRadius: '100px', overflow: 'hidden', display: 'flex', marginTop: '8px', background: 'var(--border)' }}>
-                            <div id="prog-treated"  style={{ background: '#34A853', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                            <div id="prog-treating" style={{ background: '#F9A825', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                            <div id="prog-untreated" style={{ background: '#E85D26', height: '100%', transition: 'width 0.8s var(--ease)' }}></div>
-                        </div>
-                        <div id="prog-label" style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px', textAlign: 'center' }}></div>
                     </div>
 
                     <div className="chart-section" style={{ marginTop: '20px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
@@ -432,10 +414,6 @@ export default function MapApp() {
                     <div className="detail-row">
                         <span className="detail-key">Zona Inmobiliaria</span>
                         <span className="detail-val" id="detail-zone">—</span>
-                    </div>
-                    <div className="detail-row">
-                        <span className="detail-key">ID Relevamiento</span>
-                        <span className="detail-val" id="detail-id">—</span>
                     </div>
                     <div className="detail-row">
                         <span className="detail-key">Manzana</span>

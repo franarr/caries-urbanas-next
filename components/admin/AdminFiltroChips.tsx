@@ -60,7 +60,7 @@ export function AdminFiltroChips({ filtros, cantidades, onFiltros }: AdminFiltro
         className={`filter-chip chip-patrimonio ${patrimonio === 'patrimonio' ? 'active' : ''}`}
         onClick={() => onFiltros({ patrimonio: patrimonio === 'patrimonio' ? 'todos' : 'patrimonio', soloBajas: false })}
       >
-        <span className="legend-dot dot-patrimonio" />
+        <span className="legend-dot dot-patrimonio-aro" />
         Patrimonio ({cantidades.patrimonio})
       </button>
 

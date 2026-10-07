@@ -19,6 +19,7 @@
     --orange-status-10: rgba(249, 168, 37, 0.12);
     --red: #D93025;
     --red-10: rgba(217, 48, 37, 0.12);
+    --punto: var(--accent); /* color único de los puntos del mapa público: el naranja de la marca del mapa */
 
     --bg: #FAFAFA;
     --bg-white: #FFFFFF;
@@ -74,9 +75,9 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 #loading-screen { position: fixed; inset: 0; z-index: 10000; background: var(--bg); display: flex; align-items: center; justify-content: center; }
 #loading-screen.done { opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
 .loader-content { text-align: center; padding: 20px; }
-.loader-pin { display: flex; justify-content: center; margin: 0 auto 16px; animation: loaderBounce 1.4s ease-in-out infinite; }
-@keyframes loaderBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-.loader-brand { font-family: var(--font-heading); font-size: 38px; font-weight: 800; color: var(--text-dark); letter-spacing: -0.8px; margin-bottom: 4px; line-height: 1.1; }
+.loader-pin { display: flex; justify-content: center; margin: 0 auto 16px; }
+.loader-logo { display: block; width: 240px; max-width: 70vw; height: auto; }
+.tour-logo { display: block; width: 160px; max-width: 100%; height: auto; }
 .loader-text { font-family: var(--font-heading); font-size: 11px; color: var(--text-muted); letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; margin-bottom: 24px; }
 .loader-bar { width: 220px; height: 4px; background: var(--border); border-radius: 4px; margin: 0 auto; overflow: hidden; }
 .loader-bar-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 4px; transition: width 0.3s ease; }
@@ -202,6 +203,11 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 .chart-bar-bg { flex: 1; height: 20px; background: var(--border); border-radius: 4px; overflow: hidden; }
 .chart-bar { height: 100%; background: var(--accent); border-radius: 4px; min-width: 2px; transition: width 0.8s var(--ease); }
 .chart-count { font-size: 12px; font-weight: 700; font-family: var(--font-mono); color: var(--text-dark); min-width: 28px; text-align: right; }
+/* Zonificación: barras horizontales; las zonas con poco peso se agrupan en "Otras" (gris, para que no compita) */
+.chart-label-zona { min-width: 64px; }
+.layer-option-compacta { margin-bottom: 6px; }
+.chart-bar-zona { background: var(--orange-status); }
+.chart-bar-otras { background: var(--text-muted); }
 
 /* ===== BUTTONS ===== */
 .btn-primary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-family: var(--font); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; transition: all 0.2s; box-shadow: 0 3px 12px var(--accent-glow); }

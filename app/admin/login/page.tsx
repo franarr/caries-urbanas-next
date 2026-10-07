@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ErrorApi, SesionVencida, getToken, login, loginConGoogle, mensajeDeError } from '@/lib/api-admin';
-import { DEMO_HABILITADO, loginDemo } from '@/lib/api-admin-demo';
+import { useQueryClient } from '@tanstack/react-query';
+import { ErrorApi, getToken, login, loginConGoogle, mensajeDeError } from '@/lib/api-admin';
 import { BotonGoogle, GOOGLE_CLIENT_ID } from '@/components/admin/BotonGoogle';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [loading, setLoading] = useState(false);
@@ -20,10 +22,10 @@ export default function AdminLoginPage() {
     if (getToken() != null) router.replace('/admin');
   }, [router]);
 
-  // `apiAdmin` convierte todo 401 en `SesionVencida`: en el login significa "credenciales incorrectas".
+  // El login no pasa por `apiAdmin`: su 401 llega como `ErrorApi` y significa "credenciales incorrectas".
   // Es el mismo mensaje para email inexistente, inactivo o clave mal (§4).
   const mensajeDeLogin = (err: unknown, mensaje401: string): string => {
-    if (err instanceof SesionVencida) return mensaje401;
+    if (err instanceof ErrorApi && err.status === 401) return mensaje401;
     if (err instanceof ErrorApi && err.status === 429) return 'Demasiados intentos, aguarde 15 minutos';
     // Sin GOOGLE_CLIENT_ID en el backend, /auth/google responde 404.
     if (err instanceof ErrorApi && err.status === 404) return 'El ingreso con Google no está habilitado.';
@@ -37,6 +39,8 @@ export default function AdminLoginPage() {
 
     try {
       await login(email.trim(), contrasena);
+      // Lo que quedó en caché es de la sesión anterior (puede ser un error de 401).
+      queryClient.clear();
       // replace: el login no queda en el historial, así "atrás" no vuelve a él.
       router.replace('/admin');
     } catch (err) {
@@ -51,6 +55,8 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       await loginConGoogle(idToken);
+      // Lo que quedó en caché es de la sesión anterior (puede ser un error de 401).
+      queryClient.clear();
       router.replace('/admin');
     } catch (err) {
       setErrorMsg(mensajeDeLogin(err, 'Esa cuenta de Google no tiene acceso al panel.'));
@@ -59,18 +65,15 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleDemo = () => {
-    loginDemo('admin');
-    router.replace('/admin');
-  };
-
   return (
     <div className="login-page">
       <div className="login-main">
         <div className="login-card">
           <div className="login-head">
+            {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
+            <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="login-logo" />
             <h1 className="login-title">Ingreso al Sistema</h1>
-            <p className="login-subtitle">Caries Urbanas · Administración de relevamientos</p>
+            <p className="login-subtitle">Administración de relevamientos</p>
           </div>
 
           {errorMsg && <div className="form-error login-error">{errorMsg}</div>}
@@ -113,18 +116,6 @@ export default function AdminLoginPage() {
                 <span className="login-divider-text">o</span>
               </div>
               <BotonGoogle onCredencial={handleGoogle} onError={setErrorMsg} />
-            </>
-          )}
-
-          {DEMO_HABILITADO && (
-            <>
-              <div className="login-divider">
-                <span className="login-divider-text">acceso de evaluación</span>
-              </div>
-
-              <button type="button" onClick={handleDemo} className="btn-outline btn-block">
-                Acceder en modo prototipo →
-              </button>
             </>
           )}
         </div>

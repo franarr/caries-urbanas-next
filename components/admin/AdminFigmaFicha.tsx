@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { useQuery } from '@tanstack/react-query';
 import {
   campoPendienteLabel,
   estadoInfo,
-  formatearFechaDate,
+  fetchDenunciasDeCarie,
+  fetchVisitasCarie,
   formatearFechaHora,
   formatearM2,
   mensajeDeError,
@@ -24,7 +26,8 @@ import { AdminExpedientesPanel } from './AdminExpedientesPanel';
 import { AdminFotosPanel } from './AdminFotosPanel';
 import { AdminVisitasPanel } from './AdminVisitasPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
-import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
+import { TABS_FICHA, keyDenunciasCarie, keyVisitasCarie, type TabFicha } from '@/lib/admin-nav';
+import { armarCronologia } from '@/lib/cronologia';
 import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
 import { formatearNroCaso, lineaUbicacion, urlUbicacion } from '@/lib/ficha-vista';
 import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
@@ -126,7 +129,7 @@ export function AdminFigmaFicha({
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
   const estado = estadoInfo(ficha?.estado_registro);
   const isPatrimonio = Boolean(ficha?.patrimonio);
-  const tipoPin = tipoVisual(tipo, isPatrimonio);
+  const tipoPin = tipoVisual(tipo);
   const direccion = ficha?.direccion || resumen?.direccion || null;
   const titulo = direccion || ficha?.nombre || resumen?.nombre || 'Sin dirección registrada';
   const distrito = ficha?.distrito ?? resumen?.distrito ?? null;
@@ -161,14 +164,49 @@ export function AdminFigmaFicha({
       const colorPin = colorTipo(tipoPin);
       map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': colorPin, 'circle-opacity': 0.15 } });
       map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': TOKENS['--surface'], 'circle-stroke-width': 1.5, 'circle-stroke-color': TOKENS['--border'] } });
-      map.addLayer({ id: 'pin-dot', type: 'circle', source: 'pin', paint: { 'circle-radius': 5, 'circle-color': colorPin } });
+      // Patrimonial: aro del color de patrimonio alrededor del punto, que conserva el color de su tipo.
+      map.addLayer({
+        id: 'pin-dot',
+        type: 'circle',
+        source: 'pin',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': colorPin,
+          ...(isPatrimonio && { 'circle-stroke-width': 2, 'circle-stroke-color': colorTipo('patrimonio') }),
+        },
+      });
     });
 
     return () => {
       map.remove();
       mapInstance.current = null;
     };
-  }, [mostrarMapa, lat, lng, tipoPin]);
+  }, [mostrarMapa, lat, lng, tipoPin, isPatrimonio]);
+
+  // La cronología suma visitas y denuncias a los cambios de estado. Son las mismas consultas (y la misma
+  // caché) que usan los paneles de visitas y de denuncias: se piden una sola vez. Lo leen todos los roles.
+  const fichaId = ficha?.id ?? null;
+  const visitasQ = useQuery({
+    queryKey: keyVisitasCarie(fichaId ?? 0),
+    queryFn: () => fetchVisitasCarie(fichaId!),
+    enabled: fichaId != null,
+  });
+  const denunciasQ = useQuery({
+    queryKey: keyDenunciasCarie(fichaId ?? 0),
+    queryFn: () => fetchDenunciasDeCarie(fichaId!),
+    enabled: fichaId != null,
+  });
+  const eventos = useMemo(
+    () =>
+      armarCronologia({
+        historial: ficha?.historial_estados ?? [],
+        proyectos: ficha?.proyectos ?? [],
+        visitas: visitasQ.data,
+        denuncias: denunciasQ.data?.items,
+      }),
+    [ficha?.historial_estados, ficha?.proyectos, visitasQ.data, denunciasQ.data],
+  );
+  const cronologiaIncompleta = visitasQ.isError || denunciasQ.isError;
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
@@ -195,10 +233,10 @@ export function AdminFigmaFicha({
       {/* Carátula del caso */}
       <header className="caratula">
         <div className="caratula-main">
-          <div className="caratula-title-row">
-            <h1 className="caratula-title">{titulo}</h1>
-            <span className="caratula-nro">{formatearNroCaso(nro)}</span>
-          </div>
+          <p className="caratula-relevamiento">
+            Relevamiento <span className="caratula-relevamiento-nro">{formatearNroCaso(nro)}</span>
+          </p>
+          <h1 className="caratula-title">{titulo}</h1>
           <p className="caratula-sub" title="Tipo · vecinal y distrito de descentralización">
             {lineaUbicacion({
               tipo: TIPO_LABELS[tipo] ?? tipo,
@@ -254,7 +292,7 @@ export function AdminFigmaFicha({
                 className={`ficha-tab ${activeTab === tab ? 'active' : ''}`}
                 onClick={() => onTabChange(tab)}
               >
-                {tab === 'expedientes' ? `${TITULO_TAB[tab]} (${ficha.proyectos.length})` : TITULO_TAB[tab]}
+                {TITULO_TAB[tab]}
               </button>
             ))}
           </div>
@@ -298,6 +336,8 @@ export function AdminFigmaFicha({
                   <h2 className="card-heading">Descripción</h2>
                   <p className="data-value data-value-texto">{ficha.descripcion || 'Sin descripción cargada.'}</p>
                 </section>
+
+                <AdminDenunciasCarie relevamientoId={ficha.id} puedeVerContacto={puedeEscribir} />
               </div>
 
               {/* Derecha: ubicación y datos pendientes */}
@@ -398,7 +438,6 @@ export function AdminFigmaFicha({
           {activeTab === 'fotos' && <AdminFotosPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} estadoRegistro={ficha.estado_registro} />}
 
           {activeTab === 'expedientes' && (
-            <>
             <AdminExpedientesPanel
               proyectos={ficha.proyectos}
               catalogo={proyectosCatalogo}
@@ -411,31 +450,29 @@ export function AdminFigmaFicha({
               creando={creandoProyecto}
               editando={editandoProyecto}
             />
-            <AdminDenunciasCarie relevamientoId={ficha.id} puedeVerContacto={puedeEscribir} />
-            </>
           )}
 
-          {/* Cronología real: historial de estados */}
+          {/* Todo lo que pasó con el caso, lo más reciente primero: cambios de estado, visitas, expedientes y denuncias */}
           <section className="case-card">
             <h2 className="card-heading">Cronología de actuaciones</h2>
             <div className="timeline-list">
-              {ficha.historial_estados.length === 0 && <div className="timeline-vacio">Sin movimientos registrados.</div>}
-              {[...ficha.historial_estados].reverse().map((h, i) => {
-                const e = estadoInfo(h.estado);
-                return (
-                  <div key={i} className="timeline-item">
-                    <span className="timeline-bullet">●</span>
-                    <div>
-                      <strong>{formatearFechaDate(h.fecha)}</strong>
-                      {' — '}
-                      <span className="timeline-estado">{e.label}</span>
-                      {h.nota ? ` · ${h.nota}` : ''}
-                      <span className="timeline-usuario"> · {h.usuario}</span>
-                    </div>
+              {eventos.length === 0 && <div className="timeline-vacio">Sin movimientos registrados.</div>}
+              {eventos.map((e) => (
+                <div key={e.clave} className="timeline-item">
+                  <span className="timeline-bullet">●</span>
+                  <div>
+                    <strong>{e.fechaTexto}</strong>
+                    {' — '}
+                    <span className="timeline-estado">{e.titulo}</span>
+                    {e.detalle ? ` · ${e.detalle}` : ''}
+                    {e.usuario && <span className="timeline-usuario"> · {e.usuario}</span>}
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
+            {cronologiaIncompleta && (
+              <p className="nota-campo">No se pudieron cargar las visitas o las denuncias: la cronología puede estar incompleta.</p>
+            )}
           </section>
 
           <p className="ficha-pie">

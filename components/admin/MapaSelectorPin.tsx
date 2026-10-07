@@ -25,7 +25,7 @@ const CENTRO_SANTA_FE: [number, number] = [-60.7, -31.635];
  * Mini-mapa donde un click coloca el pin (y se puede arrastrar). Es la
  * fuente de `lat`/`lng` del alta (§8.4) y de la corrección de pin (§8.6).
  */
-export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé click en el mapa para ubicar el inmueble.' }: MapaSelectorPinProps) {
+export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé clic en el mapa para indicar la ubicación.' }: MapaSelectorPinProps) {
   const contRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);

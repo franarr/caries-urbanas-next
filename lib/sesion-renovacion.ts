@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { esDemo, getExpiracion, getToken, renovarSesion } from './api-admin';
+import { getExpiracion, getToken, renovarSesion } from './api-admin';
 
 /** Se renueva cuando falta menos de esto (§4: "cuando falte menos de 1 h"). */
 export const MARGEN_RENOVACION_MS = 60 * 60 * 1000;
@@ -27,7 +27,7 @@ export function useRenovarSesion(activa: boolean) {
     if (!activa) return;
 
     const revisar = () => {
-      if (!getToken() || esDemo()) return;
+      if (!getToken()) return;
       if (debeRenovar(getExpiracion(), Date.now())) void renovarSesion().catch(() => undefined);
     };
     const alVolver = () => {

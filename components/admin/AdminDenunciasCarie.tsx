@@ -3,21 +3,20 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   estadoDenunciaLabel,
-  fetchDenuncias,
+  fetchDenunciasDeCarie,
   formatearFechaHora,
   mensajeDeError,
   ORIGEN_DENUNCIA_LABEL,
   tipoDenunciaLabel,
 } from '@/lib/api-admin';
+import { keyDenunciasCarie } from '@/lib/admin-nav';
 import { AdminDenunciaContacto } from './AdminDenunciaContacto';
-
-const keyDenunciasCarie = (id: number) => ['admin-ficha-denuncias', id] as const;
 
 /** Denuncias asociadas a la carie (§8.9 con `relevamiento_id`). Cualquier rol; el contacto solo para admin/tecnico. */
 export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { relevamientoId: number; puedeVerContacto: boolean }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: keyDenunciasCarie(relevamientoId),
-    queryFn: () => fetchDenuncias({ relevamiento_id: relevamientoId, tamanio: 100 }),
+    queryFn: () => fetchDenunciasDeCarie(relevamientoId),
   });
 
   return (
@@ -51,13 +50,13 @@ export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { rele
           <tbody>
             {data.items.map((d) => (
               <tr key={d.id}>
-                <td>{formatearFechaHora(d.creado_en)}</td>
-                <td>{tipoDenunciaLabel(d.tipo)}</td>
-                <td><span className="pill">{estadoDenunciaLabel(d.estado)}</span></td>
-                <td>{ORIGEN_DENUNCIA_LABEL[d.origen] ?? d.origen}</td>
-                <td>{d.descripcion}</td>
-                <td>{d.cantidad_imagenes > 0 ? d.cantidad_imagenes : '—'}</td>
-                {puedeVerContacto && <td>{d.tiene_contacto ? <AdminDenunciaContacto denunciaId={d.id} /> : '—'}</td>}
+                <td data-label="Fecha">{formatearFechaHora(d.creado_en)}</td>
+                <td data-label="Tipo">{tipoDenunciaLabel(d.tipo)}</td>
+                <td data-label="Estado"><span className="pill">{estadoDenunciaLabel(d.estado)}</span></td>
+                <td data-label="Origen">{ORIGEN_DENUNCIA_LABEL[d.origen] ?? d.origen}</td>
+                <td data-label="Descripción">{d.descripcion}</td>
+                <td data-label="Imágenes">{d.cantidad_imagenes > 0 ? d.cantidad_imagenes : '—'}</td>
+                {puedeVerContacto && <td data-label="Contacto">{d.tiene_contacto ? <AdminDenunciaContacto denunciaId={d.id} /> : '—'}</td>}
               </tr>
             ))}
           </tbody>
