@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearSession, puedeEscribir, useUsuarioSesion } from '@/lib/api-admin';
+import { MENU_DENUNCIAS } from '@/lib/admin-nav';
 
 interface AdminHeaderProps {
+  /** El link "Denuncias" del menú solo aparece con `NEXT_PUBLIC_MENU_DENUNCIAS=1` (ver `.env.example`). */
   activeSection: 'panel' | 'denuncias' | 'contactos';
   /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
@@ -51,15 +54,20 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
   return (
     <header className="admin-header" ref={raiz}>
       <div className="header-left">
-        <span className="header-brand">Caries Urbanas</span>
+        {/* Desktop: el sello (48 px de alto, archivo a doble densidad). Mobile: la marca "CU". Ya vienen a su tamaño: sin optimizador. */}
+        {/* width/height del sello son los del archivo (155×96): el CSS fija el alto en 48 px y el ancho sale de la proporción (77,5 px). Con 78×48 Next avisa de que se modificó solo el ancho. */}
+        <Image src="/brand/logo-header.png" alt="Caries Urbanas" width={155} height={96} unoptimized className="header-logo" />
+        <Image src="/brand/marca-cu.png" alt="Caries Urbanas" width={32} height={32} unoptimized className="header-marca" />
         <span className="header-tag">Admin</span>
         <nav className="header-nav" aria-label="Secciones">
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel
           </Link>
-          <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
-            Denuncias
-          </Link>
+          {MENU_DENUNCIAS && (
+            <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
+              Denuncias
+            </Link>
+          )}
           {verContactos && (
             <Link href="/admin/contactos" className={`header-nav-link ${activeSection === 'contactos' ? 'active' : ''}`}>
               Contactos
@@ -98,9 +106,11 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-menu-link ${activeSection === 'panel' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
             Panel
           </Link>
-          <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
-            Denuncias
-          </Link>
+          {MENU_DENUNCIAS && (
+            <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+              Denuncias
+            </Link>
+          )}
           {verContactos && (
             <Link href="/admin/contactos" className={`header-menu-link ${activeSection === 'contactos' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
               Contactos

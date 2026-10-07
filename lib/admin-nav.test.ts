@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyFicha, parseCasoParam, parseTabParam, urlAdmin } from './admin-nav';
+import { keyFicha, menuDenunciasActivo, parseCasoParam, parseTabParam, urlAdmin } from './admin-nav';
 
 describe('parseCasoParam', () => {
   it('un entero positivo es el id del caso', () => {
@@ -80,5 +80,19 @@ describe('urlAdmin', () => {
 describe('keyFicha', () => {
   it('es estable por id', () => {
     expect(keyFicha(27)).toEqual(['admin-ficha', 27]);
+  });
+});
+
+describe('menuDenunciasActivo', () => {
+  it('apagado por defecto: sin variable o vacía no se muestra el link', () => {
+    expect(menuDenunciasActivo(undefined)).toBe(false);
+    expect(menuDenunciasActivo(null)).toBe(false);
+    expect(menuDenunciasActivo('')).toBe(false);
+  });
+
+  it('solo el valor "1" lo enciende', () => {
+    expect(menuDenunciasActivo('1')).toBe(true);
+    expect(menuDenunciasActivo('0')).toBe(false);
+    expect(menuDenunciasActivo('true')).toBe(false);
   });
 });

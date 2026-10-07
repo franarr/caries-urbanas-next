@@ -111,7 +111,7 @@ export function AdminExpedientesPanel({
           <tbody>
             {proyectos.map((p) => (
               <tr key={p.id}>
-                <td>
+                <td data-label="Expediente">
                   {(() => {
                     const enlace = enlaceSiemSeguro(p.enlace_siem);
                     if (!enlace) return p.numero_expediente ?? '—';
@@ -122,10 +122,10 @@ export function AdminExpedientesPanel({
                     );
                   })()}
                 </td>
-                <td>{p.titulo ? p.titulo : <span className="exp-titulo-vacio">Sin título</span>}</td>
-                <td>{p.estado || '—'}</td>
-                <td>{p.numero_resolucion ?? '—'}</td>
-                <td>{formatearFechaDate(p.fecha_presentacion)}</td>
+                <td data-label="Proyecto">{p.titulo ? p.titulo : <span className="exp-titulo-vacio">Sin título</span>}</td>
+                <td data-label="Radicación">{p.estado || '—'}</td>
+                <td data-label="Resolución">{p.numero_resolucion ?? '—'}</td>
+                <td data-label="Presentación">{formatearFechaDate(p.fecha_presentacion)}</td>
                 {puedeEscribir && (
                   <td className="exp-col-actions">
                     <AdminRowMenu

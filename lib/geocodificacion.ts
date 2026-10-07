@@ -20,6 +20,13 @@ const PROXIMIDAD = '-60.7,-31.635';
 /** Mínimo de caracteres para empezar a buscar (menos devuelve ruido y gasta pedidos). */
 export const MIN_CARACTERES_BUSQUEDA = 3;
 
+/** Texto bajo el mapa del alta/edición mientras no hay pin: cambia según haya o no búsqueda de direcciones. */
+export function textoAyudaUbicacion(hayBuscador: boolean): string {
+  return hayBuscador
+    ? 'Hacé clic en el mapa o buscá la dirección más abajo.'
+    : 'Hacé clic en el mapa para indicar la ubicación y agregá la dirección más abajo.';
+}
+
 export interface FeatureMapbox {
   id: string;
   place_name: string;

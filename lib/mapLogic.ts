@@ -4,6 +4,10 @@ import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
+import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
+import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
+import { colorDePuntos } from './mapa-publico-capas';
+import { CHIPS_PUBLICOS } from './publico-config';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -228,12 +232,11 @@ export function initMapApp() {
             source: 'caries-points',
             paint: {
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 6, 16, 10],
-                'circle-color': ['match', ['get', 'estado_registro'],
-                    'en_revision', '#F9A825',
-                    'confirmada', '#34A853',
-                    '#E85D26'  // default: carga
-                ],
+                // Un solo color para todos los puntos (el naranja de la marca, variable CSS --punto): el público no ve estados
+                'circle-color': colorDePuntos(getComputedStyle(document.documentElement).getPropertyValue('--punto')),
                 'circle-opacity': 0.95,
+                // Solo un borde blanco fino, para que se distingan sobre el satélite. Patrimonio no se marca acá:
+                // el aro de patrimonio es del panel admin.
                 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 16, 2],
                 'circle-stroke-color': 'rgba(255,255,255,0.6)'
             }
@@ -349,14 +352,13 @@ export function initMapApp() {
                 .slice(0, 10);
             if (!matches.length) { results.classList.add('hidden'); results.innerHTML = ''; return; }
 
-            results.innerHTML = matches.map((f: any) => `
-                <div class="search-result-item" data-id="${f.id}">
-                    <div>
-                        <div><strong>#${f.properties.nro_relevamiento || '—'}</strong> — ${f.properties.direccion || f.properties.nombre || 'Sin dirección'}</div>
-                        <div class="result-district">${f.properties.distrito || ''}</div>
-                    </div>
-                </div>
-            `).join('');
+            // El texto viene de los datos: se arma con escapeHtml (lib/mapa-publico-html)
+            results.innerHTML = matches.map((f: any) => resultadoBusquedaHtml({
+                id: f.id,
+                nro: f.properties.nro_relevamiento,
+                texto: f.properties.direccion || f.properties.nombre,
+                distrito: f.properties.distrito,
+            })).join('');
             results.classList.remove('hidden');
 
             results.querySelectorAll('.search-result-item').forEach((item: any) => {
@@ -435,13 +437,7 @@ export function initMapApp() {
         const districts = [...new Set(State.geojson.features.map((f: any) => f.properties.distrito).filter(Boolean))].sort() as string[];
         State.activeDistricts = [...districts];
         
-        container.innerHTML = districts.map(d => `
-            <label class="layer-option" style="margin-bottom: 6px;">
-                <input type="checkbox" value="${d}" class="dist-check" checked>
-                <span class="check-custom"></span>
-                ${d}
-            </label>
-        `).join('');
+        container.innerHTML = districts.map((d) => casillaDistritoHtml(d)).join('');
 
         container.querySelectorAll('.dist-check').forEach((chk: any) => {
             chk.addEventListener('change', () => {
@@ -602,19 +598,28 @@ export function initMapApp() {
 
         const statusInfo = CONFIG.statusMap[p.estado_registro] || { color: '#E85D26', label: p.estado_registro };
         
+        // El estado (en carga, en revisión, confirmada) solo se muestra con NEXT_PUBLIC_PUBLICO_CHIPS=1. Apagado,
+        // no hay pastilla de estado y el rótulo del lote usa el color de los puntos, no el del estado.
+        const colorRotulo = CHIPS_PUBLICOS ? statusInfo.color : colorDePuntos(getComputedStyle(document.documentElement).getPropertyValue('--punto'));
+
         const badge = document.getElementById('detail-badge');
         if(badge) {
             badge.textContent = `LOTE #${p.nro_relevamiento || '—'}`;
-            badge.style.background = `${statusInfo.color}18`;
-            badge.style.color = statusInfo.color;
+            badge.style.background = `${colorRotulo}18`;
+            badge.style.color = colorRotulo;
         }
 
         const statusPill = document.getElementById('detail-status-pill');
         if (statusPill) {
-            statusPill.style.display = 'inline-block';
-            statusPill.textContent = statusInfo.label.toUpperCase();
-            statusPill.style.background = `${statusInfo.color}18`;
-            statusPill.style.color = statusInfo.color;
+            if (CHIPS_PUBLICOS) {
+                statusPill.style.display = 'inline-block';
+                statusPill.textContent = statusInfo.label.toUpperCase();
+                statusPill.style.background = `${statusInfo.color}18`;
+                statusPill.style.color = statusInfo.color;
+            } else {
+                statusPill.style.display = 'none';
+                statusPill.textContent = '';
+            }
         }
 
         const setTxt = (id: string, txt: string) => { const e = document.getElementById(id); if(e) e.textContent = txt; };
@@ -623,7 +628,6 @@ export function initMapApp() {
         setTxt('detail-rou', p.rou || '—');
         setTxt('detail-vecinal', p.vecinal || '—');
         setTxt('detail-zone', `Zona ${p.zona_inmobiliaria || '—'}`);
-        setTxt('detail-id', `#${p.nro_relevamiento || '—'}`);
         setTxt('detail-manzana', '—');
 
         const descEl = document.getElementById('detail-desc');
@@ -765,85 +769,46 @@ export function initMapApp() {
         let maxD = '—', maxC = 0; for (const [d, c] of Object.entries(dc) as any) { if (c > maxC) { maxC = c; maxD = d; } }
         
         animateNum(document.getElementById('stat-total'), features.length);
-        animateNum(document.getElementById('stat-districts'), new Set(features.map((f: any) => f.properties.distrito)).size);
-        animateNum(document.getElementById('stat-zones'), new Set(features.map((f: any) => f.properties.zona_inmobiliaria).filter(Boolean)).size);
+        // Vacancias y patrimoniales cambian con el relevamiento (y con el filtro de distrito, como los demás totales)
+        animateNum(document.getElementById('stat-vacancias'), contarVacancias(features));
+        animateNum(document.getElementById('stat-patrimoniales'), contarPatrimoniales(features));
         const stCrit = document.getElementById('stat-critical');
         if(stCrit) stCrit.textContent = maxD;
 
-        // Usar estado_registro real de la API
-        const nConfirmada  = features.filter((f: any) => f.properties.estado_registro === 'confirmada').length;
-        const nEnRevision  = features.filter((f: any) => f.properties.estado_registro === 'en_revision').length;
-        const nCarga       = features.filter((f: any) => f.properties.estado_registro === 'carga').length;
-        const total = features.length || 1;
-        const CIRC = 251.3;
-
-        const pConfirmada = nConfirmada / total;
-        const pEnRevision = nEnRevision / total;
-        const pCarga      = nCarga / total;
-
-        const dConfirmada = pConfirmada * CIRC;
-        const dEnRevision = pEnRevision * CIRC;
-        const dCarga      = pCarga * CIRC;
-
-        const elT  = document.getElementById('donut-treated');
-        const elTg = document.getElementById('donut-treating');
-        const elU  = document.getElementById('donut-untreated');
-
-        if (elT)  { elT.setAttribute('stroke-dasharray',  `${dConfirmada}  ${CIRC - dConfirmada}`);  elT.setAttribute('stroke-dashoffset', '0'); }
-        if (elTg) { elTg.setAttribute('stroke-dasharray', `${dEnRevision} ${CIRC - dEnRevision}`); elTg.setAttribute('stroke-dashoffset', `-${dConfirmada}`); }
-        if (elU)  { elU.setAttribute('stroke-dasharray',  `${dCarga} ${CIRC - dCarga}`); elU.setAttribute('stroke-dashoffset', `-${dConfirmada + dEnRevision}`); }
-
-        const legendEl = document.getElementById('status-legend');
-        if (legendEl) {
-            const items = [
-                { color: '#E85D26', label: 'En carga',       count: nCarga },
-                { color: '#F9A825', label: 'En revisión',    count: nEnRevision },
-                { color: '#34A853', label: 'Confirmadas',    count: nConfirmada },
-            ];
-            legendEl.innerHTML = items.map(item => `
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:12px; height:12px; border-radius:3px; background:${item.color}; flex-shrink:0;"></div>
-                    <div style="flex:1; font-size:13px; color:var(--text-body);">${item.label}</div>
-                    <div style="font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--text-dark);">${item.count}</div>
-                    <div style="font-size:11px; color:var(--text-muted); min-width:34px; text-align:right;">${Math.round(item.count/total*100)}%</div>
-                </div>
-            `).join('');
-        }
-
-        const pt = document.getElementById('prog-treated');
-        const pg = document.getElementById('prog-treating');
-        const pu = document.getElementById('prog-untreated');
-        if (pt) pt.style.width = `${pConfirmada * 100}%`;
-        if (pg) pg.style.width = `${pEnRevision * 100}%`;
-        if (pu) pu.style.width = `${pCarga * 100}%`;
-        const progLabel = document.getElementById('prog-label');
-        if (progLabel) {
-            const resolved = Math.round((nConfirmada + nEnRevision) / total * 100);
-            progLabel.textContent = `${resolved}% de lotes con intervención activa o confirmada`;
+        // "Actualizado: mes año" con la fecha más reciente de los datos que ya recibe el mapa (todos los casos,
+        // no solo los filtrados). Si los datos no traen fecha, se quita el texto.
+        const actualizadoEl = document.getElementById('stats-updated');
+        if (actualizadoEl) {
+            const textoFecha = textoActualizado(State.geojson.features);
+            if (textoFecha) {
+                const fuerte = document.createElement('strong');
+                fuerte.textContent = textoFecha;
+                actualizadoEl.replaceChildren(' · ', fuerte);
+            } else {
+                actualizadoEl.replaceChildren();
+            }
         }
 
         const sortedD = Object.entries(dc).sort((a: any, b: any) => b[1] - a[1]);
         const maxDVal = sortedD[0] ? (sortedD[0][1] as number) : 1;
         const dChart = document.getElementById('district-chart');
         if(dChart) {
-            dChart.innerHTML = sortedD.map(([name, count]: any) => `
-                <div class="chart-row">
-                    <span class="chart-label-name">${name.toLowerCase()}</span>
-                    <div class="chart-bar-bg"><div class="chart-bar" style="width:${Math.round((count/maxDVal)*100)}%"></div></div>
-                    <span class="chart-count">${count}</span>
-                </div>`).join('');
+            dChart.innerHTML = sortedD.map(([name, count]: any) => filaDistritoHtml(name, count, maxDVal)).join('');
+            dChart.querySelectorAll<HTMLElement>('.chart-bar[data-ancho]').forEach((barra) => {
+                barra.style.width = `${barra.dataset.ancho}%`;
+            });
         }
 
-        const sortedR = Object.entries(rouCounts).sort((a: any, b: any) => b[1] - a[1]);
-        const maxRVal = sortedR[0] ? (sortedR[0][1] as number) : 1;
+        // Zonificación: las 5 zonas con más casos y el resto agrupado en "Otras"
+        const barrasR = topZonasConOtras(rouCounts);
+        const maxRVal = Math.max(1, ...barrasR.map((b) => b.cantidad));
         const rChart = document.getElementById('rou-chart');
         if(rChart) {
-            rChart.innerHTML = sortedR.map(([name, count]: any) => `
-                <div class="chart-row">
-                    <span class="chart-label-name" style="min-width: 50px;">${name}</span>
-                    <div class="chart-bar-bg"><div class="chart-bar" style="background:var(--orange-status); width:${Math.round((count/maxRVal)*100)}%"></div></div>
-                    <span class="chart-count">${count}</span>
-                </div>`).join('');
+            rChart.innerHTML = barrasR.map((b) => filaZonaHtml(b, maxRVal)).join('');
+            // El ancho de cada barra se asigna acá (no viaja como estilo dentro del HTML)
+            rChart.querySelectorAll<HTMLElement>('.chart-bar[data-ancho]').forEach((barra) => {
+                barra.style.width = `${barra.dataset.ancho}%`;
+            });
         }
     }
 
