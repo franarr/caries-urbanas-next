@@ -11,39 +11,11 @@
  *   de prefetch, polling ni cache en disco de lo que devuelve.
  */
 import { getToken, clearSession, setExpiracion, setToken, setUser, type RolUsuario } from './sesion';
-import {
-  DEMO_HABILITADO,
-  DEMO_TOKEN,
-  borrarContactoDemo,
-  buscarTitularesDemo,
-  catalogosDemo,
-  contactoDenunciaDemo,
-  crearContactoDemo,
-  crearDenunciaDemo,
-  crearProyectoDemo,
-  denunciasDemo,
-  desvincularProyectoDemo,
-  editarContactoDemo,
-  editarPersonaDemo,
-  editarProyectoDemo,
-  editarRelevamientoDemo,
-  editarVinculoDemo,
-  fichaDemo,
-  marcarDatoPendienteDemo,
-  moderarDenunciaDemo,
-  proyectosDemo,
-  quitarVinculoDemo,
-  relevamientosDemo,
-  vincularProyectoDemo,
-  vincularTitularDemo,
-} from './api-admin-demo';
 
 export { getToken, setToken, clearSession, getUser, setUser, getExpiracion, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
 export type { RolUsuario, UsuarioSesion } from './sesion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
-
-export const esDemo = () => DEMO_HABILITADO && getToken() === DEMO_TOKEN;
 
 // ─── Errores tipados ────────────────────────────────────
 export class SesionVencida extends Error {
@@ -213,7 +185,6 @@ export interface Catalogos {
 }
 
 export async function fetchCatalogos(): Promise<Catalogos> {
-  if (esDemo()) return catalogosDemo();
   return apiAdmin<Catalogos>('/admin/catalogos');
 }
 
@@ -254,7 +225,6 @@ export interface ListadoParams {
 }
 
 export async function fetchRelevamientos(params: ListadoParams = {}): Promise<ListadoResponse> {
-  if (esDemo()) return relevamientosDemo(params);
 
   const query = new URLSearchParams();
   if (params.pagina) query.set('pagina', String(params.pagina));
@@ -449,7 +419,6 @@ export interface FichaCompleta {
 
 /** Cada llamada escribe una fila de auditoría. Pedirla solo al abrir la ficha. */
 export async function fetchFichaCompleta(id: number): Promise<FichaCompleta> {
-  if (esDemo()) return fichaDemo(id);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/completo`);
 }
 
@@ -515,7 +484,6 @@ export interface EditarRelevamientoDto {
 
 /** Campos del DTO editables; mandar solo lo que cambió (§8.5). Padrones/partidas siempre completos si cambiaron. */
 export function editarRelevamiento(id: number, dto: EditarRelevamientoDto): Promise<FichaCompleta> {
-  if (esDemo()) return editarRelevamientoDemo(id, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(dto),
@@ -554,7 +522,6 @@ export interface MarcarDatoPendienteDto {
 
 /** Marca (o deshace, con `estado: 'pendiente'`) un dato pendiente puntual (§8.12). */
 export function marcarDatoPendiente(id: number, campo: CampoPendiente, dto: MarcarDatoPendienteDto): Promise<FichaCompleta> {
-  if (esDemo()) return marcarDatoPendienteDemo(id, campo, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${id}/datos-pendientes/${campo}`, {
     method: 'PUT',
     body: JSON.stringify(dto),
@@ -574,7 +541,6 @@ export function refrescarAgregados(): void {
 // ─── Proyectos de ordenanza / "expedientes" (§8.13) ─────
 /** Cualquier rol. Un proyecto puede cubrir varias caries: `relevamientos` trae sus IDs. */
 export function fetchProyectos(): Promise<ProyectoCatalogo[]> {
-  if (esDemo()) return proyectosDemo();
   return apiAdmin<ProyectoCatalogo[]>('/admin/proyectos');
 }
 
@@ -591,19 +557,16 @@ export interface CrearEditarProyectoDto {
 
 /** Rol admin o tecnico. `numero_expediente` repetido → 409 (ErrorApi). */
 export function crearProyecto(dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
-  if (esDemo()) return crearProyectoDemo(dto);
   return apiAdmin<ProyectoCatalogo>('/admin/proyectos', { method: 'POST', body: JSON.stringify(dto) });
 }
 
 /** Rol admin o tecnico. Edita el proyecto en sí: si cubre varias caries, el cambio se ve en todas. */
 export function editarProyecto(id: number, dto: CrearEditarProyectoDto): Promise<ProyectoCatalogo> {
-  if (esDemo()) return editarProyectoDemo(id, dto);
   return apiAdmin<ProyectoCatalogo>(`/admin/proyectos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
 /** Rol admin o tecnico. Vincular un proyecto existente a esta carie. Ya vinculado → 409. */
 export function vincularProyecto(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
-  if (esDemo()) return vincularProyectoDemo(relevamientoId, proyectoId);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/proyectos`, {
     method: 'POST',
     body: JSON.stringify({ proyecto_id: proyectoId }),
@@ -612,7 +575,6 @@ export function vincularProyecto(relevamientoId: number, proyectoId: number): Pr
 
 /** Rol admin o tecnico. Quita el vínculo; el proyecto sigue existiendo. No vinculado → 404. */
 export function desvincularProyecto(relevamientoId: number, proyectoId: number): Promise<FichaCompleta> {
-  if (esDemo()) return desvincularProyectoDemo(relevamientoId, proyectoId);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/proyectos/${proyectoId}`, { method: 'DELETE' });
 }
 
@@ -687,46 +649,38 @@ export interface EditarContactoDto {
  * deja una fila en acceso_log. Llamar solo al enviar la búsqueda, nunca por tecla.
  */
 export function buscarTitulares(q: string): Promise<PersonaTitular[]> {
-  if (esDemo()) return buscarTitularesDemo(q);
   return apiAdmin<PersonaTitular[]>(`/admin/titulares?q=${encodeURIComponent(q)}`);
 }
 
 /** 409 con `titularId` = la persona nueva ya existe; 409 sin `titularId` = ya vinculado con ese rol y fuente. */
 export function vincularTitular(relevamientoId: number, dto: VincularTitularDto): Promise<FichaCompleta> {
-  if (esDemo()) return vincularTitularDemo(relevamientoId, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares`, { method: 'POST', body: JSON.stringify(dto) });
 }
 
 export function editarVinculo(relevamientoId: number, vinculoId: number, dto: EditarVinculoDto): Promise<FichaCompleta> {
-  if (esDemo()) return editarVinculoDemo(relevamientoId, vinculoId, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares/${vinculoId}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
 /** Quita el vínculo; la persona y sus contactos quedan. */
 export function quitarVinculo(relevamientoId: number, vinculoId: number): Promise<FichaCompleta> {
-  if (esDemo()) return quitarVinculoDemo(relevamientoId, vinculoId);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares/${vinculoId}`, { method: 'DELETE' });
 }
 
 /** Cambia la persona en TODAS las caries donde figura. Devuelve la persona, no la ficha. */
 export function editarPersona(titularId: number, dto: EditarPersonaDto): Promise<PersonaTitular> {
-  if (esDemo()) return editarPersonaDemo(titularId, dto);
   return apiAdmin<PersonaTitular>(`/admin/titulares/${titularId}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
 export function crearContacto(relevamientoId: number, dto: CrearContactoDto): Promise<FichaCompleta> {
-  if (esDemo()) return crearContactoDemo(relevamientoId, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos`, { method: 'POST', body: JSON.stringify(dto) });
 }
 
 export function editarContacto(relevamientoId: number, contactoId: number, dto: EditarContactoDto): Promise<FichaCompleta> {
-  if (esDemo()) return editarContactoDemo(relevamientoId, contactoId, dto);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos/${contactoId}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
 /** Borra de verdad; queda registrado en acceso_log. */
 export function borrarContacto(relevamientoId: number, contactoId: number): Promise<FichaCompleta> {
-  if (esDemo()) return borrarContactoDemo(relevamientoId, contactoId);
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/contactos/${contactoId}`, { method: 'DELETE' });
 }
 
@@ -768,7 +722,6 @@ export interface DenunciasParams {
 
 /** Cualquier rol autenticado. Ordenadas por fecha descendente (§8.9). */
 export async function fetchDenuncias(params: DenunciasParams = {}): Promise<DenunciasResponse> {
-  if (esDemo()) return denunciasDemo(params);
 
   const query = new URLSearchParams();
   if (params.pagina) query.set('pagina', String(params.pagina));
@@ -815,7 +768,6 @@ export interface ModerarDenunciaDto {
  * validar contra el listado ya cargado antes de mandar.
  */
 export function moderarDenuncia(id: number, dto: ModerarDenunciaDto): Promise<Denuncia> {
-  if (esDemo()) return moderarDenunciaDemo(id, dto);
   return apiAdmin<Denuncia>(`/admin/denuncias/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
 }
 
@@ -838,7 +790,6 @@ export interface CrearDenunciaDto {
  * lo fija en `web`.
  */
 export function crearDenuncia(dto: CrearDenunciaDto): Promise<Denuncia> {
-  if (esDemo()) return crearDenunciaDemo(dto);
   return apiAdmin<Denuncia>('/admin/denuncias', { method: 'POST', body: JSON.stringify(dto) });
 }
 
@@ -853,7 +804,6 @@ export interface ContactoDenuncia {
  * estado global ni en localStorage (§8.11).
  */
 export function fetchContactoDenuncia(id: number): Promise<ContactoDenuncia> {
-  if (esDemo()) return contactoDenunciaDemo(id);
   return apiAdmin<ContactoDenuncia>(`/admin/denuncias/${id}/contacto`);
 }
 

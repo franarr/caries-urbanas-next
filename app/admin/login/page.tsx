@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ErrorApi, SesionVencida, getToken, login, loginConGoogle, mensajeDeError } from '@/lib/api-admin';
-import { DEMO_HABILITADO, loginDemo } from '@/lib/api-admin-demo';
 import { BotonGoogle, GOOGLE_CLIENT_ID } from '@/components/admin/BotonGoogle';
 
 export default function AdminLoginPage() {
@@ -59,11 +58,6 @@ export default function AdminLoginPage() {
     }
   };
 
-  const handleDemo = () => {
-    loginDemo('admin');
-    router.replace('/admin');
-  };
-
   return (
     <div className="login-page">
       <div className="login-main">
@@ -113,18 +107,6 @@ export default function AdminLoginPage() {
                 <span className="login-divider-text">o</span>
               </div>
               <BotonGoogle onCredencial={handleGoogle} onError={setErrorMsg} />
-            </>
-          )}
-
-          {DEMO_HABILITADO && (
-            <>
-              <div className="login-divider">
-                <span className="login-divider-text">acceso de evaluación</span>
-              </div>
-
-              <button type="button" onClick={handleDemo} className="btn-outline btn-block">
-                Acceder en modo prototipo →
-              </button>
             </>
           )}
         </div>

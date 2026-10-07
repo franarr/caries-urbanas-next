@@ -2606,24 +2606,6 @@ input[type="checkbox"] {
   gap: var(--sp-4);
 }
 
-.login-divider {
-  position: relative;
-  margin: var(--sp-5) 0 var(--sp-4);
-  border-top: 1px solid var(--border);
-}
-
-.login-divider-text {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translate(-50%, -50%);
-  background: var(--surface);
-  padding: 0 var(--sp-2);
-  font-size: var(--fs-1);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
 .login-footer {
   flex-shrink: 0;
   border-top: 1px solid var(--border);
