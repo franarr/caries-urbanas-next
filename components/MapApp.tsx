@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { initMapApp } from '../lib/mapLogic';
 import { PARTICIPACION_ACTIVA } from '../lib/funcionalidades';
 import { CHIPS_PUBLICOS } from '../lib/publico-config';
@@ -22,9 +23,9 @@ export default function MapApp() {
             <div id="loading-screen">
                 <div className="loader-content">
                     <div className="loader-pin">
-                        <img src="/image/cariesurbanas.svg" alt="Logo Caries Urbanas" style={{ width: '80px' }} />
+                        {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
+                        <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="loader-logo" />
                     </div>
-                    <h1 className="loader-brand">Caries Urbanas</h1>
                     <p className="loader-text">Cargando observatorio urbano...</p>
                     <div className="loader-bar">
                         <div className="loader-bar-fill" id="loader-bar-fill"></div>
@@ -123,7 +124,7 @@ export default function MapApp() {
                 
                 <div className="tour-card" style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--bg-white)', borderRadius: '20px', padding: '24px', width: '300px', zIndex: 10000, textAlign: 'center', boxShadow: '0 20px 40px rgba(0,0,0,0.4)' }}>
                     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 16px' }}>
-                        <img src="/image/cariesurbanas.svg" alt="Caries Urbanas Logo" style={{ width: '48px' }} />
+                        <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={160} height={99} unoptimized className="tour-logo" />
                     </div>
                     <h2 style={{ margin: '0 0 8px', fontSize: '20px', fontFamily: 'var(--font)', fontWeight: 800 }}>¡Bienvenido al Observatorio!</h2>
                     <p style={{ margin: '0 0 20px', fontSize: '14px', color: 'var(--text-muted)' }}>Te mostramos rápidamente cómo explorar el mapa de Caries Urbanas.</p>
