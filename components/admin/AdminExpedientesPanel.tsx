@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { formatearFechaDate, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
+import { enlaceSiemSeguro } from '@/lib/proyecto-form';
 import { AdminProyectoModal } from './AdminProyectoModal';
 import { AdminRowMenu } from './AdminRowMenu';
 import { AdminVincularProyectoModal } from './AdminVincularProyectoModal';
@@ -110,7 +111,17 @@ export function AdminExpedientesPanel({
           <tbody>
             {proyectos.map((p) => (
               <tr key={p.id}>
-                <td>{p.numero_expediente ?? '—'}</td>
+                <td>
+                  {(() => {
+                    const enlace = enlaceSiemSeguro(p.enlace_siem);
+                    if (!enlace) return p.numero_expediente ?? '—';
+                    return (
+                      <a href={enlace} target="_blank" rel="noopener noreferrer" className="action-btn-link" title="Abrir el expediente en el SIEM">
+                        {p.numero_expediente ?? 'Ver en SIEM'}
+                      </a>
+                    );
+                  })()}
+                </td>
                 <td>{p.titulo ? p.titulo : <span className="exp-titulo-vacio">Sin título</span>}</td>
                 <td>{p.estado || '—'}</td>
                 <td>{p.numero_resolucion ?? '—'}</td>

@@ -381,6 +381,8 @@ export interface Proyecto {
   estado: string;
   numero_resolucion: string | null;
   fecha_presentacion: string | null;
+  /** Link al expediente en el SIEM (`http`/`https`); `null` si no se cargó. Solo del panel (§8.13). */
+  enlace_siem: string | null;
 }
 
 /** Forma completa de `GET /admin/proyectos` (§8.13): trae además la nota y todas las caries que cubre. */
@@ -581,6 +583,8 @@ export interface CrearEditarProyectoDto {
   numero_resolucion?: string;
   fecha_presentacion?: string;
   nota?: string;
+  /** URL `http`/`https` de hasta 500 caracteres; `null` la borra. Otro esquema → 400. */
+  enlace_siem?: string | null;
 }
 
 /** Rol admin o tecnico. `numero_expediente` repetido → 409 (ErrorApi). */
@@ -849,6 +853,58 @@ export interface ContactoDenuncia {
 export function fetchContactoDenuncia(id: number): Promise<ContactoDenuncia> {
   if (esDemo()) return contactoDenunciaDemo(id);
   return apiAdmin<ContactoDenuncia>(`/admin/denuncias/${id}/contacto`);
+}
+
+// ─── Agenda global de contactos (§8.15) ──────────────────
+export interface ContactoAgenda {
+  id: number;
+  /** Id interno de la carie: sirve para abrir su ficha y para editar o borrar el contacto con las rutas de la carie. */
+  relevamiento_id: number;
+  nro_relevamiento: number;
+  direccion: string | null;
+  titular_id: number | null;
+  nombre: string;
+  vinculo: string;
+  tipo: string;
+  valor: string;
+  nota: string | null;
+  actualizado_en: string;
+}
+
+export interface AgendaContactosResponse {
+  total: number;
+  pagina: number;
+  tamanio: number;
+  items: ContactoAgenda[];
+}
+
+export interface AgendaContactosParams {
+  /** Número de carie (no el id interno). */
+  nro_relevamiento?: number;
+  /** Mínimo 2 caracteres: nombre, titular, teléfono, email o nota. */
+  q?: string;
+  vinculo?: VinculoContacto;
+  tipo?: TipoContacto;
+  pagina?: number;
+  /** Máximo 100 (default 25). */
+  tamanio?: number;
+}
+
+/**
+ * Rol admin o tecnico (`lectura` → 403). **Auditado**: cada respuesta con resultados deja una fila en
+ * `acceso_log` por cada par (carie, titular) entregado. Pedir solo cuando la persona busca, nunca en
+ * un prefetch ni con polling, y no guardar el resultado fuera de memoria.
+ */
+export function fetchAgendaContactos(params: AgendaContactosParams = {}): Promise<AgendaContactosResponse> {
+  const query = new URLSearchParams();
+  if (params.nro_relevamiento) query.set('nro_relevamiento', String(params.nro_relevamiento));
+  if (params.q) query.set('q', params.q);
+  if (params.vinculo) query.set('vinculo', params.vinculo);
+  if (params.tipo) query.set('tipo', params.tipo);
+  if (params.pagina) query.set('pagina', String(params.pagina));
+  if (params.tamanio) query.set('tamanio', String(params.tamanio));
+  const qs = query.toString();
+  return apiAdmin<AgendaContactosResponse>(`/admin/contactos${qs ? `?${qs}` : ''}`);
 }
 
 // ─── Deudas de una carie (§8.16) ─────────────────────────
