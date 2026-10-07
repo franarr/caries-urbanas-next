@@ -2,6 +2,8 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
+import { topZonasConOtras } from './estadisticas-publicas';
+import { filaZonaHtml } from './mapa-publico-html';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -780,16 +782,16 @@ export function initMapApp() {
                 </div>`).join('');
         }
 
-        const sortedR = Object.entries(rouCounts).sort((a: any, b: any) => b[1] - a[1]);
-        const maxRVal = sortedR[0] ? (sortedR[0][1] as number) : 1;
+        // Zonificación: las 5 zonas con más casos y el resto agrupado en "Otras"
+        const barrasR = topZonasConOtras(rouCounts);
+        const maxRVal = Math.max(1, ...barrasR.map((b) => b.cantidad));
         const rChart = document.getElementById('rou-chart');
         if(rChart) {
-            rChart.innerHTML = sortedR.map(([name, count]: any) => `
-                <div class="chart-row">
-                    <span class="chart-label-name" style="min-width: 50px;">${name}</span>
-                    <div class="chart-bar-bg"><div class="chart-bar" style="background:var(--orange-status); width:${Math.round((count/maxRVal)*100)}%"></div></div>
-                    <span class="chart-count">${count}</span>
-                </div>`).join('');
+            rChart.innerHTML = barrasR.map((b) => filaZonaHtml(b, maxRVal)).join('');
+            // El ancho de cada barra se asigna acá (no viaja como estilo dentro del HTML)
+            rChart.querySelectorAll<HTMLElement>('.chart-bar[data-ancho]').forEach((barra) => {
+                barra.style.width = `${barra.dataset.ancho}%`;
+            });
         }
     }
 

@@ -202,6 +202,10 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 .chart-bar-bg { flex: 1; height: 20px; background: var(--border); border-radius: 4px; overflow: hidden; }
 .chart-bar { height: 100%; background: var(--accent); border-radius: 4px; min-width: 2px; transition: width 0.8s var(--ease); }
 .chart-count { font-size: 12px; font-weight: 700; font-family: var(--font-mono); color: var(--text-dark); min-width: 28px; text-align: right; }
+/* Zonificación: barras horizontales; las zonas con poco peso se agrupan en "Otras" (gris, para que no compita) */
+.chart-label-zona { min-width: 64px; }
+.chart-bar-zona { background: var(--orange-status); }
+.chart-bar-otras { background: var(--text-muted); }
 
 /* ===== BUTTONS ===== */
 .btn-primary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-family: var(--font); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; transition: all 0.2s; box-shadow: 0 3px 12px var(--accent-glow); }
