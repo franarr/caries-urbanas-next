@@ -601,7 +601,8 @@ body {
 
 .case-id {
   font-family: var(--font-mono);
-  font-weight: 600;
+  font-size: var(--fs-2);
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -2656,11 +2657,15 @@ input[type="checkbox"] {
   min-width: 0;
 }
 
-.caratula-title-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
+/* "Relevamiento #0001" arriba del título: el número es lo que el equipo usa para nombrar el caso */
+.caratula-relevamiento {
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.caratula-relevamiento-nro {
+  font-family: var(--font-mono);
 }
 
 .caratula-title {
@@ -2671,12 +2676,6 @@ input[type="checkbox"] {
   color: var(--text);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.caratula-nro {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2);
-  color: var(--text-secondary);
 }
 
 .caratula-sub {
@@ -3289,6 +3288,11 @@ input[type="checkbox"] {
     gap: var(--sp-1) var(--sp-3);
     font-size: var(--fs-1);
     color: var(--text-secondary);
+  }
+
+  /* El número de relevamiento destaca sobre el resto de los datos de la tarjeta */
+  .mcard-meta .case-id {
+    font-size: var(--fs-2);
   }
 
   .mcard-falta {

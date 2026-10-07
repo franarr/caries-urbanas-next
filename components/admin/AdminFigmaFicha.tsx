@@ -205,10 +205,10 @@ export function AdminFigmaFicha({
       {/* Carátula del caso */}
       <header className="caratula">
         <div className="caratula-main">
-          <div className="caratula-title-row">
-            <h1 className="caratula-title">{titulo}</h1>
-            <span className="caratula-nro">{formatearNroCaso(nro)}</span>
-          </div>
+          <p className="caratula-relevamiento">
+            Relevamiento <span className="caratula-relevamiento-nro">{formatearNroCaso(nro)}</span>
+          </p>
+          <h1 className="caratula-title">{titulo}</h1>
           <p className="caratula-sub" title="Tipo · vecinal y distrito de descentralización">
             {lineaUbicacion({
               tipo: TIPO_LABELS[tipo] ?? tipo,
