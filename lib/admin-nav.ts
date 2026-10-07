@@ -7,9 +7,9 @@
  */
 
 /** `expedientes` es la pestaña "Antecedentes edilicios": se mantiene la clave para no romper enlaces. */
-export type TabFicha = 'datos' | 'titularidad' | 'deudas' | 'expedientes' | 'visitas';
+export type TabFicha = 'datos' | 'titularidad' | 'deudas' | 'expedientes' | 'visitas' | 'fotos';
 
-export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas', 'expedientes', 'visitas'];
+export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas', 'expedientes', 'visitas', 'fotos'];
 
 /** Clave del cache de la ficha completa (lectura auditada, §2.3 del contrato). */
 export const keyFicha = (id: number) => ['admin-ficha', id] as const;

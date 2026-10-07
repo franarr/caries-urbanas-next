@@ -272,13 +272,17 @@ Los pines del mapa. Un `FeatureCollection` listo para tirarle a MapLibre.
         "estado_registro": "carga",
         "geo_fuente": "tablero",
         "geo_verificado": false,
-        "actualizado_en": "2026-09-01T18:22:10.481+00:00"
+        "actualizado_en": "2026-09-01T18:22:10.481+00:00",
+        "foto_id": 9
       }
     }
   ]
 }
 ```
 
+- **`foto_id`** es el id de la foto de portada del caso (la más reciente de las que
+  el equipo marcó como públicas) o `null` si no tiene. Para mostrarla armá
+  `/api/public/media/<foto_id>` (§7.5). **No es una URL ni una clave del bucket.**
 - **El `id` está a nivel de Feature, no dentro de `properties`.** Es el id
   que necesitás para abrir la ficha. En MapLibre lo leés como `feature.id`.
 - Trae **ETag** y `Cache-Control: public, max-age=300`. Si repetís el
@@ -353,12 +357,24 @@ Ficha pública de un caso. `404` si no existe o no es público.
   "geo_fuente": "tablero",
   "geo_verificado": false,
   "creado_en": "2026-08-28T14:02:00.000Z",
-  "actualizado_en": "2026-09-01T18:22:10.481Z"
+  "actualizado_en": "2026-09-01T18:22:10.481Z",
+  "fotos": [
+    {
+      "id": 9,
+      "url": "/api/public/media/9",
+      "fecha": "2026-09-20",
+      "descripcion": "Frente del predio"
+    }
+  ]
 }
 ```
 
-Tiene tres campos que el geojson no trae: `descripcion`, `manzana` y
-`creado_en`. Todo lo demás ya está en el pin, así que podés abrir el popup
+`fotos` trae solo las que el equipo marcó como públicas, la más reciente
+primero; `[]` si no hay. `url` es una ruta relativa de esta API (§7.5): se usa
+tal cual como `src` de un `<img>`, anteponiéndole el dominio del backend.
+
+Tiene cuatro campos que el geojson no trae: `descripcion`, `manzana`,
+`creado_en` y `fotos`. Todo lo demás ya está en el pin, así que podés abrir el popup
 con lo que tenés y pedir la ficha solo si el usuario expande.
 
 ### 7.4 `POST /api/public/denuncias`
@@ -396,6 +412,20 @@ El formulario de "reportar un caso" del mapa público.
 el vecino consulte su denuncia después: sería un endpoint público que lee
 datos de contacto. La UI tiene que ser "recibimos tu reporte" y nada más;
 no prometas número de seguimiento.
+
+### 7.5 `GET /api/public/media/:id` — foto pública
+
+Sirve la imagen de una foto pública. **Responde `302`** a una URL firmada de
+vida corta del bucket privado (5 min); el navegador la sigue solo, así que
+funciona directo como `<img src="…/api/public/media/9">` o en el popup de
+MapLibre. No hace falta `fetch` ni CORS para mostrarla.
+
+- `404` si la foto no existe, no es pública, fue dada de baja o su caso dejó
+  de estar `confirmada`. (Mismo `404` para todos los casos: no se puede
+  averiguar qué ids existen.)
+- `Cache-Control: public, max-age=60`: el redirect se cachea menos de lo que
+  dura la URL firmada, así que no vas a ver imágenes vencidas.
+- **No guardes la URL a la que redirige**: vence. Guardá el id.
 
 ---
 
@@ -841,8 +871,9 @@ una fila en `acceso_log` con la denuncia, igual que abrir una ficha.
 #### 8.11 bis `POST /api/admin/denuncias/:id/media` — registrar una imagen
 
 Rol `admin` o `tecnico`. Registra la **clave de un objeto que ya está en el
-bucket**; no sube nada. La subida (presign) todavía no existe: depende del
-bucket S3, que es el siguiente paso.
+bucket**; no sube nada. Para subir el archivo usá `POST /api/admin/media/presign`
+con `denuncia_id` (§8.18) y después registrá acá la `clave` que devolvió. Para
+verlas: `GET /api/admin/denuncias/:id/media` (§8.18).
 
 ```json
 { "clave": "denuncias/<token>/foto-1.jpg", "tipo": "foto", "fecha": "2026-09-01" }
@@ -1167,6 +1198,184 @@ Mismos campos, opcionales; body vacío → `400`. Devuelve la visita.
 fila se conserva (puede tener fotos o eventos asociados). Una visita ya dada
 de baja o inexistente → `404`.
 
+### 8.18 Fotos y documentos (S3 privado)
+
+El bucket es **siempre privado**. El archivo **nunca pasa por el backend**: el
+navegador lo sube directo al bucket con una URL prefirmada, y el backend
+después verifica que quedó bien. Son tres pasos:
+
+```
+1. POST /api/admin/media/presign          → { clave, url_subida, content_type, … }
+2. PUT  <url_subida>  (directo al bucket)  → el archivo
+3. POST /api/admin/relevamientos/:id/media → registra la foto (el backend hace un HEAD al bucket)
+```
+
+> Si el bucket no está configurado (faltan las variables `S3_*`), los
+> endpoints de escritura responden **`503`** con
+> `"El almacenamiento de imágenes todavía no está configurado."` y la galería
+> sale vacía. Es un estado normal del entorno, no un error del cliente.
+
+#### `POST /api/admin/media/presign`
+
+Rol `admin` o `tecnico`. Pide una URL para subir **un** archivo.
+
+```json
+{ "relevamiento_id": 42, "tipo_contenido": "image/jpeg", "tamano_bytes": 2480113 }
+```
+
+- Destino: `relevamiento_id` (una carie) **o** `denuncia_id` (una denuncia),
+  exactamente uno de los dos; si no, `400`. Inexistente → `404`.
+- `tipo_contenido`: `image/jpeg` | `image/png` | `image/webp` |
+  `application/pdf`. Cualquier otro → `400` (no hay SVG ni HEIC).
+- `tamano_bytes`: el tamaño **exacto** del archivo, `1 … 10 MB` (configurable
+  con `MEDIA_MAX_MB`). Va firmado en la URL.
+
+Respuesta `200`:
+
+```json
+{
+  "clave": "relevamientos/42/0f8fad5b-d9cb-469f-a165-70867728950e.jpg",
+  "url_subida": "https://…/relevamientos/42/0f8fad5b-….jpg?X-Amz-Signature=…",
+  "metodo": "PUT",
+  "content_type": "image/jpeg",
+  "expira_en": "2026-10-08T15:05:00.000Z",
+  "tamano_maximo_bytes": 10485760
+}
+```
+
+La URL vence a los **5 minutos** (`MEDIA_SUBIDA_SEGUNDOS`). Guardá la `clave`:
+la necesitás en el paso 3.
+
+#### Paso 2 — subir el archivo
+
+```ts
+const archivo: File = input.files[0];
+const p = await api('/admin/media/presign', {
+  method: 'POST',
+  body: JSON.stringify({
+    relevamiento_id: id,
+    tipo_contenido: archivo.type,
+    tamano_bytes: archivo.size,
+  }),
+});
+const subida = await fetch(p.url_subida, {
+  method: p.metodo,
+  headers: { 'Content-Type': p.content_type }, // EXACTO: va firmado
+  body: archivo,                                // el navegador pone el Content-Length solo
+});
+if (!subida.ok) throw new Error('No se pudo subir la imagen');
+```
+
+- Es una llamada **directa al bucket**, no a la API: **no lleva** el
+  `Authorization: Bearer`. Mandarlo rompe la firma.
+- `Content-Type` y tamaño tienen que ser los del presign; si no, el bucket
+  rechaza la subida (`403`).
+- **Requiere CORS en el bucket** (`PUT` desde el dominio del panel). Si el
+  navegador bloquea el PUT con un error de CORS, es configuración del bucket,
+  no de la API: ver `DESPLIEGUE.md` §3b.
+- Comprimí/redimensioná la foto del celular en el cliente si podés: 10 MB es
+  el tope, no el objetivo.
+
+#### `POST /api/admin/relevamientos/:id/media` — registrar
+
+Rol `admin` o `tecnico`.
+
+```json
+{
+  "clave": "relevamientos/42/0f8fad5b-….jpg",
+  "fecha": "2026-10-01",
+  "descripcion": "Frente, vereda con pasto alto",
+  "visita_id": 5,
+  "publica": false
+}
+```
+
+Solo `clave` es obligatoria. `fecha` (`AAAA-MM-DD`) es la de la **toma**: sin
+fecha cierta una foto no es evidencia. `visita_id` tiene que ser una visita de
+**esta** carie. `publica` es `false` por defecto (ver abajo).
+
+El backend verifica contra el bucket antes de crear nada:
+
+| Falla | Código |
+|---|---|
+| La clave no es de esta carie, no tiene la forma que genera el presign, o trae `../` | `400` |
+| El archivo todavía no está en el bucket (¿terminó el PUT?) | `400` |
+| El tipo real no es de los admitidos, o no coincide con la extensión | `400` |
+| Pesa 0 bytes o más de `MEDIA_MAX_MB` | `400` |
+| `publica: true` sobre un PDF | `400` |
+| Visita ajena o inexistente | `400` |
+| La misma clave ya está registrada | `409` |
+| Carie inexistente | `404` |
+
+Devuelve `201` con la foto (`MediaDto`, ver abajo).
+
+#### `GET /api/admin/relevamientos/:id/media` — galería
+
+**Cualquier rol** (no hay datos personales; las notas de visita ya las ve
+`lectura`). Array, la toma más reciente primero; las dadas de baja no salen.
+
+```json
+[{
+  "id": 9,
+  "relevamiento_id": 42,
+  "visita_id": 5,
+  "tipo": "foto",
+  "tipo_contenido": "image/jpeg",
+  "tamano_bytes": 2480113,
+  "fecha": "2026-10-01",
+  "descripcion": "Frente, vereda con pasto alto",
+  "publica": false,
+  "subida_por": "Solange",
+  "creado_en": "2026-10-02T12:00:00.000Z",
+  "url": "https://…/relevamientos/42/….jpg?X-Amz-Signature=…",
+  "url_expira_en": "2026-10-02T12:05:00.000Z"
+}]
+```
+
+- **`url` es una URL prefirmada que vence a los 5 minutos**
+  (`MEDIA_LECTURA_SEGUNDOS`). Usala para el `<img src>` y **no la guardes**:
+  si la pantalla queda abierta, volvé a pedir la galería. Un `403` al cargar
+  una imagen casi siempre es una URL vencida.
+- `tipo`: `foto` | `documento` (PDF). Para un documento mostrá un ícono y un
+  enlace, no un `<img>`.
+- La clave del objeto en el bucket **no se devuelve** en ninguna respuesta.
+
+#### `PATCH /api/admin/media/:id` — editar y publicar
+
+Rol `admin` o `tecnico`. Campos opcionales: `fecha`, `descripcion`,
+`visita_id`, `publica`. Body vacío → `400`. Devuelve la foto.
+
+#### `DELETE /api/admin/media/:id`
+
+Rol `admin` o `tecnico`. **Baja lógica**: `204`; la foto sale de la galería y
+del mapa público, la fila y el archivo del bucket se conservan. Ya dada de
+baja → `404`.
+
+#### Qué se ve en el mapa público (`publica`)
+
+**Una foto NO es pública por defecto.** Puede mostrar personas, patentes o el
+interior de una vivienda; alguien del equipo la revisa y la marca con
+`publica: true`. Reglas:
+
+- Solo las **fotos** (no los PDF) pueden ser públicas.
+- Aunque esté marcada, solo se ve si el caso está **`confirmada`**: al sacar
+  el caso de ese estado sus fotos dejan de ser públicas solas.
+- Despublicar o dar de baja corta el acceso al instante (una URL ya firmada
+  vive hasta que vence, ≤ 5 min).
+- El **epígrafe (`descripcion`) también es público** en esas fotos: no cargar
+  datos personales ahí.
+- Pensalo en la UI: un interruptor "Mostrar en el mapa público" por foto,
+  apagado de entrada, con una advertencia al encenderlo.
+
+Cómo la consume el mapa público: §7.1 (`foto_id`), §7.3 (`fotos`) y §7.5.
+
+#### `GET /api/admin/denuncias/:id/media` — imágenes de una denuncia
+
+Rol `admin` o `tecnico` (es contenido de un vecino). Array
+`[{ id, denuncia_id, tipo, fecha, creado_en, url, url_expira_en }]`, con la
+misma URL prefirmada de 5 minutos. Para subir una imagen a una denuncia: el
+mismo presign con `denuncia_id` y después §8.11 bis para registrar la clave.
+
 ---
 
 ## 9. Valores válidos
@@ -1209,8 +1418,8 @@ No diseñes contra esto sin avisarme; cuando haga falta lo priorizamos.
 
 | Falta | Estado |
 |---|---|
-| Subida de fotos (`POST /admin/media/presign`) | Bloqueado: el bucket S3 privado (Railway Bucket) no existe todavía; es lo siguiente, junto con la migración de las imágenes de las caries existentes |
-| Foto en la denuncia ciudadana (`POST /public/denuncias`) | El modelo ya existe (0011, §8.11 bis); falta el presign público, que depende del bucket |
+| Migrar las fotos que ya existen (Google My Maps / Drive) al bucket | Pendiente: es un proceso aparte (script), no un endpoint. Hasta entonces las caries arrancan sin fotos |
+| Foto en la denuncia ciudadana (`POST /public/denuncias`) | El modelo y el almacenamiento ya existen (0011, §8.18); falta el presign **público** (subida anónima: rate limit, tope por denuncia) |
 | Tramitar una denuncia → crear el relevamiento | **Idea a futuro, no se desarrolla ahora.** Hoy solo se puede *vincular* a una carie existente (§8.10). Se retoma cuando el equipo termine lo que tiene en curso |
 | Borrar deudas y títulos ejecutivos | Decisión: solo alta y edición (§8.16); un dato mal cargado se corrige editándolo |
 | Ficha PDF (`GET /admin/relevamientos/:id/ficha.pdf`) | Pendiente. Hay un ejemplo del formato esperado |
