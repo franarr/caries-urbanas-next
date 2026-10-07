@@ -2,6 +2,8 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
+import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
+import { limpiarImagen } from './media-imagen';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -895,10 +897,64 @@ export function initMapApp() {
         if (!form) return;
         const btnSubmit = document.getElementById('denuncia-submit') as HTMLButtonElement;
         const msgEl = document.getElementById('denuncia-msg');
+        const inputFotos = document.getElementById('denuncia-fotos') as HTMLInputElement | null;
+        const listaFotos = document.getElementById('denuncia-fotos-lista');
+
+        // Fotos ya limpiadas (sin EXIF), listas para subir. Nunca se guarda la original (§7.6).
+        let fotos: File[] = [];
+        let preparandoFotos = false;
+
+        const pintarFotos = () => {
+            if (!listaFotos) return;
+            listaFotos.replaceChildren(...fotos.map((f, i) => {
+                const li = document.createElement('li');
+                li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0';
+                const nombre = document.createElement('span');
+                nombre.textContent = f.name;
+                const quitar = document.createElement('button');
+                quitar.type = 'button';
+                quitar.textContent = 'Quitar';
+                quitar.style.cssText = 'background:none;border:none;color:var(--red);cursor:pointer;font-size:12px;text-decoration:underline';
+                quitar.addEventListener('click', () => { fotos = fotos.filter((_, j) => j !== i); pintarFotos(); });
+                li.append(nombre, quitar);
+                return li;
+            }));
+        };
+
+        inputFotos?.addEventListener('change', async () => {
+            const elegidas = Array.from(inputFotos.files ?? []);
+            inputFotos.value = ''; // permite volver a elegir la misma foto
+            if (!msgEl || elegidas.length === 0) return;
+            msgEl.textContent = '';
+            const avisos: string[] = [];
+            preparandoFotos = true;
+            btnSubmit.disabled = true;
+            try {
+                for (const f of elegidas) {
+                    if (fotos.length >= MAX_FOTOS_DENUNCIA) { avisos.push(`Máximo ${MAX_FOTOS_DENUNCIA} fotos.`); break; }
+                    const problema = validarFotoDenuncia(f);
+                    if (problema) { avisos.push(`${f.name}: ${problema}`); continue; }
+                    msgEl.textContent = 'Preparando fotos…';
+                    msgEl.style.color = 'var(--text-secondary)';
+                    const limpia = await limpiarImagen(f);
+                    if (!limpia) { avisos.push(`${f.name}: no se pudo preparar la foto.`); continue; }
+                    const tamanio = validarFotoDenuncia(limpia);
+                    if (tamanio) { avisos.push(`${f.name}: ${tamanio}`); continue; }
+                    fotos.push(limpia);
+                }
+            } finally {
+                preparandoFotos = false;
+                btnSubmit.disabled = false;
+            }
+            pintarFotos();
+            msgEl.textContent = avisos.join(' ');
+            msgEl.style.color = 'var(--orange-status)';
+        });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!btnSubmit || !msgEl) return;
+            if (preparandoFotos) { msgEl.textContent = 'Esperá un momento: estamos preparando las fotos.'; msgEl.style.color = 'var(--orange-status)'; return; }
 
             const tipo = (form.querySelector('[name="tipo"]') as HTMLSelectElement)?.value;
             const descripcion = (form.querySelector('[name="descripcion"]') as HTMLTextAreaElement)?.value?.trim();
@@ -919,6 +975,17 @@ export function initMapApp() {
             if (contacto) body.contacto = contacto;
 
             try {
+                // Las fotos se suben antes (directo al bucket) y la denuncia se manda igual aunque alguna falle (§7.6).
+                let avisoFotos = '';
+                if (fotos.length > 0) {
+                    const r = await subirFotosDenuncia(`${CONFIG.denunciasPath}/fotos/presign`, fotos, {
+                        onProgreso: (actual, total) => { msgEl.textContent = `Subiendo foto ${actual} de ${total}…`; msgEl.style.color = 'var(--text-secondary)'; },
+                    });
+                    if (r.token) body.token = r.token;
+                    if (r.sinAlmacenamiento) avisoFotos = ' Ahora no podemos recibir fotos: enviamos tu denuncia sin ellas.';
+                    else if (r.fallidas > 0) avisoFotos = ` ${r.fallidas === 1 ? '1 foto no se pudo subir' : `${r.fallidas} fotos no se pudieron subir`}.`;
+                }
+
                 const res = await fetch(CONFIG.denunciasPath, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -926,9 +993,11 @@ export function initMapApp() {
                 });
 
                 if (res.status === 202) {
-                    msgEl.textContent = '✅ ¡Denuncia recibida! El equipo la va a revisar.';
-                    msgEl.style.color = 'var(--green)';
+                    msgEl.textContent = `✅ ¡Denuncia recibida! El equipo la va a revisar.${avisoFotos}`;
+                    msgEl.style.color = avisoFotos ? 'var(--orange-status)' : 'var(--green)';
                     form.reset();
+                    fotos = [];
+                    pintarFotos();
                 } else if (res.status === 429) {
                     msgEl.textContent = 'Ya enviaste varias denuncias. Probá más tarde.';
                     msgEl.style.color = 'var(--orange-status)';

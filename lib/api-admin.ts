@@ -1115,8 +1115,8 @@ export function fetchMediaCarie(relevamientoId: number): Promise<MediaCarie[]> {
   return apiAdmin<MediaCarie[]>(`/admin/relevamientos/${relevamientoId}/media`);
 }
 
-/** Rol admin o tecnico. Paso 1: URL para subir UN archivo directo al bucket. */
-export function pedirPresign(dto: { relevamiento_id: number; tipo_contenido: string; tamano_bytes: number }): Promise<PresignRespuesta> {
+/** Rol admin o tecnico. Paso 1: URL para subir UN archivo directo al bucket. Destino: una carie **o** una denuncia, solo uno. */
+export function pedirPresign(dto: { relevamiento_id?: number; denuncia_id?: number; tipo_contenido: string; tamano_bytes: number }): Promise<PresignRespuesta> {
   return apiAdmin<PresignRespuesta>('/admin/media/presign', { method: 'POST', body: JSON.stringify(dto) });
 }
 
@@ -1170,6 +1170,50 @@ export async function subirArchivoCarie(
     ...(datos.fecha ? { fecha: datos.fecha } : {}),
     ...(datos.descripcion ? { descripcion: datos.descripcion } : {}),
     ...(datos.visitaId != null ? { visita_id: datos.visitaId } : {}),
+  });
+}
+
+// ─── Imágenes de una denuncia (§8.11 bis, §8.18) ─────────
+export interface MediaDenuncia {
+  id: number;
+  denuncia_id: number;
+  tipo: 'foto' | 'documento';
+  /** DATE `AAAA-MM-DD`, si se cargó. */
+  fecha: string | null;
+  creado_en: string;
+  /** URL prefirmada que vence a los 5 minutos: para mostrar, nunca se guarda. */
+  url: string;
+  url_expira_en: string;
+}
+
+/**
+ * Rol admin o tecnico (es contenido de un vecino; `lectura` → 403). Incluye las fotos que subió el vecino
+ * desde el mapa (§7.6): al abrir la denuncia el backend las registra solo. No guardar el resultado.
+ */
+export function fetchMediaDenuncia(denunciaId: number): Promise<MediaDenuncia[]> {
+  return apiAdmin<MediaDenuncia[]>(`/admin/denuncias/${denunciaId}/media`);
+}
+
+/** Registra la clave de un objeto que ya está en el bucket (§8.11 bis). Las fotos del vecino NO se registran a mano. */
+export function registrarMediaDenuncia(denunciaId: number, dto: { clave: string; tipo: 'foto' | 'documento'; fecha?: string }): Promise<unknown> {
+  return apiAdmin<unknown>(`/admin/denuncias/${denunciaId}/media`, { method: 'POST', body: JSON.stringify(dto) });
+}
+
+/** Presign (con `denuncia_id`) → PUT al bucket → registro de la clave. */
+export async function subirArchivoDenuncia(
+  denunciaId: number,
+  archivo: File,
+  fecha: string | null,
+  onPaso?: (paso: 'subiendo' | 'registrando') => void,
+): Promise<void> {
+  const presign = await pedirPresign({ denuncia_id: denunciaId, tipo_contenido: archivo.type, tamano_bytes: archivo.size });
+  onPaso?.('subiendo');
+  await subirABucket(presign, archivo);
+  onPaso?.('registrando');
+  await registrarMediaDenuncia(denunciaId, {
+    clave: presign.clave,
+    tipo: archivo.type === 'application/pdf' ? 'documento' : 'foto',
+    ...(fecha ? { fecha } : {}),
   });
 }
 
