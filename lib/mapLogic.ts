@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
 import { topZonasConOtras } from './estadisticas-publicas';
 import { filaZonaHtml } from './mapa-publico-html';
+import { colorDePuntos } from './mapa-publico-capas';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -228,12 +229,11 @@ export function initMapApp() {
             source: 'caries-points',
             paint: {
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 13, 6, 16, 10],
-                'circle-color': ['match', ['get', 'estado_registro'],
-                    'en_revision', '#F9A825',
-                    'confirmada', '#34A853',
-                    '#E85D26'  // default: carga
-                ],
+                // Un solo color para todos los puntos (el rojo del logo, variable CSS --punto): el público no ve estados
+                'circle-color': colorDePuntos(getComputedStyle(document.documentElement).getPropertyValue('--punto')),
                 'circle-opacity': 0.95,
+                // Solo un borde blanco fino, para que se distingan sobre el satélite. Patrimonio no se marca acá:
+                // el aro de patrimonio es del panel admin.
                 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 16, 2],
                 'circle-stroke-color': 'rgba(255,255,255,0.6)'
             }

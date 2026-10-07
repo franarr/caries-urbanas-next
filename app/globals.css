@@ -19,6 +19,7 @@
     --orange-status-10: rgba(249, 168, 37, 0.12);
     --red: #D93025;
     --red-10: rgba(217, 48, 37, 0.12);
+    --punto: var(--accent); /* color único de los puntos del mapa público: el naranja de la marca del mapa */
 
     --bg: #FAFAFA;
     --bg-white: #FFFFFF;
