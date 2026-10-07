@@ -11,6 +11,8 @@ export interface FiltrosListado {
   patrimonio: string;
   vecinal: string;
   zona: string;
+  /** Código ROU (`R2a`), no un id (§8.1). */
+  rou: string;
   soloPendientes: boolean;
   /** Vista aparte: solo las bajas. Sin esto, las bajas no aparecen en el listado. */
   soloBajas: boolean;
@@ -24,6 +26,7 @@ export const FILTROS_INICIALES: Readonly<FiltrosListado> = Object.freeze({
   patrimonio: 'todos',
   vecinal: 'todos',
   zona: 'todos',
+  rou: 'todos',
   soloPendientes: false,
   soloBajas: false,
   pagina: 1,
@@ -60,6 +63,7 @@ export function filtrarListado(items: readonly RelevamientoResumen[], f: Filtros
     if (f.patrimonio === 'patrimonio' && !item.patrimonio) return false;
     if (f.vecinal !== 'todos' && (item.vecinal || '') !== f.vecinal) return false;
     if (f.zona !== 'todos' && (item.zona_inmobiliaria || '') !== f.zona) return false;
+    if (f.rou !== 'todos' && (item.rou || '') !== f.rou) return false;
     if (f.soloPendientes && !(item.pendientes > 0)) return false;
     return true;
   });
@@ -71,6 +75,7 @@ export function contarFiltrosActivos(f: FiltrosListado): number {
     f.distrito !== 'todos',
     f.vecinal !== 'todos',
     f.zona !== 'todos',
+    f.rou !== 'todos',
     f.tipo !== 'todos',
     f.patrimonio !== 'todos',
     f.soloPendientes,

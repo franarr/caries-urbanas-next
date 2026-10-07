@@ -170,14 +170,19 @@ function AdminPanel() {
     mutationFn: async ({ id, r }: { id: number; r: CrudResultado }) => {
       let ficha: FichaCompleta | null = null;
       if (Object.keys(r.campos).length > 0) ficha = await editarRelevamiento(id, r.campos);
-      if (r.geo) ficha = await corregirGeo(id, r.geo);
+      if (r.geo) ficha = await corregirGeo(id, r.recalcularTerritorio ? { ...r.geo, recalcular_territorio: true } : r.geo);
       return { ficha: ficha!, movioPin: !!r.geo };
     },
-    onSuccess: ({ ficha, movioPin }) => {
+    onSuccess: ({ ficha, movioPin }, { r }) => {
       aplicarFicha(ficha);
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: movioPin ? `Guardado. Pin corregido: distrito ${ficha.distrito ?? '—'}.` : 'Cambios guardados.' });
-      if (movioPin) refrescarAgregados();
+      setToast({
+        texto: r.recalcularTerritorio
+          ? `Guardado. Territorio recalculado según el pin: distrito ${ficha.distrito ?? '—'}.`
+          : movioPin ? `Guardado. Pin corregido: distrito ${ficha.distrito ?? '—'}.` : 'Cambios guardados.',
+      });
+      // El heatmap público agrupa por distrito: corregirlo a mano también lo desactualiza.
+      if (movioPin || r.campos.distrito_id !== undefined) refrescarAgregados();
     },
     onError: (err) => setModalError(mensajeDeError(err)),
   });

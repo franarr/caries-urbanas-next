@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ESTADOS_DENUNCIA,
+  crearDenuncia,
   estadoDenunciaLabel,
   fetchDenuncias,
   fetchTodosRelevamientos,
@@ -14,18 +15,20 @@ import {
   puedeEscribir,
   tipoDenunciaLabel,
   useUsuarioSesion,
+  type CrearDenunciaDto,
   type Denuncia,
   type EstadoDenuncia,
 } from '@/lib/api-admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminAsociarCasoModal } from '@/components/admin/AdminAsociarCasoModal';
+import { AdminDenunciaModal } from '@/components/admin/AdminDenunciaModal';
 import { AdminDenunciaContacto } from '@/components/admin/AdminDenunciaContacto';
 
 const KEY_LISTADO = ['admin-relevamientos'] as const;
 const TAMANIO = 20;
 
 type Toast = { texto: string; error?: boolean };
-type Modal = { tipo: 'ninguno' } | { tipo: 'asociar'; denuncia: Denuncia };
+type Modal = { tipo: 'ninguno' } | { tipo: 'asociar'; denuncia: Denuncia } | { tipo: 'nueva' };
 
 function ubicacionDenuncia(d: Denuncia): string {
   if (d.direccion) return d.direccion;
@@ -43,6 +46,18 @@ export default function AdminDenunciasPage() {
   const [modal, setModal] = useState<Modal>({ tipo: 'ninguno' });
   const [toast, setToast] = useState<Toast | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
+
+  const mutCrear = useMutation({
+    mutationFn: (dto: CrearDenunciaDto) => crearDenuncia(dto),
+    onSuccess: () => {
+      // La denuncia nueva entra primero en la lista (orden por fecha descendente): se vuelve a la primera página sin filtro de estado.
+      setEstadoFiltro('todas');
+      setPagina(1);
+      queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
+      setModal({ tipo: 'ninguno' });
+      setToast({ texto: 'Denuncia cargada.' });
+    },
+  });
 
   const handleFiltro = (valor: EstadoDenuncia | 'todas') => {
     setEstadoFiltro(valor);
@@ -125,6 +140,11 @@ export default function AdminDenunciasPage() {
                     </button>
                   ))}
                 </div>
+                {escribe && (
+                  <button type="button" className="btn-main" onClick={() => { mutCrear.reset(); setModal({ tipo: 'nueva' }); }}>
+                    Nueva denuncia
+                  </button>
+                )}
               </div>
             </div>
 
@@ -154,6 +174,9 @@ export default function AdminDenunciasPage() {
                         <td>
                           {tipoDenunciaLabel(d.tipo)}
                           <div className="case-district">{d.descripcion}</div>
+                          {d.cantidad_imagenes > 0 && (
+                            <div className="case-district">{d.cantidad_imagenes === 1 ? '1 imagen' : `${d.cantidad_imagenes} imágenes`}</div>
+                          )}
                         </td>
                         <td>{ubicacionDenuncia(d)}</td>
                         <td>
@@ -234,6 +257,17 @@ export default function AdminDenunciasPage() {
           error={mutModerar.isError ? mensajeDeError(mutModerar.error) : null}
           onClose={() => setModal({ tipo: 'ninguno' })}
           onAsociar={handleAsociar}
+        />
+      )}
+
+      {modal.tipo === 'nueva' && (
+        <AdminDenunciaModal
+          casos={relevamientosQuery.data ?? []}
+          cargandoCasos={relevamientosQuery.isLoading}
+          guardando={mutCrear.isPending}
+          error={mutCrear.isError ? mensajeDeError(mutCrear.error) : null}
+          onClose={() => setModal({ tipo: 'ninguno' })}
+          onSave={(dto) => mutCrear.mutate(dto)}
         />
       )}
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getToken, SesionVencida, useToken } from '@/lib/api-admin';
+import { useRenovarSesion } from '@/lib/sesion-renovacion';
 import './admin.css';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const token = useToken();
   const authorized = isLoginPage || token != null;
 
-  // 401 centralizado: el token dura 8 h y no hay refresh. Cualquier query o
+  // El token dura 12 h y se renueva solo antes de vencer (§4).
+  useRenovarSesion(token != null && !isLoginPage);
+
+  // 401 centralizado: si el token venció (o ya no se puede renovar), cualquier query o
   // mutación que reciba SesionVencida manda al login; ningún componente lo
   // tiene que manejar por su cuenta (§4 y §11 del contrato).
   const [queryClient] = useState(() => {

@@ -11,6 +11,7 @@ import type {
   Contacto,
   ContactoDenuncia,
   CrearContactoDto,
+  CrearDenunciaDto,
   CrearEditarProyectoDto,
   DatoPendiente,
   DatosPersonaNueva,
@@ -63,9 +64,21 @@ export function catalogosDemo(): Catalogos {
       { id: 8, nombre: 'SUROESTE' },
     ],
     vecinales: [{ id: 1, nombre: 'Barrio Sur' }],
-    zonas_inmobiliarias: [{ id: 1, nombre: '1' }],
+    zonas_inmobiliarias: [{ id: 1, nombre: '1' }, { id: 4, nombre: '4' }],
+    rou_codigos: ROU_DEMO,
   };
 }
+
+const ROU_DEMO = ['C3', 'R2a', 'R6'];
+
+/** Código ROU ficticio y determinista por caso (la API real lo deriva del pin). */
+const rouDemo = (id: number): string => ROU_DEMO[id % ROU_DEMO.length];
+
+/** Nombre de un catálogo por id, para que el PATCH de territorio del demo deje la ficha coherente. */
+const nombreDemo = (lista: { id: number; nombre: string }[], id: number | null | undefined): string | null =>
+  lista.find((x) => x.id === id)?.nombre ?? null;
+const idDemo = (lista: { id: number; nombre: string }[], nombre: string | null): number | null =>
+  lista.find((x) => x.nombre.toUpperCase() === (nombre ?? '').toUpperCase())?.id ?? null;
 
 interface FeatureDemo {
   id?: number | string;
@@ -328,6 +341,7 @@ export async function relevamientosDemo(params: ListadoParams = {}): Promise<Lis
       distrito: texto(p.distrito),
       vecinal: texto(p.vecinal),
       zona_inmobiliaria: texto(p.zona_inmobiliaria),
+      rou: texto(p.rou) ?? rouDemo(id),
       estado_registro: v.estado_registro,
       patrimonio: v.patrimonio,
       pendientes: datosPendientesDe(id).filter((d) => d.estado === 'pendiente').length,
@@ -347,6 +361,9 @@ export function fichaDemo(id: number): FichaCompleta {
   const v = varianteDemo(id);
   const p = featureDemo(id)?.properties ?? {};
   const coords = featureDemo(id)?.geometry?.coordinates;
+  const catalogos = catalogosDemo();
+  const distrito = texto(p.distrito) ?? 'CENTRO';
+  const vecinal = texto(p.vecinal) ?? 'Barrio Sur';
   return {
     id,
     nro_relevamiento: id,
@@ -354,10 +371,15 @@ export function fichaDemo(id: number): FichaCompleta {
     nombre: 'Inmueble de prueba',
     direccion: texto(p.direccion) ?? texto(p.ubicacion) ?? 'San Martín 1234',
     descripcion: 'Predio en estado de abandono (dato de demostración).',
-    distrito: texto(p.distrito) ?? 'CENTRO',
-    vecinal: texto(p.vecinal) ?? 'Barrio Sur',
+    distrito,
+    vecinal,
     zona_inmobiliaria: '4',
-    rou: 'R6',
+    rou: texto(p.rou) ?? rouDemo(id),
+    territorio_manual: false,
+    distrito_id: idDemo(catalogos.distritos, distrito),
+    vecinal_id: idDemo(catalogos.vecinales, vecinal),
+    zona_inmobiliaria_id: idDemo(catalogos.zonas_inmobiliarias, '4'),
+    rou_codigo: texto(p.rou) ?? rouDemo(id),
     patrimonio: v.patrimonio,
     patrimonio_tipo: v.patrimonio ? 'parcial' : 'ninguno',
     manzana: '0123',
@@ -390,10 +412,17 @@ export function fichaDemo(id: number): FichaCompleta {
 /** Simula el PATCH de edición: fusiona el DTO sobre la ficha demo base y devuelve el resultado. */
 export async function editarRelevamientoDemo(id: number, dto: EditarRelevamientoDto): Promise<FichaCompleta> {
   const base = fichaDemo(id);
-  const { superficie_terreno_m2, sup_construida_m2, ...resto } = dto;
+  const { superficie_terreno_m2, sup_construida_m2, distrito_id, vecinal_id, zona_inmobiliaria_id, rou, ...resto } = dto;
+  const catalogos = catalogosDemo();
+  const cambiaTerritorio = distrito_id !== undefined || vecinal_id !== undefined || zona_inmobiliaria_id !== undefined || rou !== undefined;
   return {
     ...base,
     ...resto,
+    ...(cambiaTerritorio && { territorio_manual: true }),
+    ...(distrito_id !== undefined && { distrito_id, distrito: nombreDemo(catalogos.distritos, distrito_id) }),
+    ...(vecinal_id !== undefined && { vecinal_id, vecinal: nombreDemo(catalogos.vecinales, vecinal_id) }),
+    ...(zona_inmobiliaria_id !== undefined && { zona_inmobiliaria_id, zona_inmobiliaria: nombreDemo(catalogos.zonas_inmobiliarias, zona_inmobiliaria_id) }),
+    ...(rou !== undefined && { rou, rou_codigo: rou }),
     ...(superficie_terreno_m2 !== undefined && { superficie_terreno_m2: superficie_terreno_m2 == null ? null : superficie_terreno_m2.toFixed(2) }),
     ...(sup_construida_m2 !== undefined && { sup_construida_m2: sup_construida_m2 == null ? null : sup_construida_m2.toFixed(2) }),
     actualizado_en: new Date().toISOString(),
@@ -666,6 +695,7 @@ let denunciasStore: Denuncia[] = [
     lng: -60.70,
     relevamiento_id: null,
     tiene_contacto: true,
+    cantidad_imagenes: 0,
     creado_en: '2026-09-20T09:15:00.000Z',
   },
   {
@@ -679,6 +709,7 @@ let denunciasStore: Denuncia[] = [
     lng: -60.71,
     relevamiento_id: 1,
     tiene_contacto: false,
+    cantidad_imagenes: 0,
     creado_en: '2026-09-18T14:40:00.000Z',
   },
   {
@@ -692,6 +723,7 @@ let denunciasStore: Denuncia[] = [
     lng: -60.69,
     relevamiento_id: null,
     tiene_contacto: true,
+    cantidad_imagenes: 0,
     creado_en: '2026-09-15T11:05:00.000Z',
   },
   {
@@ -705,6 +737,7 @@ let denunciasStore: Denuncia[] = [
     lng: -60.72,
     relevamiento_id: 2,
     tiene_contacto: false,
+    cantidad_imagenes: 0,
     creado_en: '2026-09-10T08:30:00.000Z',
   },
   {
@@ -718,6 +751,7 @@ let denunciasStore: Denuncia[] = [
     lng: -60.68,
     relevamiento_id: null,
     tiene_contacto: true,
+    cantidad_imagenes: 0,
     creado_en: '2026-09-24T17:50:00.000Z',
   },
 ];
@@ -732,12 +766,40 @@ const DEMO_CONTACTOS: Record<number, string> = {
 export async function denunciasDemo(params: DenunciasParams = {}): Promise<DenunciasResponse> {
   let lista = [...denunciasStore].sort((a, b) => b.creado_en.localeCompare(a.creado_en));
   if (params.estado) lista = lista.filter((d) => d.estado === params.estado);
+  if (params.relevamiento_id) lista = lista.filter((d) => d.relevamiento_id === params.relevamiento_id);
 
   const total = lista.length;
   const pagina = params.pagina || 1;
   const tamanio = params.tamanio || 25;
   const items = lista.slice((pagina - 1) * tamanio, pagina * tamanio);
   return { total, pagina, tamanio, items };
+}
+
+/** Simula el alta desde el panel (§8.9): valida lo mismo que el backend y guarda el contacto aparte, sin devolverlo. */
+export async function crearDenunciaDemo(dto: CrearDenunciaDto): Promise<Denuncia> {
+  const descripcion = dto.descripcion.trim();
+  if (descripcion.length < 10 || descripcion.length > 1000) throw new ErrorApi(400, ['descripcion debe tener entre 10 y 1000 caracteres']);
+  if ((dto.lat == null) !== (dto.lng == null)) throw new ErrorApi(400, ['lat y lng viajan juntas o no viajan']);
+  if (dto.lat == null && !dto.direccion?.trim()) throw new ErrorApi(400, ['Hace falta una ubicación: coordenada o dirección.']);
+  const id = Math.max(0, ...denunciasStore.map((d) => d.id)) + 1;
+  const contacto = dto.contacto?.trim();
+  if (contacto) DEMO_CONTACTOS[id] = contacto;
+  const nueva: Denuncia = {
+    id,
+    origen: 'web',
+    tipo: dto.tipo,
+    estado: dto.estado ?? 'pendiente',
+    direccion: dto.direccion?.trim() || null,
+    descripcion,
+    lat: dto.lat ?? null,
+    lng: dto.lng ?? null,
+    relevamiento_id: dto.relevamiento_id ?? null,
+    tiene_contacto: Boolean(contacto),
+    cantidad_imagenes: 0,
+    creado_en: new Date().toISOString(),
+  };
+  denunciasStore = [nueva, ...denunciasStore];
+  return { ...nueva };
 }
 
 /** Simula el PATCH de moderación: al menos un campo, igual que la API real (§8.10). */

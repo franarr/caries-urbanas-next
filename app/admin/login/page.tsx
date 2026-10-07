@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getToken, login, mensajeDeError } from '@/lib/api-admin';
+import { ErrorApi, SesionVencida, getToken, login, loginConGoogle, mensajeDeError } from '@/lib/api-admin';
 import { DEMO_HABILITADO, loginDemo } from '@/lib/api-admin-demo';
+import { BotonGoogle, GOOGLE_CLIENT_ID } from '@/components/admin/BotonGoogle';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -19,6 +20,16 @@ export default function AdminLoginPage() {
     if (getToken() != null) router.replace('/admin');
   }, [router]);
 
+  // `apiAdmin` convierte todo 401 en `SesionVencida`: en el login significa "credenciales incorrectas".
+  // Es el mismo mensaje para email inexistente, inactivo o clave mal (§4).
+  const mensajeDeLogin = (err: unknown, mensaje401: string): string => {
+    if (err instanceof SesionVencida) return mensaje401;
+    if (err instanceof ErrorApi && err.status === 429) return 'Demasiados intentos, aguarde 15 minutos';
+    // Sin GOOGLE_CLIENT_ID en el backend, /auth/google responde 404.
+    if (err instanceof ErrorApi && err.status === 404) return 'El ingreso con Google no está habilitado.';
+    return mensajeDeError(err);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -28,15 +39,21 @@ export default function AdminLoginPage() {
       await login(email.trim(), contrasena);
       // replace: el login no queda en el historial, así "atrás" no vuelve a él.
       router.replace('/admin');
-    } catch (err: any) {
-      // 401 es el mismo mensaje para email inexistente, inactivo o clave mal (§4).
-      if (err?.status === 401) {
-        setErrorMsg('Credenciales incorrectas');
-      } else if (err?.status === 429) {
-        setErrorMsg('Demasiados intentos, aguarde 15 minutos');
-      } else {
-        setErrorMsg(mensajeDeError(err));
-      }
+    } catch (err) {
+      setErrorMsg(mensajeDeLogin(err, 'Credenciales incorrectas'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogle = async (idToken: string) => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      await loginConGoogle(idToken);
+      router.replace('/admin');
+    } catch (err) {
+      setErrorMsg(mensajeDeLogin(err, 'Esa cuenta de Google no tiene acceso al panel.'));
     } finally {
       setLoading(false);
     }
@@ -89,6 +106,15 @@ export default function AdminLoginPage() {
               {loading ? 'Verificando...' : 'Ingresar'}
             </button>
           </form>
+
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="login-divider">
+                <span className="login-divider-text">o</span>
+              </div>
+              <BotonGoogle onCredencial={handleGoogle} onError={setErrorMsg} />
+            </>
+          )}
 
           {DEMO_HABILITADO && (
             <>
