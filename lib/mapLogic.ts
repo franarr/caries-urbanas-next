@@ -3,7 +3,7 @@ import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi, urlFotoPublica } from './media-publica';
 import { topZonasConOtras } from './estadisticas-publicas';
-import { filaZonaHtml } from './mapa-publico-html';
+import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
 import { colorDePuntos } from './mapa-publico-capas';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
@@ -349,14 +349,13 @@ export function initMapApp() {
                 .slice(0, 10);
             if (!matches.length) { results.classList.add('hidden'); results.innerHTML = ''; return; }
 
-            results.innerHTML = matches.map((f: any) => `
-                <div class="search-result-item" data-id="${f.id}">
-                    <div>
-                        <div><strong>#${f.properties.nro_relevamiento || '—'}</strong> — ${f.properties.direccion || f.properties.nombre || 'Sin dirección'}</div>
-                        <div class="result-district">${f.properties.distrito || ''}</div>
-                    </div>
-                </div>
-            `).join('');
+            // El texto viene de los datos: se arma con escapeHtml (lib/mapa-publico-html)
+            results.innerHTML = matches.map((f: any) => resultadoBusquedaHtml({
+                id: f.id,
+                nro: f.properties.nro_relevamiento,
+                texto: f.properties.direccion || f.properties.nombre,
+                distrito: f.properties.distrito,
+            })).join('');
             results.classList.remove('hidden');
 
             results.querySelectorAll('.search-result-item').forEach((item: any) => {
@@ -435,13 +434,7 @@ export function initMapApp() {
         const districts = [...new Set(State.geojson.features.map((f: any) => f.properties.distrito).filter(Boolean))].sort() as string[];
         State.activeDistricts = [...districts];
         
-        container.innerHTML = districts.map(d => `
-            <label class="layer-option" style="margin-bottom: 6px;">
-                <input type="checkbox" value="${d}" class="dist-check" checked>
-                <span class="check-custom"></span>
-                ${d}
-            </label>
-        `).join('');
+        container.innerHTML = districts.map((d) => casillaDistritoHtml(d)).join('');
 
         container.querySelectorAll('.dist-check').forEach((chk: any) => {
             chk.addEventListener('change', () => {
@@ -774,12 +767,10 @@ export function initMapApp() {
         const maxDVal = sortedD[0] ? (sortedD[0][1] as number) : 1;
         const dChart = document.getElementById('district-chart');
         if(dChart) {
-            dChart.innerHTML = sortedD.map(([name, count]: any) => `
-                <div class="chart-row">
-                    <span class="chart-label-name">${name.toLowerCase()}</span>
-                    <div class="chart-bar-bg"><div class="chart-bar" style="width:${Math.round((count/maxDVal)*100)}%"></div></div>
-                    <span class="chart-count">${count}</span>
-                </div>`).join('');
+            dChart.innerHTML = sortedD.map(([name, count]: any) => filaDistritoHtml(name, count, maxDVal)).join('');
+            dChart.querySelectorAll<HTMLElement>('.chart-bar[data-ancho]').forEach((barra) => {
+                barra.style.width = `${barra.dataset.ancho}%`;
+            });
         }
 
         // Zonificación: las 5 zonas con más casos y el resto agrupado en "Otras"
