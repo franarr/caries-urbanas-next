@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { initMapApp } from '../lib/mapLogic';
 import { PARTICIPACION_ACTIVA } from '../lib/funcionalidades';
+import { CHIPS_PUBLICOS } from '../lib/publico-config';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 export default function MapApp() {
@@ -44,11 +45,14 @@ export default function MapApp() {
                     <div id="search-results" className="search-results hidden"></div>
                 </div>
 
-                <div className="quick-filters">
-                    <button className="chip" data-status="carga"><span className="chip-dot chip-dot-red"></span>En carga</button>
-                    <button className="chip" data-status="en_revision"><span className="chip-dot chip-dot-orange"></span>En revisión</button>
-                    <button className="chip" data-status="confirmada"><span className="chip-dot chip-dot-green"></span>Confirmadas</button>
-                </div>
+                {/* Los chips de filtro quedan ocultos salvo que NEXT_PUBLIC_PUBLICO_CHIPS=1 (ver .env.example) */}
+                {CHIPS_PUBLICOS && (
+                    <div className="quick-filters">
+                        <button className="chip" data-status="carga"><span className="chip-dot chip-dot-red"></span>En carga</button>
+                        <button className="chip" data-status="en_revision"><span className="chip-dot chip-dot-orange"></span>En revisión</button>
+                        <button className="chip" data-status="confirmada"><span className="chip-dot chip-dot-green"></span>Confirmadas</button>
+                    </div>
+                )}
             </div>
 
             {/* ========== SIDEBAR (RIGHT FABS) ========== */}
