@@ -537,7 +537,7 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
             <Seccion titulo="Patrimonio">
               <div className="crud-row-2">
                 <div className="form-field">
-                  <label className="form-label" htmlFor="crud-patrimonio">¿Tiene patrimonio?</label>
+                  <label className="form-label" htmlFor="crud-patrimonio">¿Es patrimonial?</label>
                   <select
                     id="crud-patrimonio"
                     className="form-select"

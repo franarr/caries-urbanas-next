@@ -21,10 +21,12 @@ interface AdminFigmaMapProps {
 const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
   carie: 'Carie urbana',
   vacancia: 'Vacancia',
-  patrimonio: 'Patrimonio',
 };
 
-/** GeoJSON de los puntos. `tv` (tipo visual) viaja como propiedad: la capa y los popups lo usan sin recalcular. */
+/** Pastilla aparte para la marca de patrimonio: acompaña al tipo, no lo reemplaza. */
+const PASTILLA_PATRIMONIAL = '<span class="pill pill-tipo-patrimonio">Patrimonial</span>';
+
+/** GeoJSON de los puntos. `tv` (tipo) y `pat` (marca de patrimonio) viajan como propiedades: la capa y los popups las usan sin recalcular. */
 function featuresDe(items: RelevamientoResumen[]) {
   return {
     type: 'FeatureCollection' as const,
@@ -39,7 +41,8 @@ function featuresDe(items: RelevamientoResumen[]) {
           nro: i.nro_relevamiento,
           direccion: i.direccion || i.nombre || 'Sin dirección',
           distrito: i.distrito || '',
-          tv: tipoVisual(i.tipo, i.patrimonio),
+          tv: tipoVisual(i.tipo),
+          pat: Boolean(i.patrimonio),
           estado: i.estado_registro || 'carga',
         },
       })),
@@ -57,6 +60,7 @@ function htmlTooltip(p: Record<string, unknown>): string {
       <div class="hover-top">
         <span class="hover-id">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
         <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
+        ${p.pat ? PASTILLA_PATRIMONIAL : ''}
       </div>
       <div class="hover-address">${escapeHtml(p.direccion)}</div>
     </div>`;
@@ -71,6 +75,7 @@ function htmlPopup(p: Record<string, unknown>, idBoton: string): string {
       <div class="map-popup-top">
         <span class="map-popup-nro">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
         <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
+        ${p.pat ? PASTILLA_PATRIMONIAL : ''}
       </div>
       <div class="map-popup-address">${escapeHtml(p.direccion)}</div>
       <div class="map-popup-meta">${escapeHtml(estado)}${distrito}</div>
@@ -118,22 +123,17 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
     map.on('load', () => {
       map.addSource('figma-points', { type: 'geojson', data: featuresDe(itemsRef.current) });
 
-      // Un punto chico de color según tipo, con borde blanco fino (MapLibre no acepta var(): ver lib/admin-tokens)
+      // Un punto chico del color de su tipo. Si es patrimonial, lleva un aro del color de patrimonio y conserva
+      // el color base. Borde blanco fino el resto (MapLibre no acepta var(): ver lib/admin-tokens)
       map.addLayer({
         id: 'figma-points-dot',
         type: 'circle',
         source: 'figma-points',
         paint: {
-          'circle-radius': 3.5,
-          'circle-color': [
-            'match',
-            ['get', 'tv'],
-            'patrimonio', colorTipo('patrimonio'),
-            'vacancia', colorTipo('vacancia'),
-            colorTipo('carie'),
-          ],
-          'circle-stroke-width': 1,
-          'circle-stroke-color': TOKENS['--surface'],
+          'circle-radius': ['case', ['get', 'pat'], 4, 3.5],
+          'circle-color': ['match', ['get', 'tv'], 'vacancia', colorTipo('vacancia'), colorTipo('carie')],
+          'circle-stroke-width': ['case', ['get', 'pat'], 2, 1],
+          'circle-stroke-color': ['case', ['get', 'pat'], colorTipo('patrimonio'), TOKENS['--surface']],
         },
       });
 

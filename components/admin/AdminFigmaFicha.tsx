@@ -126,7 +126,7 @@ export function AdminFigmaFicha({
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
   const estado = estadoInfo(ficha?.estado_registro);
   const isPatrimonio = Boolean(ficha?.patrimonio);
-  const tipoPin = tipoVisual(tipo, isPatrimonio);
+  const tipoPin = tipoVisual(tipo);
   const direccion = ficha?.direccion || resumen?.direccion || null;
   const titulo = direccion || ficha?.nombre || resumen?.nombre || 'Sin dirección registrada';
   const distrito = ficha?.distrito ?? resumen?.distrito ?? null;
@@ -161,14 +161,24 @@ export function AdminFigmaFicha({
       const colorPin = colorTipo(tipoPin);
       map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': colorPin, 'circle-opacity': 0.15 } });
       map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': TOKENS['--surface'], 'circle-stroke-width': 1.5, 'circle-stroke-color': TOKENS['--border'] } });
-      map.addLayer({ id: 'pin-dot', type: 'circle', source: 'pin', paint: { 'circle-radius': 5, 'circle-color': colorPin } });
+      // Patrimonial: aro del color de patrimonio alrededor del punto, que conserva el color de su tipo.
+      map.addLayer({
+        id: 'pin-dot',
+        type: 'circle',
+        source: 'pin',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': colorPin,
+          ...(isPatrimonio && { 'circle-stroke-width': 2, 'circle-stroke-color': colorTipo('patrimonio') }),
+        },
+      });
     });
 
     return () => {
       map.remove();
       mapInstance.current = null;
     };
-  }, [mostrarMapa, lat, lng, tipoPin]);
+  }, [mostrarMapa, lat, lng, tipoPin, isPatrimonio]);
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];

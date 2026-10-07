@@ -118,6 +118,23 @@ describe('filtrarListado: zonificación ROU', () => {
   });
 });
 
+describe('filtrarListado: patrimonio es una marca que se combina con el tipo', () => {
+  const marcados = [
+    caso(10, { tipo: 'carie', patrimonio: true }),
+    caso(11, { tipo: 'vacancia', patrimonio: true }),
+    caso(12, { tipo: 'vacancia', patrimonio: false }),
+  ];
+
+  it('una vacancia patrimonial sigue siendo vacancia (y aparece también bajo "Patrimonio")', () => {
+    expect(filtrarListado(marcados, { ...FILTROS_INICIALES, tipo: 'vacancia' }).map((i) => i.id)).toEqual([11, 12]);
+    expect(filtrarListado(marcados, { ...FILTROS_INICIALES, patrimonio: 'patrimonio' }).map((i) => i.id)).toEqual([10, 11]);
+  });
+
+  it('tipo y patrimonio combinados: solo las vacancias patrimoniales', () => {
+    expect(filtrarListado(marcados, { ...FILTROS_INICIALES, tipo: 'vacancia', patrimonio: 'patrimonio' }).map((i) => i.id)).toEqual([11]);
+  });
+});
+
 describe('contarFiltrosActivos', () => {
   it('sin filtros es 0, y la búsqueda y la página no cuentan', () => {
     expect(contarFiltrosActivos(FILTROS_INICIALES)).toBe(0);

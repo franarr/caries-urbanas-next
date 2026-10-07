@@ -12,10 +12,14 @@ describe('admin-tokens', () => {
     expect(m?.[1].toLowerCase()).toBe(valor.toLowerCase());
   });
 
-  it('resuelve el tipo visual: patrimonio gana, vacancia, y carie por defecto', () => {
-    expect(tipoVisual('vacancia', true)).toBe('patrimonio');
-    expect(tipoVisual('vacancia', false)).toBe('vacancia');
-    expect(tipoVisual(undefined, undefined)).toBe('carie');
+  it('el tipo visual es carie o vacancia: patrimonio no es un tipo', () => {
+    expect(tipoVisual('vacancia')).toBe('vacancia');
+    expect(tipoVisual('carie')).toBe('carie');
+    expect(tipoVisual(undefined)).toBe('carie');
+  });
+
+  it('el color de patrimonio sigue disponible para el aro', () => {
     expect(colorTipo('patrimonio')).toBe('#0f766e');
+    expect(colorTipo('vacancia')).not.toBe(colorTipo('patrimonio'));
   });
 });

@@ -116,24 +116,22 @@ export function AdminFigmaDashboard({
     if (item.estado_registro === 'eliminada') {
       return <span className="pill">{estadoInfo('eliminada').label}</span>;
     }
-    if (item.patrimonio) {
-      return (
-        <span className="status-badge">
-          <span className="legend-dot dot-patrimonio" /> Patrimonio
-        </span>
-      );
-    }
-    if (item.tipo === 'vacancia') {
-      return (
+    // El tipo es carie o vacancia; patrimonio es una marca aparte, en su propia pastilla.
+    const tipo =
+      item.tipo === 'vacancia' ? (
         <span className="status-badge">
           <span className="legend-dot dot-vacancia" /> Vacancia
         </span>
+      ) : (
+        <span className="status-badge">
+          <span className="legend-dot dot-carie" /> Carie urbana
+        </span>
       );
-    }
     return (
-      <span className="status-badge">
-        <span className="legend-dot dot-carie" /> Carie urbana
-      </span>
+      <>
+        {tipo}
+        {item.patrimonio && <span className="pill pill-tipo-patrimonio">Patrimonial</span>}
+      </>
     );
   };
 
@@ -200,8 +198,8 @@ export function AdminFigmaDashboard({
             <span className="legend-item">
               <span className="legend-dot dot-vacancia" /> Vacancias ({totalVacancias})
             </span>
-            <span className="legend-item">
-              <span className="legend-dot dot-patrimonio" /> Patrimonio ({totalPatrimonio})
+            <span className="legend-item" title="Marca: el punto conserva el color de su tipo y suma un aro">
+              <span className="legend-dot dot-patrimonio-aro" /> Patrimonio ({totalPatrimonio})
             </span>
           </div>
         </div>

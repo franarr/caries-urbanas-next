@@ -333,7 +333,12 @@ body {
 
 .dot-carie { background: var(--tipo-carie); }
 .dot-vacancia { background: var(--tipo-vacancia); }
-.dot-patrimonio { background: var(--tipo-patrimonio); }
+/* Patrimonio es una marca, no un tipo: se dibuja como aro, igual que en el mapa */
+.dot-patrimonio-aro {
+  background: transparent;
+  border: 2px solid var(--tipo-patrimonio);
+  box-sizing: border-box;
+}
 .dot-warn { background: var(--warn); }
 .dot-estado { background: var(--text-muted); }
 
