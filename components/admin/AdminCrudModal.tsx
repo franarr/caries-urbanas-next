@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-admin';
 import { dentroDeSantaFe } from '@/lib/api-admin';
-import { detectarCambiosRelevamiento, validarChip } from '@/lib/relevamiento-form';
+import { detectarCambiosRelevamiento, territorioInicial, validarChip } from '@/lib/relevamiento-form';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { MAPBOX_TOKEN, direccionDelPunto } from '@/lib/geocodificacion';
 import { AdminModalShell } from './AdminModalShell';
@@ -15,6 +15,8 @@ export interface CrudResultado {
   tipo: string;
   campos: EditarRelevamientoDto;
   geo: Coordenada | null;
+  /** Fuerza que el backend vuelva a derivar distrito, vecinal, zona y ROU del pin y apague `territorio_manual` (§8.6). Va con `geo`. */
+  recalcularTerritorio: boolean;
 }
 
 /** Campo que recibe el foco al abrir la edición (viene del "+" de Datos pendientes). */
@@ -125,6 +127,11 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
   const [padronesDraft, setPadronesDraft] = useState('');
   const [partidas, setPartidas] = useState<string[]>(initialData?.partidas ?? []);
   const [partidasDraft, setPartidasDraft] = useState('');
+  const [distritoId, setDistritoId] = useState(() => territorioInicial(initialData).distritoId);
+  const [vecinalId, setVecinalId] = useState(() => territorioInicial(initialData).vecinalId);
+  const [zonaId, setZonaId] = useState(() => territorioInicial(initialData).zonaId);
+  const [rou, setRou] = useState(() => territorioInicial(initialData).rou);
+  const [recalcularTerritorio, setRecalcularTerritorio] = useState(false);
   const [geo, setGeo] = useState<Coordenada | null>(
     initialData?.lat != null && initialData?.lng != null ? { lat: initialData.lat, lng: initialData.lng } : null,
   );
@@ -247,10 +254,16 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
       planoAnio,
       padronesFinal,
       partidasFinal,
+      distritoId,
+      vecinalId,
+      zonaId,
+      rou,
+      recalcularTerritorio,
     });
 
     const geoCambio =
       alta ||
+      recalcularTerritorio ||
       initialData?.lat == null || initialData?.lng == null ||
       Math.abs(initialData.lat - geo.lat) > 1e-7 || Math.abs(initialData.lng - geo.lng) > 1e-7;
 
@@ -259,16 +272,19 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
       return;
     }
 
-    onSave({ tipo, campos, geo: geoCambio ? geo : null });
+    onSave({ tipo, campos, geo: geoCambio ? geo : null, recalcularTerritorio: !alta && recalcularTerritorio });
   }
 
+  // Con el catálogo cargado el territorio se edita; sin él (falló la carga) se muestra solo lectura.
+  const territorioEditable = !alta && catalogos != null;
+  const territorioManual = initialData?.territorio_manual === true;
   const opcional = alta ? ' (opcional)' : '';
   const title = alta ? 'Agregar relevamiento' : `Editar caso ${formatearNroCaso(initialData?.nro_relevamiento)}`;
 
   return (
     <AdminModalShell
       titulo={title}
-      hint={alta ? undefined : 'Si movés el pin, el sistema vuelve a calcular distrito, vecinal, zona y zonificación.'}
+      hint={alta ? undefined : territorioManual ? 'El territorio está corregido a mano: mover el pin no lo recalcula.' : 'Si movés el pin, el sistema vuelve a calcular distrito, vecinal, zona y zonificación.'}
       ancho
       bloqueado={guardando}
       onClose={onClose}
@@ -292,25 +308,72 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
           />
           {!alta && initialData && (
             <>
-              <div className="data-pairs">
-                <div className="data-pair">
-                  <span className="data-label">Distrito de descentralización</span>
-                  <span className="data-value">{initialData.distrito ?? '—'}</span>
-                </div>
-                <div className="data-pair">
-                  <span className="data-label">Vecinal</span>
-                  <span className="data-value">{initialData.vecinal ?? '—'}</span>
-                </div>
-                <div className="data-pair">
-                  <span className="data-label">Zona inmobiliaria</span>
-                  <span className="data-value">{initialData.zona_inmobiliaria ?? '—'}</span>
-                </div>
-                <div className="data-pair">
-                  <span className="data-label">Zonificación (ROU)</span>
-                  <span className="data-value">{initialData.rou ?? '—'}</span>
-                </div>
-              </div>
-              <p className="nota-campo">Se calculan según la ubicación.</p>
+              {territorioEditable ? (
+                <>
+                  <div className="crud-row-2">
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="crud-distrito">Distrito de descentralización</label>
+                      <select id="crud-distrito" className="form-select" value={distritoId} disabled={recalcularTerritorio} onChange={(e) => setDistritoId(e.target.value)}>
+                        <option value="">Sin asignar</option>
+                        {catalogos.distritos.map((d) => <option key={d.id} value={String(d.id)}>{d.nombre}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="crud-vecinal">Vecinal</label>
+                      <select id="crud-vecinal" className="form-select" value={vecinalId} disabled={recalcularTerritorio} onChange={(e) => setVecinalId(e.target.value)}>
+                        <option value="">Sin asignar</option>
+                        {catalogos.vecinales.map((v) => <option key={v.id} value={String(v.id)}>{v.nombre}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="crud-row-2">
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="crud-zona">Zona inmobiliaria</label>
+                      <select id="crud-zona" className="form-select" value={zonaId} disabled={recalcularTerritorio} onChange={(e) => setZonaId(e.target.value)}>
+                        <option value="">Sin asignar</option>
+                        {catalogos.zonas_inmobiliarias.map((z) => <option key={z.id} value={String(z.id)}>{z.nombre}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label className="form-label" htmlFor="crud-rou">Zonificación (ROU)</label>
+                      <select id="crud-rou" className="form-select" value={rou} disabled={recalcularTerritorio} onChange={(e) => setRou(e.target.value)}>
+                        <option value="">Sin asignar</option>
+                        {catalogos.rou_codigos.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  {territorioManual ? (
+                    <label className="check-row">
+                      <input type="checkbox" checked={recalcularTerritorio} onChange={(e) => setRecalcularTerritorio(e.target.checked)} />
+                      <span>Volver a calcularlos según la ubicación del pin</span>
+                    </label>
+                  ) : (
+                    <p className="nota-campo">Se calculan según la ubicación. Si los cambiás a mano, mover el pin ya no los recalcula.</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="data-pairs">
+                    <div className="data-pair">
+                      <span className="data-label">Distrito de descentralización</span>
+                      <span className="data-value">{initialData.distrito ?? '—'}</span>
+                    </div>
+                    <div className="data-pair">
+                      <span className="data-label">Vecinal</span>
+                      <span className="data-value">{initialData.vecinal ?? '—'}</span>
+                    </div>
+                    <div className="data-pair">
+                      <span className="data-label">Zona inmobiliaria</span>
+                      <span className="data-value">{initialData.zona_inmobiliaria ?? '—'}</span>
+                    </div>
+                    <div className="data-pair">
+                      <span className="data-label">Zonificación (ROU)</span>
+                      <span className="data-value">{initialData.rou ?? '—'}</span>
+                    </div>
+                  </div>
+                  <p className="nota-campo">Se calculan según la ubicación.</p>
+                </>
+              )}
             </>
           )}
         </Seccion>

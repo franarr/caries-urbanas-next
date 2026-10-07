@@ -55,6 +55,7 @@ const caso = (id: number, p: Partial<RelevamientoResumen> = {}): RelevamientoRes
   distrito: 'CENTRO',
   vecinal: 'Barrio Sur',
   zona_inmobiliaria: '4',
+  rou: 'R2a',
   estado_registro: 'carga',
   patrimonio: false,
   pendientes: 0,
@@ -70,11 +71,13 @@ const items = [
   caso(3, { estado_registro: 'eliminada', pendientes: 0 }),
   caso(4, { patrimonio: true, pendientes: 2 }),
   caso(5, { estado_registro: 'eliminada', direccion: 'San Martín 1234', distrito: 'ESTE' }),
+  caso(6, { rou: 'C3' }),
+  caso(7, { rou: null }),
 ];
 
 describe('filtrarListado: las bajas van en una vista aparte', () => {
   it('por defecto no muestra las bajas', () => {
-    expect(filtrarListado(items, FILTROS_INICIALES).map((i) => i.id)).toEqual([1, 2, 4]);
+    expect(filtrarListado(items, FILTROS_INICIALES).map((i) => i.id)).toEqual([1, 2, 4, 6, 7]);
   });
 
   it('"Ver bajas" muestra solo las bajas, sin mezclarlas con los demás', () => {
@@ -94,6 +97,27 @@ describe('filtrarListado: las bajas van en una vista aparte', () => {
   });
 });
 
+describe('filtrarListado: zonificación ROU', () => {
+  it('filtra por el código exacto', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'C3' }).map((i) => i.id)).toEqual([6]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'R2a' }).map((i) => i.id)).toEqual([1, 2, 4]);
+  });
+
+  it('distingue mayúsculas: el código es un identificador, no un nombre', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'r2a' })).toEqual([]);
+  });
+
+  it('un código sin casos da vacío, y los casos sin ROU solo aparecen con "todos"', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'EE' })).toEqual([]);
+    expect(filtrarListado(items, FILTROS_INICIALES).map((i) => i.id)).toContain(7);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'C3' }).map((i) => i.id)).not.toContain(7);
+  });
+
+  it('se combina con los demás filtros', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, rou: 'R2a', tipo: 'vacancia' }).map((i) => i.id)).toEqual([2]);
+  });
+});
+
 describe('contarFiltrosActivos', () => {
   it('sin filtros es 0, y la búsqueda y la página no cuentan', () => {
     expect(contarFiltrosActivos(FILTROS_INICIALES)).toBe(0);
@@ -104,11 +128,15 @@ describe('contarFiltrosActivos', () => {
     expect(contarFiltrosActivos({ ...FILTROS_INICIALES, distrito: 'ESTE', vecinal: 'Barrio Sur', soloPendientes: true })).toBe(3);
     expect(contarFiltrosActivos({ ...FILTROS_INICIALES, tipo: 'vacancia', patrimonio: 'patrimonio', zona: '4', soloBajas: true })).toBe(4);
   });
+
+  it('el ROU cuenta como un filtro más', () => {
+    expect(contarFiltrosActivos({ ...FILTROS_INICIALES, rou: 'C3' })).toBe(1);
+  });
 });
 
 describe('resumen del encabezado', () => {
   it('cuenta sin las bajas y aparte los confirmados', () => {
-    expect(resumenListado(items)).toEqual({ total: 3, confirmados: 1 });
+    expect(resumenListado(items)).toEqual({ total: 5, confirmados: 1 });
     expect(resumenListado([])).toEqual({ total: 0, confirmados: 0 });
   });
 

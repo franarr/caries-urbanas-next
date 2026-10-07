@@ -4,10 +4,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { clearSession, useUsuarioSesion } from '@/lib/api-admin';
+import { clearSession, puedeEscribir, useUsuarioSesion } from '@/lib/api-admin';
 
 interface AdminHeaderProps {
-  activeSection: 'panel' | 'denuncias';
+  activeSection: 'panel' | 'denuncias' | 'contactos';
   /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
 }
@@ -16,6 +16,8 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const usuario = useUsuarioSesion();
+  // La agenda de contactos es de admin/tecnico (`lectura` → 403).
+  const verContactos = puedeEscribir(usuario?.rol);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const raiz = useRef<HTMLElement>(null);
   const botonMenu = useRef<HTMLButtonElement>(null);
@@ -58,6 +60,11 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
             Denuncias
           </Link>
+          {verContactos && (
+            <Link href="/admin/contactos" className={`header-nav-link ${activeSection === 'contactos' ? 'active' : ''}`}>
+              Contactos
+            </Link>
+          )}
         </nav>
       </div>
 
@@ -94,6 +101,11 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
             Denuncias
           </Link>
+          {verContactos && (
+            <Link href="/admin/contactos" className={`header-menu-link ${activeSection === 'contactos' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+              Contactos
+            </Link>
+          )}
           <div className="header-menu-user">
             {usuario?.nombre ?? '—'}
             {usuario?.rol && <span> ({usuario.rol})</span>}

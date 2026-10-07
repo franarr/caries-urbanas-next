@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campoPendienteLabel, fichaAResumen, pendientesLabel, type FichaCompleta } from './api-admin';
+import { ErrorApi, campoPendienteLabel, fichaAResumen, mensajeDeError, pendientesLabel, type FichaCompleta } from './api-admin';
 
 /** Ficha mínima válida, basada en el ejemplo de §8.3 de apicaries/APICARIES.md. */
 function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
@@ -13,7 +13,12 @@ function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
     distrito: 'CENTRO',
     vecinal: 'Barrio Sur',
     zona_inmobiliaria: 'Z12',
-    rou: '0421',
+    rou: 'R2a',
+    territorio_manual: false,
+    distrito_id: 7,
+    vecinal_id: 12,
+    zona_inmobiliaria_id: 4,
+    rou_codigo: 'R2a',
     patrimonio: false,
     patrimonio_tipo: 'ninguno',
     manzana: '0123',
@@ -66,6 +71,7 @@ describe('fichaAResumen', () => {
       distrito: ficha.distrito,
       vecinal: ficha.vecinal,
       zona_inmobiliaria: ficha.zona_inmobiliaria,
+      rou: ficha.rou,
       estado_registro: ficha.estado_registro,
       patrimonio: ficha.patrimonio,
       pendientes: 1,
@@ -106,5 +112,17 @@ describe('campoPendienteLabel', () => {
 
   it('campo desconocido: fallback capitalizado con espacios en vez de guiones bajos', () => {
     expect(campoPendienteLabel('estado_civil')).toBe('Estado civil');
+  });
+});
+
+describe('mensajeDeError', () => {
+  it('el 503 del bucket sin configurar muestra el mensaje del backend', () => {
+    const msg = 'El almacenamiento de imágenes todavía no está configurado.';
+    expect(mensajeDeError(new ErrorApi(503, [msg]))).toBe(msg);
+  });
+
+  it('cualquier otro 5xx sigue siendo el mensaje genérico', () => {
+    expect(mensajeDeError(new ErrorApi(503, ['Service Unavailable']))).toMatch(/Error del servidor/);
+    expect(mensajeDeError(new ErrorApi(500, ['boom']))).toMatch(/Error del servidor/);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FichaCompleta } from './api-admin';
-import { detectarCambiosRelevamiento, type RelevamientoFormValues, validarChip } from './relevamiento-form';
+import { detectarCambiosRelevamiento, territorioInicial, type RelevamientoFormValues, validarChip } from './relevamiento-form';
 
 describe('validarChip', () => {
   it('draft vacío o solo espacios: no hay nada que agregar', () => {
@@ -52,6 +52,11 @@ function valoresFixture(overrides: Partial<RelevamientoFormValues> = {}): Releva
     planoAnio: '1974',
     padronesFinal: ['11588'],
     partidasFinal: ['1010203040506070'],
+    distritoId: '7',
+    vecinalId: '12',
+    zonaId: '4',
+    rou: '0421',
+    recalcularTerritorio: false,
     ...overrides,
   };
 }
@@ -68,6 +73,11 @@ function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
     vecinal: 'Barrio Sur',
     zona_inmobiliaria: 'Z12',
     rou: '0421',
+    territorio_manual: false,
+    distrito_id: 7,
+    vecinal_id: 12,
+    zona_inmobiliaria_id: 4,
+    rou_codigo: '0421',
     patrimonio: false,
     patrimonio_tipo: 'ninguno',
     manzana: '0123',
@@ -184,5 +194,60 @@ describe('detectarCambiosRelevamiento', () => {
     const ficha = fichaFixture({ plano_registrado_anio: 1974 });
     const campos = detectarCambiosRelevamiento('edit', ficha, valoresFixture({ planoAnio: '1974' }));
     expect(campos).not.toHaveProperty('plano_registrado_anio');
+  });
+});
+
+describe('territorio editable (§8.5)', () => {
+  it('sin cambios no manda ningún campo de territorio', () => {
+    const campos = detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture());
+    for (const k of ['distrito_id', 'vecinal_id', 'zona_inmobiliaria_id', 'rou']) expect(campos).not.toHaveProperty(k);
+  });
+
+  it('un cambio de distrito manda solo el distrito, como número', () => {
+    const campos = detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ distritoId: '3' }));
+    expect(campos).toEqual({ distrito_id: 3 });
+  });
+
+  it('vecinal y zona: cada uno viaja por su cuenta', () => {
+    const campos = detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ vecinalId: '99', zonaId: '8' }));
+    expect(campos).toEqual({ vecinal_id: 99, zona_inmobiliaria_id: 8 });
+  });
+
+  it('dejar un id sin asignar se manda como null', () => {
+    const campos = detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ vecinalId: '' }));
+    expect(campos).toEqual({ vecinal_id: null });
+  });
+
+  it('el ROU viaja como código (texto) y vacío es null', () => {
+    expect(detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ rou: 'R2a' }))).toEqual({ rou: 'R2a' });
+    expect(detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ rou: '' }))).toEqual({ rou: null });
+  });
+
+  it('una ficha sin territorio asignado no manda nada mientras el formulario siga vacío', () => {
+    const ficha = fichaFixture({ distrito_id: null, vecinal_id: null, zona_inmobiliaria_id: null, rou_codigo: null });
+    const campos = detectarCambiosRelevamiento('edit', ficha, valoresFixture({ distritoId: '', vecinalId: '', zonaId: '', rou: '' }));
+    expect(campos).toEqual({});
+  });
+
+  it('recalcular desde el pin: el territorio no se manda aunque los selects hayan cambiado', () => {
+    const campos = detectarCambiosRelevamiento('edit', fichaFixture(), valoresFixture({ distritoId: '3', rou: 'R2a', recalcularTerritorio: true }));
+    expect(campos).toEqual({});
+  });
+
+  it('en el alta el territorio no se manda: lo deriva el backend del pin', () => {
+    const campos = detectarCambiosRelevamiento('add', undefined, valoresFixture({ distritoId: '3', nombre: 'Nuevo' }));
+    expect(campos).toEqual({ nombre: 'Nuevo', direccion: 'San Martín 1234', descripcion: 'Predio sin uso desde 2011.', manzana: '0123' });
+  });
+});
+
+describe('territorioInicial', () => {
+  it('pasa los ids a texto y el ROU tal cual', () => {
+    expect(territorioInicial(fichaFixture())).toEqual({ distritoId: '7', vecinalId: '12', zonaId: '4', rou: '0421' });
+  });
+
+  it('sin valores (o sin ficha) queda vacío', () => {
+    expect(territorioInicial(fichaFixture({ distrito_id: null, vecinal_id: null, zona_inmobiliaria_id: null, rou_codigo: null })))
+      .toEqual({ distritoId: '', vecinalId: '', zonaId: '', rou: '' });
+    expect(territorioInicial(undefined)).toEqual({ distritoId: '', vecinalId: '', zonaId: '', rou: '' });
   });
 });

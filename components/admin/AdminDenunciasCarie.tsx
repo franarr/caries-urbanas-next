@@ -44,6 +44,7 @@ export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { rele
               <th>Estado</th>
               <th>Origen</th>
               <th>Descripción</th>
+              <th>Imágenes</th>
               {puedeVerContacto && <th>Contacto</th>}
             </tr>
           </thead>
@@ -55,6 +56,7 @@ export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { rele
                 <td><span className="pill">{estadoDenunciaLabel(d.estado)}</span></td>
                 <td>{ORIGEN_DENUNCIA_LABEL[d.origen] ?? d.origen}</td>
                 <td>{d.descripcion}</td>
+                <td>{d.cantidad_imagenes > 0 ? d.cantidad_imagenes : '—'}</td>
                 {puedeVerContacto && <td>{d.tiene_contacto ? <AdminDenunciaContacto denunciaId={d.id} /> : '—'}</td>}
               </tr>
             ))}

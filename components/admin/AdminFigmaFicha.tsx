@@ -21,6 +21,7 @@ import { AdminDatoPendienteRow } from './AdminDatoPendienteRow';
 import { AdminDeudasPanel } from './AdminDeudasPanel';
 import { AdminDenunciasCarie } from './AdminDenunciasCarie';
 import { AdminExpedientesPanel } from './AdminExpedientesPanel';
+import { AdminFotosPanel } from './AdminFotosPanel';
 import { AdminVisitasPanel } from './AdminVisitasPanel';
 import { AdminTitularidadPanel, type AccionesTitularidad } from './AdminTitularidadPanel';
 import { TABS_FICHA, type TabFicha } from '@/lib/admin-nav';
@@ -79,6 +80,7 @@ const TITULO_TAB: Record<TabFicha, string> = {
   deudas: 'Deudas',
   expedientes: 'Antecedentes edilicios (expediente / año)',
   visitas: 'Visitas',
+  fotos: 'Fotos',
 };
 
 export function AdminFigmaFicha({
@@ -285,7 +287,11 @@ export function AdminFigmaFicha({
                     {dato('Zonificación (ROU)', ficha.rou ?? '—')}
                     {dato('Zona inmobiliaria', ficha.zona_inmobiliaria ?? '—')}
                   </div>
-                  <p className="nota-campo">Se calcula según la ubicación.</p>
+                  <p className="nota-campo">
+                    {ficha.territorio_manual
+                      ? 'Distrito, vecinal, zona y zonificación corregidos a mano: mover el pin no los recalcula.'
+                      : 'Se calcula según la ubicación.'}
+                  </p>
                 </section>
 
                 <section className="case-card">
@@ -385,9 +391,11 @@ export function AdminFigmaFicha({
               </div>
             ))}
 
-          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} />}
+          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} padrones={ficha.padrones} partidas={ficha.partidas} />}
 
           {activeTab === 'visitas' && <AdminVisitasPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} />}
+
+          {activeTab === 'fotos' && <AdminFotosPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} estadoRegistro={ficha.estado_registro} />}
 
           {activeTab === 'expedientes' && (
             <>

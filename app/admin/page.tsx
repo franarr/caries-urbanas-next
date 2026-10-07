@@ -170,14 +170,19 @@ function AdminPanel() {
     mutationFn: async ({ id, r }: { id: number; r: CrudResultado }) => {
       let ficha: FichaCompleta | null = null;
       if (Object.keys(r.campos).length > 0) ficha = await editarRelevamiento(id, r.campos);
-      if (r.geo) ficha = await corregirGeo(id, r.geo);
+      if (r.geo) ficha = await corregirGeo(id, r.recalcularTerritorio ? { ...r.geo, recalcular_territorio: true } : r.geo);
       return { ficha: ficha!, movioPin: !!r.geo };
     },
-    onSuccess: ({ ficha, movioPin }) => {
+    onSuccess: ({ ficha, movioPin }, { r }) => {
       aplicarFicha(ficha);
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: movioPin ? `Guardado. Pin corregido: distrito ${ficha.distrito ?? '—'}.` : 'Cambios guardados.' });
-      if (movioPin) refrescarAgregados();
+      setToast({
+        texto: r.recalcularTerritorio
+          ? `Guardado. Territorio recalculado según el pin: distrito ${ficha.distrito ?? '—'}.`
+          : movioPin ? `Guardado. Pin corregido: distrito ${ficha.distrito ?? '—'}.` : 'Cambios guardados.',
+      });
+      // El heatmap público agrupa por distrito: corregirlo a mano también lo desactualiza.
+      if (movioPin || r.campos.distrito_id !== undefined) refrescarAgregados();
     },
     onError: (err) => setModalError(mensajeDeError(err)),
   });
@@ -265,6 +270,7 @@ function AdminPanel() {
                         estado: proyecto.estado,
                         numero_resolucion: proyecto.numero_resolucion,
                         fecha_presentacion: proyecto.fecha_presentacion,
+                        enlace_siem: proyecto.enlace_siem,
                       },
                 ),
               }
@@ -322,23 +328,28 @@ function AdminPanel() {
             : prev,
         );
       }
+      invalidarAgendaContactos();
       setToast({ texto: 'Datos de la persona actualizados.' });
     },
   });
 
+  // La agenda global (§8.15) es una lectura auditada: solo se marca como vieja (no se vuelve a pedir
+  // sola); se actualiza cuando se abre de nuevo.
+  const invalidarAgendaContactos = () => queryClient.invalidateQueries({ queryKey: ['admin-agenda-contactos'], refetchType: 'none' });
+
   const mutCrearContacto = useMutation({
     mutationFn: (dto: CrearContactoDto) => crearContacto(casoId!, dto),
-    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto agregado.' }); },
+    onSuccess: (ficha) => { aplicarFicha(ficha); invalidarAgendaContactos(); setToast({ texto: 'Contacto agregado.' }); },
   });
 
   const mutEditarContacto = useMutation({
     mutationFn: ({ id, dto }: { id: number; dto: EditarContactoDto }) => editarContacto(casoId!, id, dto),
-    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto actualizado.' }); },
+    onSuccess: (ficha) => { aplicarFicha(ficha); invalidarAgendaContactos(); setToast({ texto: 'Contacto actualizado.' }); },
   });
 
   const mutBorrarContacto = useMutation({
     mutationFn: (id: number) => borrarContacto(casoId!, id),
-    onSuccess: (ficha) => { aplicarFicha(ficha); setToast({ texto: 'Contacto borrado.' }); },
+    onSuccess: (ficha) => { aplicarFicha(ficha); invalidarAgendaContactos(); setToast({ texto: 'Contacto borrado.' }); },
   });
 
   // ─── Handlers ─────────────────────────────────────────

@@ -1,11 +1,13 @@
 import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
+import { origenDeApi, urlFotoPublica } from './media-publica';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
+const ORIGEN_API = origenDeApi(API_URL);
 
 export function initMapApp() {
     /**
@@ -546,8 +548,51 @@ export function initMapApp() {
 
     // ─── FEATURE DETAIL ──────────────────────────────────
     let currentPopup: any = null;
+    // Cada apertura de la tarjeta lleva un número: si llega la ficha de un lote que ya no está abierto, se descarta.
+    let detalleSeq = 0;
+
+    /** Fotos públicas del lote (§7.3). `fotos` es `[]` si no hay; con una sola se muestra sin contador. */
+    function mostrarFotosDetalle(fotos: any) {
+        const cont = document.getElementById('detail-image-container');
+        const img = document.getElementById('detail-image') as HTMLImageElement | null;
+        const cap = document.getElementById('detail-image-caption');
+        const cnt = document.getElementById('detail-image-count');
+        if (!cont || !img) return;
+
+        const ocultar = () => {
+            cont.style.display = 'none';
+            img.removeAttribute('src');
+            if (cap) cap.style.display = 'none';
+            if (cnt) cnt.style.display = 'none';
+        };
+
+        const lista = (Array.isArray(fotos) ? fotos : [])
+            .map((f: any) => ({ src: urlFotoPublica(ORIGEN_API, f?.url), desc: typeof f?.descripcion === 'string' ? f.descripcion : '' }))
+            .filter((f: any) => f.src);
+        if (lista.length === 0) { ocultar(); return; }
+
+        let i = 0;
+        const pintar = () => {
+            img.src = lista[i].src as string;
+            img.alt = lista[i].desc || 'Vista del inmueble';
+            if (cap) {
+                cap.textContent = lista[i].desc;
+                cap.style.display = lista[i].desc ? 'block' : 'none';
+            }
+            if (cnt) {
+                cnt.textContent = `${i + 1}/${lista.length}`;
+                cnt.style.display = lista.length > 1 ? 'block' : 'none';
+            }
+        };
+        img.onerror = ocultar;
+        img.onclick = lista.length > 1 ? () => { i = (i + 1) % lista.length; pintar(); } : null;
+        img.style.cursor = lista.length > 1 ? 'pointer' : 'default';
+        cont.style.display = 'block';
+        pintar();
+    }
 
     async function openDetail(feat: any) {
+        const seq = ++detalleSeq;
         const p = feat.properties;
         const featureId = feat.id; // El id está a nivel Feature, no en properties
         const detailEl = document.getElementById('feature-detail');
@@ -590,7 +635,8 @@ export function initMapApp() {
             fetch(`${CONFIG.fichaPublicaPath}/${featureId}`)
                 .then(r => r.ok ? r.json() : null)
                 .then(ficha => {
-                    if (!ficha) return;
+                    if (!ficha || seq !== detalleSeq) return;
+                    mostrarFotosDetalle(ficha.fotos);
                     if (ficha.descripcion && descEl) {
                         descEl.textContent = ficha.descripcion;
                         descEl.style.display = 'block';
@@ -613,10 +659,9 @@ export function initMapApp() {
             btnFly.onclick = () => window.open(mapsUrl, '_blank', 'noopener');
         }
         
-        // No hay fotos por ahora (la API de media aún no existe)
-        const imgContainer = document.getElementById('detail-image-container');
-        if(imgContainer) imgContainer.style.display = 'none';
-        
+        // Sin fotos hasta que llegue la ficha pública: se oculta lo del lote anterior.
+        mostrarFotosDetalle([]);
+
         // Función para renderizar la tarjeta de forma limpia y estable
         const showCardAtCoords = (coords: any) => {
             if (window.innerWidth > 768) {
@@ -930,12 +975,15 @@ export function initMapApp() {
             if (!modal) return;
             modal.classList.remove('hidden');
             
+            // Sin el botón "Participar" (NEXT_PUBLIC_PARTICIPACION=0) ese paso no tiene a qué apuntar: se omite y se renumera.
             const steps = [
-                { el: '#fab-layers', text: '1. Aquí puedes cambiar el mapa base, encender los clusters y filtrar por Distrito.' },
-                { el: '#fab-participate', text: '2. ¡Sumate! Ayudanos a relevar información sobre caries urbanas en tu barrio.' },
-                { el: '#bottom-bar-container', text: '3. En este panel inferior verás las estadísticas generales y gráficos detallados del observatorio.' },
-                { el: '.quick-filters', text: '4. Filtra rápidamente por los estados de tratamiento de cada lote.' }
-            ];
+                { el: '#fab-layers', text: 'Aquí puedes cambiar el mapa base, encender los clusters y filtrar por Distrito.' },
+                { el: '#fab-participate', text: '¡Sumate! Ayudanos a relevar información sobre caries urbanas en tu barrio.' },
+                { el: '#bottom-bar-container', text: 'En este panel inferior verás las estadísticas generales y gráficos detallados del observatorio.' },
+                { el: '.quick-filters', text: 'Filtra rápidamente por los estados de tratamiento de cada lote.' }
+            ]
+                .filter((s) => document.querySelector(s.el))
+                .map((s, i) => ({ ...s, text: `${i + 1}. ${s.text}` }));
             
             let currentStep = -1;
             const startBtn = document.getElementById('tour-start');

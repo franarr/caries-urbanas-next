@@ -15,6 +15,7 @@ export interface UsuarioSesion {
 
 const CLAVE_TOKEN = 'caries_token';
 const CLAVE_USUARIO = 'caries_user';
+const CLAVE_EXPIRA = 'caries_expira';
 
 function storage(): Storage | null {
   if (typeof window === 'undefined') return null;
@@ -38,6 +39,7 @@ export function clearSession() {
   const s = storage();
   s?.removeItem(CLAVE_TOKEN);
   s?.removeItem(CLAVE_USUARIO);
+  s?.removeItem(CLAVE_EXPIRA);
   notificar();
 }
 
@@ -54,6 +56,17 @@ export function getUser(): UsuarioSesion | null {
 export function setUser(nombre: string, rol: RolUsuario) {
   storage()?.setItem(CLAVE_USUARIO, JSON.stringify({ nombre, rol }));
   notificar();
+}
+
+/** Cuándo vence el token (ms desde epoch), o `null` si no se conoce (modo demo, sesión anterior al cambio). */
+export function getExpiracion(): number | null {
+  const ms = Date.parse(storage()?.getItem(CLAVE_EXPIRA) ?? '');
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** `expira_en` del login (ISO 8601), tal cual lo manda el backend. */
+export function setExpiracion(expiraEn: string) {
+  storage()?.setItem(CLAVE_EXPIRA, expiraEn);
 }
 
 /** Los roles que pueden escribir (alta, edición, estado, geo). `lectura` no. */
