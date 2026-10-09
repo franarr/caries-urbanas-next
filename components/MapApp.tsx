@@ -26,7 +26,7 @@ export default function MapApp() {
                         {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
                         <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="loader-logo" />
                     </div>
-                    <p className="loader-text">Cargando observatorio urbano...</p>
+                    <p className="loader-text">Cargando datos del observatorio...</p>
                     <div className="loader-bar">
                         <div className="loader-bar-fill" id="loader-bar-fill"></div>
                     </div>
