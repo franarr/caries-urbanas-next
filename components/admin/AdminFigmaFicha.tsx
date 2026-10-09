@@ -86,6 +86,16 @@ const TITULO_TAB: Record<TabFicha, string> = {
   fotos: 'Fotos',
 };
 
+/** Nombres cortos para la fila de pestañas en mobile (en desktop se ven los de `TITULO_TAB`). */
+const TITULO_TAB_CORTO: Record<TabFicha, string> = {
+  datos: 'Lote',
+  titularidad: 'Titularidad',
+  deudas: 'Deudas',
+  expedientes: 'Antecedentes',
+  visitas: 'Visitas',
+  fotos: 'Fotos',
+};
+
 export function AdminFigmaFicha({
   resumen,
   ficha,
@@ -112,6 +122,8 @@ export function AdminFigmaFicha({
   titularidad,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabsAlFinal, setTabsAlFinal] = useState(false);
   const mapInstance = useRef<maplibregl.Map | null>(null);
   const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
   const [satelite, setSatelite] = useState(false);
@@ -124,6 +136,27 @@ export function AdminFigmaFicha({
     if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
     else map.once('load', () => mostrarSatelite(map, satelite));
   }, [satelite]);
+
+  // En mobile las pestañas van en una fila con scroll: la activa se desplaza a la vista y el desvanecido del borde
+  // derecho avisa que hay más (se apaga al llegar al final).
+  const hayFicha = ficha != null;
+  useEffect(() => {
+    const fila = tabsRef.current;
+    if (!fila) return;
+    const activa = fila.querySelector<HTMLElement>('.ficha-tab.active');
+    if (activa) {
+      const izq = activa.offsetLeft - (fila.clientWidth - activa.offsetWidth) / 2;
+      fila.scrollTo({ left: Math.max(0, izq), behavior: 'smooth' });
+    }
+    const medir = () => setTabsAlFinal(fila.scrollLeft + fila.clientWidth >= fila.scrollWidth - 2);
+    medir();
+    fila.addEventListener('scroll', medir, { passive: true });
+    window.addEventListener('resize', medir);
+    return () => {
+      fila.removeEventListener('scroll', medir);
+      window.removeEventListener('resize', medir);
+    };
+  }, [activeTab, hayFicha]);
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
@@ -284,7 +317,8 @@ export function AdminFigmaFicha({
 
       {ficha && (
         <>
-          <div className="ficha-tabs">
+          <div className={`ficha-tabs-caja${tabsAlFinal ? ' ficha-tabs-caja--fin' : ''}`}>
+          <div className="ficha-tabs" ref={tabsRef}>
             {/* Deudas es auditado y `lectura` recibe 403: esa pestaña no se ofrece. */}
             {TABS_FICHA.filter((tab) => tab !== 'deudas' || puedeEscribir).map((tab) => (
               <button
@@ -293,9 +327,11 @@ export function AdminFigmaFicha({
                 className={`ficha-tab ${activeTab === tab ? 'active' : ''}`}
                 onClick={() => onTabChange(tab)}
               >
-                {TITULO_TAB[tab]}
+                <span className="ficha-tab-largo">{TITULO_TAB[tab]}</span>
+                <span className="ficha-tab-corto">{TITULO_TAB_CORTO[tab]}</span>
               </button>
             ))}
+          </div>
           </div>
 
           {activeTab === 'datos' && (

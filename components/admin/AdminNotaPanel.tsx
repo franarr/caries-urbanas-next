@@ -26,8 +26,14 @@ export function AdminNotaPanel({ contacto, onClose }: { contacto: NotaContacto; 
   // Foco: al abrir va a la cruz y al cerrar vuelve a lo que estaba enfocado (el "Ver más").
   useEffect(() => {
     const previo = document.activeElement as HTMLElement | null;
+    // Si se abrió tocando o con el mouse, el foco va a la cruz pero sin dibujar el marco hasta que se use el teclado.
+    const conTeclado = previo?.matches?.(':focus-visible') ?? false;
+    if (!conTeclado) panel.current?.classList.add('nota-panel--tactil');
     cruz.current?.focus({ preventScroll: true });
-    const alTeclear = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
+    const alTeclear = (e: KeyboardEvent) => {
+      panel.current?.classList.remove('nota-panel--tactil');
+      if (e.key === 'Escape') onCloseRef.current();
+    };
     document.addEventListener('keydown', alTeclear);
     return () => {
       document.removeEventListener('keydown', alTeclear);

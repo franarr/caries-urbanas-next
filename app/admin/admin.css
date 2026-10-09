@@ -786,7 +786,8 @@ body {
 .agenda-copiar:focus:not(:focus-visible),
 .agenda-valor-link:focus:not(:focus-visible),
 .agenda-carie-link:focus:not(:focus-visible),
-.nota-panel button:focus:not(:focus-visible) {
+.nota-panel button:focus:not(:focus-visible),
+.nota-panel--tactil button:focus {
   outline: none;
 }
 
@@ -1346,6 +1347,9 @@ body {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+
+/* Nombre corto de la pestaña: solo en mobile */
+.ficha-tab-corto { display: none; }
 
 /* ---------- PESTAÑA EXPEDIENTES ---------- */
 .panel-actions {
@@ -4232,19 +4236,41 @@ input[type="checkbox"] {
     overflow-wrap: anywhere;
   }
 
-  /* ----- Pestañas de la ficha: dos filas de tres, sin scroll horizontal ----- */
+  /* ----- Pestañas de la ficha: una sola fila con scroll horizontal (sin barra), nombres cortos ----- */
   .ficha-tabs {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
 
+  .ficha-tabs::-webkit-scrollbar { display: none; }
+
   .ficha-tab {
-    flex: 1 1 33%;
+    flex: none;
     min-height: 44px;
-    padding: var(--sp-2);
-    white-space: normal;
-    text-align: center;
+    padding: var(--sp-2) var(--sp-4);
+    white-space: nowrap;
   }
+
+  .ficha-tab-largo { display: none; }
+  .ficha-tab-corto { display: inline; }
+
+  .ficha-tabs-caja { position: relative; }
+
+  .ficha-tabs-caja::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--bg-page));
+    transition: opacity 0.15s;
+  }
+
+  .ficha-tabs-caja--fin::after { opacity: 0; }
 }
 
 @keyframes notaSube { from { transform: translateY(100%); } to { transform: translateY(0); } }
