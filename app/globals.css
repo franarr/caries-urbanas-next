@@ -236,7 +236,6 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 }
 @keyframes zoomInPopup { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 .feature-detail.hidden { display: none; }
-.feature-detail.detail-midiendo { visibility: hidden; position: fixed; top: 0; left: 0; }
 
 /* MapLibre Popup Overrides: solo mapa público. Los popups del panel admin llevan
    figma-hover-popup / figma-click-popup y se estilan en admin.css; sin este :not() el
@@ -406,6 +405,24 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
   overflow: hidden;
 }
 .detail-desc.detail-desc--on { display: -webkit-box; }
+/* Renglón gris mientras llega la descripción: mismo alto que una línea de texto, para que nada se mueva al completarse. */
+.detail-desc.detail-desc--esqueleto {
+  display: block;
+  width: 70%;
+  height: 1.4em;
+  border-radius: var(--radius-sm);
+  background: var(--border-dark);
+  animation: fotoPulso 1.4s ease-in-out infinite;
+}
+/* Cierre suave de un bloque que no hizo falta (foto o descripción): el alto baja en ~200ms. */
+.detail-colapsando {
+  overflow: hidden;
+  min-height: 0;
+  opacity: 0;
+  transition: height 0.2s ease, opacity 0.2s ease, margin-top 0.2s ease;
+}
+.detail-desc.detail-colapsando { margin-top: -3px; }
+.detail-desvaneciendo { opacity: 0; transition: opacity 0.2s ease; }
 
 .detail-rows {
   display: grid;
@@ -543,6 +560,13 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
     .detail-photo-nav { width: 44px; height: 44px; }
     .detail-header { padding-right: 52px; }
     .detail-btn-maps { height: 44px; }
+}
+
+/* Con "reducir movimiento": la tarjeta aparece con un fundido, sin deslizarse ni escalar. */
+@keyframes tarjetaFundido { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .feature-detail { animation: tarjetaFundido 0.2s ease forwards; transition: none; }
+    .detail-colapsando { transition: none; }
 }
 
 /* ===== MAPA PÚBLICO: ZONAS TOCABLES EN MOBILE ===== */

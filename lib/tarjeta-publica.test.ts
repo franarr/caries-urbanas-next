@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrastreCierra, esMobile, fotosDeFicha, moverFoto, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, planEncuadre, textoContadorFotos } from './tarjeta-publica';
 
 const ORIGEN = 'https://api.ejemplo.test';
 
@@ -54,5 +54,72 @@ describe('gestos y corte mobile', () => {
     expect(esMobile(412)).toBe(true);
     expect(esMobile(767)).toBe(true);
     expect(esMobile(768)).toBe(false);
+  });
+});
+
+describe('fotoDeListado', () => {
+  it('con foto_id arma la portada y reserva el recuadro', () => {
+    expect(fotoDeListado(ORIGEN, { foto_id: 9 })).toEqual({ reservar: true, src: `${ORIGEN}/api/public/media/9` });
+  });
+
+  it('foto_id null: sin recuadro', () => {
+    expect(fotoDeListado(ORIGEN, { foto_id: null })).toEqual({ reservar: false, src: null });
+  });
+
+  it('si el listado no informa foto_id se asume que hay foto', () => {
+    expect(fotoDeListado(ORIGEN, {})).toEqual({ reservar: true, src: null });
+    expect(fotoDeListado(ORIGEN, undefined)).toEqual({ reservar: true, src: null });
+  });
+
+  it('un foto_id raro no reserva recuadro', () => {
+    expect(fotoDeListado(ORIGEN, { foto_id: 'x' })).toEqual({ reservar: false, src: null });
+    expect(fotoDeListado(ORIGEN, { foto_id: 0 })).toEqual({ reservar: false, src: null });
+  });
+});
+
+describe('planEncuadre', () => {
+  const base = { contAlto: 800, top: 110, bottom: 12 };
+
+  it('con espacio de sobra no mueve el mapa y abre debajo del punto', () => {
+    expect(planEncuadre({ ...base, alto: 300 })).toEqual({ anchor: 'top', dy: 0 });
+  });
+
+  it('si la tarjeta no cabe debajo del centro, sube el punto lo justo', () => {
+    // centro 400, la tarjeta de 500 llega a 400+14+500=914 > 788: el punto sube hasta y=274
+    expect(planEncuadre({ ...base, alto: 500 })).toEqual({ anchor: 'top', dy: -126 });
+  });
+
+  it('elige el lado que menos mueve el mapa', () => {
+    // tarjeta alta y punto centrado: arriba exige y>=110+520+14=644 (dy 244); abajo exige y<=800-12-520-14=254 (dy -146)
+    expect(planEncuadre({ ...base, alto: 520 })).toEqual({ anchor: 'top', dy: -146 });
+  });
+
+  it('nunca deja la tarjeta bajo el buscador', () => {
+    for (const alto of [200, 350, 500, 600]) {
+      const { anchor, dy } = planEncuadre({ ...base, alto });
+      const y = 400 + dy;
+      const arriba = anchor === 'top' ? y + 14 : y - 14 - alto;
+      expect(arriba).toBeGreaterThanOrEqual(base.top);
+      expect(arriba + alto).toBeLessThanOrEqual(base.contAlto - base.bottom);
+    }
+  });
+
+  it('si no entra por ningún lado, la apoya contra el margen de arriba', () => {
+    expect(planEncuadre({ ...base, alto: 760 })).toEqual({ anchor: 'top', dy: 110 - 14 - 400 });
+  });
+});
+
+describe('marcarSinFoto', () => {
+  it('foto_id null pasa a 0 y después se lee como sin foto', () => {
+    const features = [{ properties: { foto_id: null } }, { properties: { foto_id: 5 } }, { properties: {} }];
+    marcarSinFoto(features);
+    expect(features[0].properties.foto_id).toBe(0);
+    expect(fotoDeListado(ORIGEN, features[0].properties).reservar).toBe(false);
+    expect(features[1].properties.foto_id).toBe(5);
+    expect('foto_id' in features[2].properties).toBe(false);
+  });
+
+  it('ignora lo que no es una lista', () => {
+    expect(() => marcarSinFoto(undefined)).not.toThrow();
   });
 });

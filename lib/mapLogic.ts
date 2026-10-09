@@ -3,7 +3,7 @@ import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi } from './media-publica';
 import { siguienteMedicion, type AccionMedicion } from './medicion';
-import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotosDeFicha, moverFoto, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
 import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
@@ -137,6 +137,7 @@ export function initMapApp() {
         ]);
 
         if (geoJson && geoJson.features) {
+            marcarSinFoto(geoJson.features);
             State.geojson = geoJson;
         } else {
             console.warn('[API] Datos no disponibles temporalmente. Usando colección segura.');
@@ -567,72 +568,163 @@ export function initMapApp() {
     // Cada apertura de la tarjeta lleva un número: si llega la ficha de un lote que ya no está abierto, se descarta.
     let detalleSeq = 0;
 
+    const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     /**
-     * Fotos públicas del lote (§7.3). `fotos` es `[]` si no hay: entonces no se muestra ningún recuadro.
-     * Con más de una hay contador "1/3" y flechas. Si la imagen no carga, el recuadro se oculta solo.
+     * Cierra un bloque de la tarjeta con una transición de alto de ~200ms (nunca de golpe). Con "reducir movimiento"
+     * solo se desvanece y después desaparece. `alTerminar` corre al final.
+     */
+    function colapsarSuave(el: HTMLElement, alTerminar: () => void) {
+        if (el.offsetHeight === 0) { alTerminar(); return; }
+        const fin = () => { el.classList.remove('detail-colapsando', 'detail-desvaneciendo'); el.style.removeProperty('height'); alTerminar(); };
+        if (sinMovimiento()) {
+            el.classList.add('detail-desvaneciendo');
+            setTimeout(fin, 200);
+            return;
+        }
+        el.style.height = `${el.offsetHeight}px`;
+        void el.offsetHeight;
+        el.classList.add('detail-colapsando');
+        el.style.height = '0px';
+        setTimeout(fin, 220);
+    }
+
+    // ─── Fotos de la tarjeta ─────────────────────────────
+    // Cada pedido de imagen lleva un número: si se abre otro lote o se cambia de foto, los eventos viejos se descartan.
+    let pedidoFoto = 0;
+    let fotoFallida = '';
+    let fotosLote: { src: string; desc: string }[] = [];
+    let indiceFoto = 0;
+
+    function elementosFoto() {
+        return {
+            cont: document.getElementById('detail-image-container'),
+            img: document.getElementById('detail-image') as HTMLImageElement | null,
+            cap: document.getElementById('detail-image-caption'),
+            cnt: document.getElementById('detail-image-count'),
+            prev: document.getElementById('detail-image-prev'),
+            next: document.getElementById('detail-image-next'),
+        };
+    }
+
+    /** Deja el recuadro de foto sin nada y oculto (sin transición). */
+    function ocultarFotoYa() {
+        const { cont, img, cap, cnt, prev, next } = elementosFoto();
+        if (!cont || !img) return;
+        cont.classList.remove('detail-photo--on', 'detail-photo--cargando', 'detail-colapsando', 'detail-desvaneciendo');
+        cont.style.removeProperty('height');
+        img.classList.remove('detail-photo-img--lista');
+        img.removeAttribute('src');
+        img.onclick = null;
+        cap?.classList.remove('detail-photo-caption--on');
+        cnt?.classList.remove('detail-photo-count--on');
+        prev?.classList.remove('detail-photo-nav--on');
+        next?.classList.remove('detail-photo-nav--on');
+        if (prev) prev.onclick = null;
+        if (next) next.onclick = null;
+    }
+
+    /** Sin foto (o la foto falló): el recuadro se cierra con una transición de alto suave. */
+    function cerrarFotoSuave() {
+        const { cont } = elementosFoto();
+        if (!cont || !cont.classList.contains('detail-photo--on')) return;
+        const mio = pedidoFoto;
+        colapsarSuave(cont, () => { if (mio === pedidoFoto) ocultarFotoYa(); });
+    }
+
+    function precargarSiguienteFoto() {
+        if (fotosLote.length < 2) return;
+        // Prioridad normal: no compite con la foto que se está viendo.
+        const sig = new Image();
+        sig.decoding = 'async';
+        sig.src = fotosLote[moverFoto(indiceFoto, fotosLote.length, 1)].src;
+    }
+
+    /** Pide una imagen: la foto visible va con prioridad alta y sin lazy; el recuadro pasa por gris y aparece con un fundido. */
+    function cargarFoto(src: string) {
+        const { cont, img } = elementosFoto();
+        if (!cont || !img) return;
+        const mio = ++pedidoFoto;
+        cont.classList.add('detail-photo--cargando');
+        img.classList.remove('detail-photo-img--lista');
+        img.onload = () => {
+            if (mio !== pedidoFoto) return;
+            cont.classList.remove('detail-photo--cargando');
+            img.classList.add('detail-photo-img--lista');
+            precargarSiguienteFoto();
+        };
+        img.onerror = () => {
+            if (mio !== pedidoFoto) return;
+            fotoFallida = src;
+            cerrarFotoSuave();
+        };
+        img.loading = 'eager';
+        img.decoding = 'async';
+        img.fetchPriority = 'high';
+        img.src = src;
+    }
+
+    /**
+     * Al abrir la tarjeta, con lo que trae el pin (`foto_id`): si hay foto, el recuadro 16:9 ya queda reservado, con la
+     * animación de carga, y la portada empieza a pedirse enseguida. Sin foto, no hay recuadro.
+     */
+    function iniciarFotoDetalle(props: any) {
+        pedidoFoto++;
+        fotoFallida = '';
+        fotosLote = [];
+        indiceFoto = 0;
+        ocultarFotoYa();
+        const { cont, img } = elementosFoto();
+        if (!cont || !img) return;
+        const { reservar, src } = fotoDeListado(ORIGEN_API, props);
+        if (!reservar) return;
+        cont.classList.add('detail-photo--on', 'detail-photo--cargando');
+        if (src) cargarFoto(src);
+    }
+
+    /**
+     * Fotos públicas del lote (§7.3), cuando llega la ficha. `fotos` es `[]` si no hay: el recuadro reservado se cierra.
+     * Con más de una hay contador "1/3" y flechas. Si la portada ya se está pidiendo, no se vuelve a pedir.
      */
     function mostrarFotosDetalle(fotos: any) {
-        const cont = document.getElementById('detail-image-container');
-        const img = document.getElementById('detail-image') as HTMLImageElement | null;
-        const cap = document.getElementById('detail-image-caption');
-        const cnt = document.getElementById('detail-image-count');
-        const prev = document.getElementById('detail-image-prev');
-        const next = document.getElementById('detail-image-next');
+        const { cont, img, cap, cnt, prev, next } = elementosFoto();
         if (!cont || !img) return;
 
-        const ocultar = () => {
-            cont.classList.remove('detail-photo--on', 'detail-photo--cargando');
-            img.classList.remove('detail-photo-img--lista');
-            img.removeAttribute('src');
-            cap?.classList.remove('detail-photo-caption--on');
-            cnt?.classList.remove('detail-photo-count--on');
-            prev?.classList.remove('detail-photo-nav--on');
-            next?.classList.remove('detail-photo-nav--on');
-        };
-
         const lista = fotosDeFicha(ORIGEN_API, fotos);
-        if (lista.length === 0) { ocultar(); return; }
+        fotosLote = lista;
+        indiceFoto = 0;
+        if (lista.length === 0 || lista[0].src === fotoFallida) { cerrarFotoSuave(); return; }
 
-        let i = 0;
-        // Cada pedido lleva un número: si se cambia de foto antes de que cargue la anterior, su evento se descarta.
-        let pedido = 0;
-        const pintar = () => {
-            const mio = ++pedido;
-            const actual = lista[i];
-            // Mientras carga: recuadro del tamaño final con fondo gris y brillo suave; la foto aparece con un fundido.
-            cont.classList.add('detail-photo--cargando');
-            img.classList.remove('detail-photo-img--lista');
-            img.onload = () => {
-                if (mio !== pedido) return;
-                cont.classList.remove('detail-photo--cargando');
-                img.classList.add('detail-photo-img--lista');
-                encuadrarPopup();
-                // Mientras se ve esta foto se precarga la siguiente, con prioridad normal para no competir con la visible.
-                if (lista.length > 1) { const sig = new Image(); sig.decoding = 'async'; sig.src = lista[moverFoto(i, lista.length, 1)].src; }
-            };
-            img.onerror = () => { if (mio === pedido) { ocultar(); encuadrarPopup(); } };
-            // La foto visible se pide enseguida y con prioridad alta (nunca lazy).
-            img.loading = 'eager';
-            img.decoding = 'async';
-            img.fetchPriority = 'high';
-            img.src = actual.src;
+        const pintar = (conservar: boolean) => {
+            const actual = lista[indiceFoto];
             img.alt = actual.desc || 'Vista del inmueble';
             if (cap) {
                 cap.textContent = actual.desc;
                 cap.classList.toggle('detail-photo-caption--on', !!actual.desc);
             }
             if (cnt) {
-                cnt.textContent = textoContadorFotos(i, lista.length);
+                cnt.textContent = textoContadorFotos(indiceFoto, lista.length);
                 cnt.classList.toggle('detail-photo-count--on', lista.length > 1);
             }
+            if (conservar) {
+                // La portada ya está en camino (o ya llegó): se deja como está.
+                if (img.complete && img.naturalWidth > 0) {
+                    cont.classList.remove('detail-photo--cargando');
+                    img.classList.add('detail-photo-img--lista');
+                    precargarSiguienteFoto();
+                }
+                return;
+            }
+            cargarFoto(actual.src);
         };
-        const mover = (paso: 1 | -1) => { i = moverFoto(i, lista.length, paso); pintar(); };
+        const mover = (paso: 1 | -1) => { indiceFoto = moverFoto(indiceFoto, lista.length, paso); pintar(false); };
 
         img.onclick = lista.length > 1 ? () => mover(1) : null;
         if (prev) { prev.onclick = () => mover(-1); prev.classList.toggle('detail-photo-nav--on', lista.length > 1); }
         if (next) { next.onclick = () => mover(1); next.classList.toggle('detail-photo-nav--on', lista.length > 1); }
+        // Si el pin no traía foto pero la ficha sí, el recuadro aparece recién ahora.
         cont.classList.add('detail-photo--on');
-        pintar();
+        pintar(img.getAttribute('src') === lista[0].src);
     }
 
     async function openDetail(feat: any) {
@@ -641,6 +733,8 @@ export function initMapApp() {
         const featureId = feat.id; // El id está a nivel Feature, no en properties
         const detailEl = document.getElementById('feature-detail');
         if(!detailEl) return;
+        // Una tarjeta abierta se cierra antes de armar la nueva: así se mide ya con su alto final.
+        if (currentPopup) { currentPopup.remove(); currentPopup = null; }
 
         const statusInfo = CONFIG.statusMap[p.estado_registro] || { color: '#E85D26', label: p.estado_registro };
         
@@ -675,28 +769,48 @@ export function initMapApp() {
         setTxt('detail-zone', `Zona ${p.zona_inmobiliaria || '—'}`);
 
         // Debajo de la dirección va el nombre del lote; si no tiene, la descripción corta (llega con la ficha).
+        // Mientras llega, ese renglón es una línea gris (esqueleto) para que la tarjeta no cambie de alto al completarse.
         const descEl = document.getElementById('detail-desc');
         const textoDebajo = p.nombre && p.nombre !== p.direccion ? p.nombre : (p.descripcion || '');
+        const esperaDescripcion = !textoDebajo && !!featureId;
+        if (descEl) {
+            descEl.classList.remove('detail-colapsando', 'detail-desvaneciendo', 'detail-desc--esqueleto');
+            descEl.style.removeProperty('height');
+        }
         const pintarDesc = (txt: string) => {
             if (!descEl) return;
             descEl.textContent = txt;
+            descEl.classList.remove('detail-desc--esqueleto');
             descEl.classList.toggle('detail-desc--on', !!txt);
         };
         pintarDesc(textoDebajo);
+        if (esperaDescripcion && descEl) descEl.classList.add('detail-desc--on', 'detail-desc--esqueleto');
+        // Si la ficha no trae descripción, el renglón gris se cierra con una transición de alto suave.
+        const cerrarDesc = () => {
+            if (!descEl || !descEl.classList.contains('detail-desc--esqueleto')) return;
+            colapsarSuave(descEl, () => {
+                if (seq === detalleSeq) descEl.classList.remove('detail-desc--on', 'detail-desc--esqueleto');
+            });
+        };
+
+        // Foto: el recuadro se reserva ya con lo que trae el pin (`foto_id`), sin esperar la ficha.
+        iniciarFotoDetalle(p);
 
         // Fetch de la ficha pública ampliada (lazy)
         if (featureId) {
             fetch(`${CONFIG.fichaPublicaPath}/${featureId}`, { priority: 'high' } as RequestInit)
                 .then(r => r.ok ? r.json() : null)
                 .then(ficha => {
-                    if (!ficha || seq !== detalleSeq) return;
+                    if (seq !== detalleSeq) return;
+                    if (!ficha) { cerrarDesc(); return; }
                     mostrarFotosDetalle(ficha.fotos);
                     if (!textoDebajo && ficha.descripcion) pintarDesc(ficha.descripcion);
+                    else cerrarDesc();
                     if (ficha.rou) {
                         setTxt('detail-rou', ficha.rou);
                     }
                 })
-                .catch(() => {});
+                .catch(() => { if (seq === detalleSeq) cerrarDesc(); });
         }
 
         const btnFly = document.getElementById('detail-btn-fly');
@@ -707,31 +821,18 @@ export function initMapApp() {
             btnFly.onclick = () => window.open(mapsUrl, '_blank', 'noopener');
         }
         
-        // Sin fotos hasta que llegue la ficha pública: se oculta lo del lote anterior.
-        mostrarFotosDetalle([]);
-
         // Función para renderizar la tarjeta de forma limpia y estable
-        const showCardAtCoords = (coords: any) => {
+        const showCardAtCoords = (coords: any, anchor?: 'top' | 'bottom') => {
             if (!esMobile(window.innerWidth)) {
-                if (currentPopup) currentPopup.remove();
                 detailEl.classList.remove('hidden');
 
-                // Se mide la tarjeta para abrirla debajo del punto si entra (nunca bajo el buscador) o arriba si no.
-                detailEl.classList.add('detail-midiendo');
-                const alto = detailEl.getBoundingClientRect().height;
-                detailEl.classList.remove('detail-midiendo');
-                const { top, bottom } = margenesMapa();
-                const pt = State.map.project(coords);
-                const abajo = State.map.getContainer().clientHeight - bottom - pt.y - OFFSET_POPUP_PX;
-                const arriba = pt.y - top - OFFSET_POPUP_PX;
-                const anchor = alto <= abajo || (alto > arriba && abajo >= arriba) ? 'top' : 'bottom';
-
+                // Escritorio: el lado (debajo o arriba del punto) viene del plan de encuadre, calculado con el alto final.
                 currentPopup = new maplibregl.Popup({
                     closeButton: false,
                     closeOnClick: true,
                     maxWidth: `${ANCHO_TARJETA_PX}px`,
-                    offset: OFFSET_POPUP_PX,
-                    anchor,
+                    offset: OFFSET_TARJETA_PX,
+                    ...(anchor ? { anchor } : {}),
                 })
                     .setLngLat(coords)
                     .setDOMContent(detailEl)
@@ -742,7 +843,6 @@ export function initMapApp() {
                     document.body.appendChild(detailEl);
                     detailEl.classList.add('hidden');
                 });
-                encuadrarPopup();
             } else {
                 document.body.appendChild(detailEl);
                 detailEl.classList.remove('hidden');
@@ -752,73 +852,62 @@ export function initMapApp() {
             setHighlight(coords);
         };
 
-        // Manejo del zoom ágil y apertura inmediata sin esperas lentas
+        // La tarjeta se abre una sola vez, con su forma final; el mapa se mueve una sola vez.
         if (feat.geometry?.coordinates) {
             const coords = feat.geometry.coordinates;
-            const currentZoom = State.map.getZoom();
+            const lejos = State.map.getZoom() < 15.5;
             const isMobile = esMobile(window.innerWidth);
+            const quieto = sinMovimiento();
 
             setHighlight(coords);
 
-            if (currentZoom < 15.5) {
-                // Si estamos lejos, transición suave y rápida de 400ms
-                if (currentPopup) {
+            if (isMobile) {
+                const offset: [number, number] = [0, -Math.round(window.innerHeight * 0.28)];
+                if (lejos) {
+                    State.map.easeTo({ center: coords, zoom: 16.5, offset, duration: quieto ? 0 : 400, essential: !quieto });
+                    // Abrir la hoja rápidamente (250ms) sin esperar el final del zoom
+                    setTimeout(() => { if (seq === detalleSeq) showCardAtCoords(coords); }, quieto ? 0 : 250);
+                } else {
+                    State.map.easeTo({ center: coords, offset, duration: quieto ? 0 : 200 });
+                    showCardAtCoords(coords);
+                }
+            } else {
+                // Se monta el popup (aún sin dibujar nada) para medir la tarjeta con su alto final, con la foto reservada y
+                // el esqueleto incluidos, y decidir de una vez si va debajo o arriba del punto y dónde queda el punto.
+                showCardAtCoords(coords, 'top');
+                const { top, bottom } = margenesMapa();
+                const plan = planEncuadre({
+                    alto: detailEl.offsetHeight,
+                    contAlto: State.map.getContainer().clientHeight,
+                    top,
+                    bottom,
+                    offset: OFFSET_TARJETA_PX + ALTO_PICO_POPUP_PX,
+                });
+                if (plan.anchor !== 'top') {
                     currentPopup.remove();
                     currentPopup = null;
+                    showCardAtCoords(coords, plan.anchor);
                 }
-
                 State.map.easeTo({
                     center: coords,
-                    zoom: 16.5,
-                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 0],
-                    duration: 400,
-                    essential: true,
+                    ...(lejos ? { zoom: 16.5 } : {}),
+                    offset: [0, plan.dy],
+                    duration: quieto ? 0 : (lejos ? 400 : 300),
+                    essential: !quieto,
                 });
-
-                if (isMobile) {
-                    // Abrir la tarjeta rápidamente (250ms) sin esperar 2 segundos de flyTo
-                    setTimeout(() => showCardAtCoords(coords), 250);
-                } else {
-                    // Escritorio: se abre con el mapa quieto para poder encuadrar la tarjeta bajo el buscador.
-                    State.map.once('moveend', () => { if (seq === detalleSeq) showCardAtCoords(coords); });
-                }
-            } else if (isMobile) {
-                // Si ya estamos cerca, micro-centrado de 200ms y apertura instantánea
-                State.map.easeTo({
-                    center: coords,
-                    offset: [0, -Math.round(window.innerHeight * 0.28)],
-                    duration: 200,
-                });
-                showCardAtCoords(coords);
-            } else {
-                showCardAtCoords(coords);
             }
         }
     }
 
-    const OFFSET_POPUP_PX = 14;
-    const MARGEN_LATERAL_PX = 12;
-
-    /** Espacio que la tarjeta de escritorio debe respetar arriba (por debajo del buscador y sus filtros) y abajo. */
+    /** Espacio que la tarjeta de escritorio debe respetar arriba (debajo del buscador y sus filtros) y abajo (sobre la barra inferior). */
     function margenesMapa() {
         const cont = State.map.getContainer().getBoundingClientRect();
         const buscador = document.getElementById('top-ui')?.getBoundingClientRect();
-        return { top: Math.max(buscador ? buscador.bottom - cont.top : 0, 0) + 8, bottom: 12 };
-    }
-
-    /** Escritorio: desplaza el mapa con animación hasta que la tarjeta entre completa, bajo el buscador y dentro de los costados. */
-    function encuadrarPopup() {
-        if (!currentPopup || esMobile(window.innerWidth)) return;
-        const el = currentPopup.getElement()?.querySelector('.feature-detail') as HTMLElement | null;
-        if (!el) return;
-        const cont = State.map.getContainer().getBoundingClientRect();
-        const r = el.getBoundingClientRect();
-        const { top, bottom } = margenesMapa();
-        const dx = r.left - cont.left < MARGEN_LATERAL_PX ? r.left - cont.left - MARGEN_LATERAL_PX
-            : r.right - cont.left > cont.width - MARGEN_LATERAL_PX ? r.right - cont.left - (cont.width - MARGEN_LATERAL_PX) : 0;
-        const dy = r.top - cont.top < top ? r.top - cont.top - top
-            : r.bottom - cont.top > cont.height - bottom ? r.bottom - cont.top - (cont.height - bottom) : 0;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) State.map.panBy([dx, dy], { duration: 300 });
+        const barra = document.getElementById('bottom-bar-container')?.getBoundingClientRect();
+        return {
+            top: Math.max(buscador ? buscador.bottom - cont.top : 0, 0) + 8,
+            bottom: Math.max(barra && barra.height > 0 ? cont.bottom - barra.top + 8 : 0, 12),
+        };
     }
 
     function closeDetail() {
