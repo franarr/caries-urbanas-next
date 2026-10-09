@@ -15,9 +15,11 @@ import {
   type TipoContacto,
   type VinculoContacto,
 } from '@/lib/api-admin';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { useEsMobile } from '@/lib/use-es-mobile';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminContactoValor, AdminNotaExpandible } from '@/components/admin/AdminAgendaCelda';
+import { AgendaBarraMovil, AgendaFiltrosHoja, AgendaListaMovil } from '@/components/admin/AdminAgendaMovil';
 
 const TAMANIO = 25;
 
@@ -31,6 +33,8 @@ export default function AdminContactosPage() {
   const [aplicados, setAplicados] = useState<AgendaContactosParams>({});
   const [pagina, setPagina] = useState(1);
   const [errorFiltros, setErrorFiltros] = useState<string | null>(null);
+  const esMobile = useEsMobile();
+  const [hojaAbierta, setHojaAbierta] = useState(false);
 
   const set = <K extends keyof FiltrosAgenda>(k: K, v: FiltrosAgenda[K]) => setFiltros((prev) => ({ ...prev, [k]: v }));
 
@@ -63,6 +67,20 @@ export default function AdminContactosPage() {
     setAplicados({});
   };
 
+  // Mobile, "Limpiar" del panel de filtros: borra carie, vínculo y tipo (deja la búsqueda por texto) y busca.
+  const handleLimpiarFiltrosMovil = () => {
+    const nuevo: FiltrosAgenda = { ...filtros, nroRelevamiento: '', vinculo: 'todos', tipo: 'todos' };
+    setFiltros(nuevo);
+    const r = armarParametrosAgenda(nuevo);
+    if ('error' in r) {
+      setErrorFiltros(r.error);
+      return;
+    }
+    setErrorFiltros(null);
+    setPagina(1);
+    setAplicados(r.params);
+  };
+
   const data = agendaQuery.data;
   const totalPaginas = data ? Math.max(1, Math.ceil(data.total / TAMANIO)) : 1;
 
@@ -72,13 +90,45 @@ export default function AdminContactosPage() {
 
       <main className="admin-main">
         <div className="admin-view-fade">
-          <div className="table-panel table-panel-pagina">
+          <div className={`table-panel table-panel-pagina${esMobile ? ' agenda-panel-movil' : ''}`}>
             {usuario == null ? (
               <div className="form-hint-empty">Cargando…</div>
             ) : !escribe ? (
               <div className="form-hint-empty">La agenda de contactos es solo para los roles administrador y técnico.</div>
             ) : (
               <>
+                {esMobile && (
+                  <>
+                    <AgendaBarraMovil
+                      q={filtros.q}
+                      onQ={(q) => set('q', q)}
+                      onBuscar={handleBuscar}
+                      activos={contarFiltrosAgendaActivos(aplicados)}
+                      onAbrirFiltros={() => setHojaAbierta(true)}
+                      buscando={agendaQuery.isFetching}
+                    />
+                    {errorFiltros && <div className="text-error-inline agenda-merror" role="alert">{errorFiltros}</div>}
+                    {agendaQuery.error ? (
+                      <div className="form-hint-empty agenda-mvacio">No se pudo cargar la agenda: {mensajeDeError(agendaQuery.error)}</div>
+                    ) : agendaQuery.isLoading ? (
+                      <div className="form-hint-empty agenda-mvacio">Cargando contactos…</div>
+                    ) : !data || data.items.length === 0 ? (
+                      <div className="form-hint-empty agenda-mvacio">No hay contactos para esta búsqueda.</div>
+                    ) : (
+                      <AgendaListaMovil items={data.items} />
+                    )}
+                    {hojaAbierta && (
+                      <AgendaFiltrosHoja
+                        filtros={filtros}
+                        onCambio={set}
+                        onAplicar={handleBuscar}
+                        onLimpiar={handleLimpiarFiltrosMovil}
+                        onClose={() => setHojaAbierta(false)}
+                      />
+                    )}
+                  </>
+                )}
+                {!esMobile && (<>
                 <div className="table-controls">
                   <form className="agenda-filtros" onSubmit={handleBuscar}>
                     <input
@@ -162,6 +212,7 @@ export default function AdminContactosPage() {
                     </table>
                   )}
                 </div>
+                </>)}
 
                 {data && data.total > 0 && (
                   <div className="table-pagination">

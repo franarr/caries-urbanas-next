@@ -65,3 +65,15 @@ export function notaEsLarga(nota: string | null | undefined): boolean {
   if (!nota) return false;
   return nota.length > NOTA_CORTA_MAX || nota.split('\n').length > 2;
 }
+
+/** Cuántos de los filtros del panel (N° de carie, vínculo, tipo) están aplicados: es el número del botón "Filtros". */
+export function contarFiltrosAgendaActivos(p: { nro_relevamiento?: number; vinculo?: string; tipo?: string }): number {
+  return [p.nro_relevamiento, p.vinculo, p.tipo].filter((v) => v !== undefined && v !== '').length;
+}
+
+/** Enlace al mapa para un domicilio (se abre en otra pestaña). `null` si el valor está vacío. */
+export function enlaceMapaDomicilio(valor: string): string | null {
+  const v = valor.trim();
+  if (!v) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v}, Santa Fe, Argentina`)}`;
+}

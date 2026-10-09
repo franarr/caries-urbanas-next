@@ -773,18 +773,208 @@ body {
   text-decoration: underline;
 }
 
-@media (max-width: 768px) {
-  .agenda-filtros { flex-direction: column; align-items: stretch; }
-  .agenda-filtros .form-input,
-  .agenda-filtros .form-select,
-  .agenda-filtros .btn-main,
-  .agenda-filtros .btn-outline { flex: none; width: 100%; min-height: 44px; }
+/* Agenda de contactos en mobile (menos de 768px): barra fija arriba y una lista de filas, sin recuadros. */
+@media (max-width: 767px) {
+  .agenda-panel-movil {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
 
-  .agenda-direccion { max-width: 100%; }
-  .agenda-carie-link { display: inline-flex; align-items: center; min-height: 44px; }
-  .agenda-copiar { width: 44px; height: 44px; }
-  .agenda-nota { max-width: none; }
-  .agenda-nota-toggle { min-height: 44px; padding: 0 var(--sp-2); }
+  .agenda-mbarra {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: var(--sp-2) var(--sp-3) var(--sp-1);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .agenda-mbarra-fila {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .agenda-mbusca {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .agenda-mbusca-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 48px 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--fs-3);
+  }
+
+  .agenda-mbusca-lupa {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .agenda-mfiltros {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-height: 44px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .agenda-mfiltros-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-pill);
+    background: var(--accent);
+    color: var(--on-solid);
+    font-size: var(--fs-1);
+    font-weight: 700;
+  }
+
+  .agenda-mbarra-audit {
+    padding: 2px 2px 0;
+    font-size: var(--fs-1);
+    color: var(--text-muted);
+  }
+
+  .agenda-merror,
+  .agenda-mvacio { padding: var(--sp-3) var(--sp-4); }
+
+  .agenda-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+  }
+
+  .agenda-item {
+    padding: var(--sp-1) var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .agenda-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding-top: var(--sp-2);
+  }
+
+  .agenda-item-nombre {
+    min-width: 0;
+    font-size: var(--fs-3);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-item-top .pill { flex: none; }
+
+  .agenda-item-contacto {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .agenda-item-valor {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 44px;
+    color: var(--accent);
+    font-size: var(--fs-2);
+    text-decoration: none;
+  }
+
+  .agenda-item-valor-plano { color: var(--text); }
+  .agenda-item-icono { flex: none; color: var(--text-secondary); }
+  .agenda-item-valor-texto { min-width: 0; overflow-wrap: anywhere; }
+
+  .agenda-item-copiar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .agenda-item-carie {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--fs-1);
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .agenda-item-carie-nro { flex: none; font-weight: 600; }
+
+  .agenda-item-carie-dir {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .agenda-item-nota {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-1);
+  }
+
+  .agenda-item-nota-texto {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--fs-2);
+    color: var(--text);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .agenda-item-nota-abierta { align-items: flex-start; flex-direction: column; gap: 0; }
+  .agenda-item-nota-abierta .agenda-item-nota-texto { white-space: pre-line; overflow-wrap: anywhere; overflow: visible; }
+
+  .agenda-item-nota .agenda-nota-toggle { flex: none; min-height: 44px; margin: 0; padding: 0 var(--sp-1); }
 }
 
 /* Mobile: una tabla ancha se convierte en una lista de tarjetas (una por fila), con el nombre de cada dato

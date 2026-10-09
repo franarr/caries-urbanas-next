@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, enlaceContacto, notaEsLarga, nroCarieCorto } from './agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, enlaceContacto, enlaceMapaDomicilio, notaEsLarga, nroCarieCorto } from './agenda-contactos';
 
 describe('armarParametrosAgenda', () => {
   it('sin filtros no manda nada', () => {
@@ -65,5 +65,25 @@ describe('notaEsLarga', () => {
   it('larga o con muchos renglones: sí', () => {
     expect(notaEsLarga('x'.repeat(91))).toBe(true);
     expect(notaEsLarga('a\nb\nc')).toBe(true);
+  });
+});
+
+describe('contarFiltrosAgendaActivos', () => {
+  it('cuenta solo carie, vínculo y tipo; la búsqueda por texto no suma', () => {
+    expect(contarFiltrosAgendaActivos({})).toBe(0);
+    expect(contarFiltrosAgendaActivos({ nro_relevamiento: 12 })).toBe(1);
+    expect(contarFiltrosAgendaActivos({ nro_relevamiento: 12, vinculo: 'vecino', tipo: 'email' })).toBe(3);
+  });
+});
+
+describe('enlaceMapaDomicilio', () => {
+  it('arma la búsqueda en el mapa con la ciudad y escapa el texto', () => {
+    expect(enlaceMapaDomicilio('Mitre 3561 & 25 de Mayo')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Mitre%203561%20%26%2025%20de%20Mayo%2C%20Santa%20Fe%2C%20Argentina',
+    );
+  });
+
+  it('vacío no tiene enlace', () => {
+    expect(enlaceMapaDomicilio('   ')).toBeNull();
   });
 });
