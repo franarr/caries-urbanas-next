@@ -36,3 +36,42 @@ export function armarParametrosAgenda(f: FiltrosAgenda): { params: AgendaContact
   if (f.tipo !== 'todos') params.tipo = f.tipo;
   return { params };
 }
+
+/** "#0001": número de carie con ceros a la izquierda, como se ve en el resto del panel. */
+export function nroCarieCorto(nro: number): string {
+  return `#${String(nro).padStart(4, '0')}`;
+}
+
+/**
+ * Enlace para un contacto: `tel:` para teléfonos y `mailto:` para emails. Devuelve `null` si el valor no sirve
+ * como enlace (domicilio, o un teléfono/email mal escrito): ahí se muestra solo el texto, sin link.
+ */
+export function enlaceContacto(tipo: string, valor: string): string | null {
+  const v = valor.trim();
+  if (tipo === 'telefono') {
+    const digitos = v.replace(/[^\d+]/g, '');
+    return /^\+?\d{6,}$/.test(digitos) ? `tel:${digitos}` : null;
+  }
+  if (tipo === 'email') {
+    return /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(v) ? `mailto:${v}` : null;
+  }
+  return null;
+}
+
+
+/** Cuántos de los filtros del panel (N° de carie, vínculo, tipo) están aplicados: es el número del botón "Filtros". */
+export function contarFiltrosAgendaActivos(p: { nro_relevamiento?: number; vinculo?: string; tipo?: string }): number {
+  return [p.nro_relevamiento, p.vinculo, p.tipo].filter((v) => v !== undefined && v !== '').length;
+}
+
+/** Enlace al mapa para un domicilio (se abre en otra pestaña). `null` si el valor está vacío. */
+export function enlaceMapaDomicilio(valor: string): string | null {
+  const v = valor.trim();
+  if (!v) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v}, Santa Fe, Argentina`)}`;
+}
+
+/** "#0001 · dirección": la línea que identifica la carie de un contacto, en la lista y en el panel de la nota. */
+export function lineaCarie(nro: number, direccion: string | null | undefined): string {
+  return `${nroCarieCorto(nro)} · ${direccion?.trim() || 'Sin dirección'}`;
+}

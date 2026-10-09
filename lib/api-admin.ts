@@ -1248,3 +1248,25 @@ export function campoPendienteLabel(campo: string): string {
   const legible = campo.replace(/_/g, ' ');
   return legible.charAt(0).toUpperCase() + legible.slice(1);
 }
+
+/** Hasta cuántos datos faltantes se nombran en la pastilla de la ficha; con más se muestra la cantidad. */
+export const MAX_PENDIENTES_NOMBRADOS = 3;
+
+/**
+ * Texto de la pastilla de pendientes de la ficha: "Falta: partida inmobiliaria", "Faltan: padrón municipal y
+ * titulares". Con más de tres, "Faltan 4 datos" y la lista completa en `tooltip`. Usa las mismas etiquetas
+ * legibles que el resto del panel (`campoPendienteLabel`), en minúscula para que lean dentro de la frase.
+ */
+export function pendientesDetalle(campos: string[]): { texto: string; tooltip: string | null } {
+  const nombres = campos.map((c) => campoPendienteLabel(c).toLowerCase());
+  if (nombres.length === 0) return { texto: '', tooltip: null };
+  if (nombres.length > MAX_PENDIENTES_NOMBRADOS) {
+    return { texto: pendientesLabel(nombres.length, { singular: 'dato', plural: 'datos' }), tooltip: `Faltan: ${listaConY(nombres)}` };
+  }
+  return { texto: `${nombres.length === 1 ? 'Falta' : 'Faltan'}: ${listaConY(nombres)}`, tooltip: null };
+}
+
+function listaConY(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+}

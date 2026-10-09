@@ -137,7 +137,7 @@ body {
   flex-shrink: 0;
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 150;
 }
 
 .header-left {
@@ -672,11 +672,22 @@ body {
   color: var(--text-muted);
 }
 
+/* Agenda de contactos: los filtros van en una sola fila en escritorio y se apilan en mobile. */
 .agenda-filtros {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.agenda-filtros .form-select {
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
+.agenda-filtros .btn-main,
+.agenda-filtros .btn-outline {
+  flex: none;
 }
 
 .agenda-filtro-q {
@@ -687,6 +698,487 @@ body {
 .agenda-filtro-nro {
   flex: 0 1 130px;
   min-width: 0;
+}
+
+.agenda-tabla tbody tr { cursor: default; }
+.agenda-tabla td { vertical-align: top; }
+
+.agenda-carie-link {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.agenda-carie-link:hover { color: var(--accent); text-decoration: underline; }
+
+.agenda-direccion {
+  max-width: 240px;
+  margin-top: 2px;
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-chica {
+  padding: 2px var(--sp-2);
+  font-size: var(--fs-1);
+  font-weight: 500;
+}
+
+.agenda-valor {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.agenda-valor-icono { flex: none; color: var(--text-secondary); }
+.agenda-valor-texto { min-width: 0; overflow-wrap: anywhere; }
+.agenda-valor-link { color: var(--accent); text-decoration: underline; }
+.agenda-valor-link:hover { color: var(--accent-hover); }
+
+.agenda-copiar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.agenda-copiar:hover { background: var(--surface-hover); color: var(--text); }
+
+/* Nota en la lista: una sola línea con puntos suspensivos; "Ver más" abre el panel con el texto completo. */
+.agenda-nota {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 320px;
+}
+.agenda-nota-texto { margin: 0; }
+.agenda-nota-linea {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-nota-toggle {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Foco: solo al navegar con teclado, no al hacer clic ni al tocar */
+.agenda-nota-toggle:focus:not(:focus-visible),
+.agenda-copiar:focus:not(:focus-visible),
+.agenda-valor-link:focus:not(:focus-visible),
+.agenda-carie-link:focus:not(:focus-visible),
+.nota-panel button:focus:not(:focus-visible),
+.nota-panel--tactil button:focus {
+  outline: none;
+}
+
+.agenda-volver { display: none; }
+
+/* ----- Panel con la nota completa: recuadro de 520px en escritorio, hoja desde abajo en mobile ----- */
+.nota-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-5);
+  background: var(--overlay);
+}
+
+.nota-panel {
+  display: flex;
+  flex-direction: column;
+  width: 520px;
+  max-width: 100%;
+  max-height: min(80dvh, 640px);
+  background: var(--surface);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-lg);
+}
+
+.nota-panel-handle { display: none; }
+
+.nota-panel-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex: none;
+  padding: var(--sp-4) var(--sp-4) var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.nota-panel-titulos { min-width: 0; }
+
+.nota-panel-nombre {
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.nota-panel-carie {
+  margin-top: 2px;
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.nota-panel-cerrar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-field);
+  height: var(--h-field);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.nota-panel-cerrar:hover { color: var(--text); }
+
+.nota-panel-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Agenda de contactos en mobile (mismo corte que el resto del panel, 768px): barra fija arriba y una lista de filas, sin recuadros. */
+@media (max-width: 768px) {
+  .agenda-panel-movil {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .agenda-mbarra {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: var(--sp-1) var(--sp-3) 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Sin el aire que deja el contenedor de la página: la lista arranca pegada a la barra */
+  .admin-view-fade:has(.agenda-panel-movil) { padding: 0; }
+
+  .agenda-mbarra-fila {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .agenda-mbusca {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .agenda-mbusca-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 48px 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--fs-3);
+  }
+
+  .agenda-mbusca-lupa {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .agenda-mfiltros {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-height: 44px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .agenda-mfiltros-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-pill);
+    background: var(--accent);
+    color: var(--on-solid);
+    font-size: var(--fs-1);
+    font-weight: 700;
+  }
+
+  .agenda-mbarra-audit {
+    padding: 0 2px 2px;
+    font-size: var(--fs-1);
+    line-height: 1.3;
+    color: var(--text-muted);
+  }
+
+  .agenda-merror,
+  .agenda-mvacio { padding: var(--sp-3) var(--sp-4); }
+
+  .agenda-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+  }
+
+  .agenda-item {
+    padding: 0 var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .agenda-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding-top: var(--sp-1);
+  }
+
+  .agenda-item-nombre {
+    min-width: 0;
+    font-size: var(--fs-3);
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-item-top .pill { flex: none; }
+
+  .agenda-item-contacto {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .agenda-item-valor {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 44px;
+    color: var(--accent);
+    font-size: var(--fs-2);
+    text-decoration: none;
+  }
+
+  .agenda-item-valor-plano { color: var(--text); }
+  .agenda-item-icono { flex: none; color: var(--text-secondary); }
+  .agenda-item-valor-texto { min-width: 0; overflow-wrap: anywhere; }
+
+  .agenda-item-copiar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  /* "#0001 · dirección": siempre una sola línea, con puntos suspensivos si no entra */
+  .agenda-item-carie {
+    display: block;
+    height: 44px;
+    line-height: 44px;
+    font-size: var(--fs-1);
+    color: var(--text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .agenda-item-carie-nro { font-weight: 600; }
+
+  .agenda-item-nota .agenda-nota { max-width: none; width: 100%; }
+  .agenda-item-nota .agenda-nota-texto { font-size: var(--fs-2); color: var(--text); }
+  .agenda-item-nota .agenda-nota-toggle { min-height: 44px; margin: 0; padding: 0 var(--sp-1); }
+
+  /* "← Panel" arriba de la agenda */
+  .agenda-volver {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+    font-size: var(--fs-2);
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .agenda-volver:hover { color: var(--text); }
+
+  /* Panel de filtros: títulos de sección de 12px y chips que bajan de línea */
+  .agenda-hoja { gap: var(--sp-5); }
+  .agenda-hoja-seccion { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .agenda-hoja-titulo {
+    margin: 0;
+    font-size: var(--fs-1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  .agenda-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+  /* Panel de la nota: hoja desde abajo, con tirador, cruz de 44px y deslizar para cerrar */
+  .nota-overlay { align-items: flex-end; padding: 0; }
+  .nota-panel {
+    width: 100%;
+    max-height: 80dvh;
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: notaSube 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    touch-action: pan-y;
+  }
+  .nota-panel.nota-panel-arrastrando { animation: none; transform: translateY(var(--arrastre, 0px)); }
+  .nota-panel-handle {
+    display: block;
+    flex: none;
+    width: 40px;
+    height: 4px;
+    margin: var(--sp-2) auto 0;
+    border-radius: var(--r-pill);
+    background: var(--border);
+  }
+  .nota-panel-cabecera { padding: var(--sp-2) var(--sp-2) var(--sp-3) var(--sp-4); }
+  .nota-panel-cerrar { width: 44px; height: 44px; }
+  .nota-panel-cuerpo { padding: var(--sp-4); }
+
+  /* El marco de foco aparece solo al navegar con teclado, no al tocar */
+  .agenda-mbarra button,
+  .agenda-mbarra input,
+  .agenda-lista button,
+  .agenda-lista a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .agenda-mbarra button:focus:not(:focus-visible),
+  .agenda-mbarra input:focus:not(:focus-visible),
+  .agenda-lista button:focus:not(:focus-visible),
+  .agenda-lista a:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  .agenda-mbarra button:focus-visible,
+  .agenda-mbarra input:focus-visible,
+  .agenda-lista button:focus-visible,
+  .agenda-lista a:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* Mobile: una tabla ancha se convierte en una lista de tarjetas (una por fila), con el nombre de cada dato
+   arriba del valor. Sin scroll horizontal ni columnas cortadas. Cada <td> trae su `data-label`. */
+@media (max-width: 768px) {
+  .table-panel-pagina .admin-table.tabla-tarjetas { min-width: 0; }
+
+  .tabla-tarjetas,
+  .tabla-tarjetas tbody,
+  .tabla-tarjetas tr,
+  .tabla-tarjetas td { display: block; width: 100%; }
+
+  /* Los encabezados quedan solo para lectores de pantalla: cada celda ya muestra su nombre */
+  .tabla-tarjetas thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tabla-tarjetas tbody tr {
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    background: var(--surface);
+    cursor: default;
+  }
+
+  .tabla-tarjetas td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    border-bottom: 0;
+    padding: var(--sp-2) 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tabla-tarjetas td > * { min-width: 0; max-width: 100%; }
+
+  .tabla-tarjetas td[data-label]::before {
+    content: attr(data-label);
+    font-size: var(--fs-1);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
 }
 
 .denuncias-toolbar {
@@ -855,6 +1347,9 @@ body {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+
+/* Nombre corto de la pestaña: solo en mobile */
+.ficha-tab-corto { display: none; }
 
 /* ---------- PESTAÑA EXPEDIENTES ---------- */
 .panel-actions {
@@ -3660,3 +4155,122 @@ input[type="checkbox"] {
   padding-top: var(--sp-4);
   border-top: 1px solid var(--border);
 }
+
+/* ==========================================================================
+   PASADA GENERAL DE MOBILE (412px)
+   Zonas tocables de 44px, modales a pantalla completa con la cruz arriba y las acciones siempre a la vista,
+   textos que bajan de línea y pestañas de la ficha en dos filas (sin scroll horizontal).
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* ----- Zonas tocables ----- */
+  .btn-main,
+  .btn-outline,
+  .btn-danger-solid,
+  .page-btn,
+  .filter-chip,
+  .map-base-toggle,
+  .row-menu-btn,
+  .header-logout-btn,
+  .header-menu-link,
+  .toast-undo-btn,
+  .chip-remove-btn,
+  .crud-close-btn {
+    min-height: 44px;
+  }
+
+  .row-menu-btn,
+  .chip-remove-btn,
+  .crud-close-btn {
+    min-width: 44px;
+  }
+
+  .link-accion,
+  .action-btn-link,
+  .tit-link,
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* 16px evita el zoom automático de iOS al enfocar un campo */
+  .form-input,
+  .form-select {
+    min-height: 44px;
+    font-size: var(--fs-3);
+  }
+
+  /* ----- Modales a pantalla completa (las hojas y las confirmaciones chicas conservan su forma) ----- */
+  .crud-modal-overlay:not(.crud-modal-overlay-hoja) {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .crud-modal-overlay:not(.crud-modal-overlay-hoja) .crud-modal:not(.crud-modal-sm) {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .crud-modal-header {
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .crud-modal-actions,
+  .crud-modal-overlay-hoja .crud-modal-actions {
+    padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom));
+  }
+
+  .crud-modal-actions .btn-main,
+  .crud-modal-actions .btn-outline {
+    min-height: 44px;
+  }
+
+  /* ----- Textos que bajan de línea ----- */
+  .case-view,
+  .notes-view,
+  .crud-modal,
+  .mobile-case-card {
+    overflow-wrap: anywhere;
+  }
+
+  /* ----- Pestañas de la ficha: una sola fila con scroll horizontal (sin barra), nombres cortos ----- */
+  .ficha-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ficha-tabs::-webkit-scrollbar { display: none; }
+
+  .ficha-tab {
+    flex: none;
+    min-height: 44px;
+    padding: var(--sp-2) var(--sp-4);
+    white-space: nowrap;
+  }
+
+  .ficha-tab-largo { display: none; }
+  .ficha-tab-corto { display: inline; }
+
+  .ficha-tabs-caja { position: relative; }
+
+  .ficha-tabs-caja::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--bg-page));
+    transition: opacity 0.15s;
+  }
+
+  .ficha-tabs-caja--fin::after { opacity: 0; }
+}
+
+@keyframes notaSube { from { transform: translateY(100%); } to { transform: translateY(0); } }

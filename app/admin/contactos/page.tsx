@@ -15,8 +15,12 @@ import {
   type TipoContacto,
   type VinculoContacto,
 } from '@/lib/api-admin';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { useEsMobile } from '@/lib/use-es-mobile';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminContactoValor, AdminNotaLinea } from '@/components/admin/AdminAgendaCelda';
+import { AdminNotaPanel, type NotaContacto } from '@/components/admin/AdminNotaPanel';
+import { AgendaBarraMovil, AgendaFiltrosHoja, AgendaListaMovil } from '@/components/admin/AdminAgendaMovil';
 
 const TAMANIO = 25;
 
@@ -30,6 +34,12 @@ export default function AdminContactosPage() {
   const [aplicados, setAplicados] = useState<AgendaContactosParams>({});
   const [pagina, setPagina] = useState(1);
   const [errorFiltros, setErrorFiltros] = useState<string | null>(null);
+  const esMobile = useEsMobile();
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [notaAbierta, setNotaAbierta] = useState<NotaContacto | null>(null);
+  const verNota = (c: { nombre: string; nro_relevamiento: number; direccion: string | null; nota: string | null }) => {
+    if (c.nota) setNotaAbierta({ nombre: c.nombre, nro: c.nro_relevamiento, direccion: c.direccion, nota: c.nota });
+  };
 
   const set = <K extends keyof FiltrosAgenda>(k: K, v: FiltrosAgenda[K]) => setFiltros((prev) => ({ ...prev, [k]: v }));
 
@@ -43,17 +53,20 @@ export default function AdminContactosPage() {
     enabled: escribe,
   });
 
-  const handleBuscar = (e: React.FormEvent) => {
+  // Busca con los filtros escritos. Devuelve false si alguno es inválido (el aviso queda en errorFiltros).
+  const buscar = (e: React.FormEvent): boolean => {
     e.preventDefault();
     const r = armarParametrosAgenda(filtros);
     if ('error' in r) {
       setErrorFiltros(r.error);
-      return;
+      return false;
     }
     setErrorFiltros(null);
     setPagina(1);
     setAplicados(r.params);
+    return true;
   };
+  const handleBuscar = (e: React.FormEvent) => { buscar(e); };
 
   const handleLimpiar = () => {
     setFiltros(FILTROS_AGENDA_VACIOS);
@@ -71,13 +84,46 @@ export default function AdminContactosPage() {
 
       <main className="admin-main">
         <div className="admin-view-fade">
-          <div className="table-panel table-panel-pagina">
+          <div className={`table-panel table-panel-pagina${esMobile ? ' agenda-panel-movil' : ''}`}>
             {usuario == null ? (
               <div className="form-hint-empty">Cargando…</div>
             ) : !escribe ? (
               <div className="form-hint-empty">La agenda de contactos es solo para los roles administrador y técnico.</div>
             ) : (
               <>
+                {esMobile && (
+                  <>
+                    <Link href="/admin" className="agenda-volver">← Panel</Link>
+                    <AgendaBarraMovil
+                      q={filtros.q}
+                      onQ={(q) => set('q', q)}
+                      onBuscar={handleBuscar}
+                      activos={contarFiltrosAgendaActivos(aplicados)}
+                      onAbrirFiltros={() => setHojaAbierta(true)}
+                      buscando={agendaQuery.isFetching}
+                    />
+                    {errorFiltros && !hojaAbierta && <div className="text-error-inline agenda-merror" role="alert">{errorFiltros}</div>}
+                    {agendaQuery.error ? (
+                      <div className="form-hint-empty agenda-mvacio">No se pudo cargar la agenda: {mensajeDeError(agendaQuery.error)}</div>
+                    ) : agendaQuery.isLoading ? (
+                      <div className="form-hint-empty agenda-mvacio">Cargando contactos…</div>
+                    ) : !data || data.items.length === 0 ? (
+                      <div className="form-hint-empty agenda-mvacio">No hay contactos para esta búsqueda.</div>
+                    ) : (
+                      <AgendaListaMovil items={data.items} onVerNota={verNota} />
+                    )}
+                    {hojaAbierta && (
+                      <AgendaFiltrosHoja
+                        filtros={filtros}
+                        onCambio={set}
+                        onAplicar={buscar}
+                        onClose={() => setHojaAbierta(false)}
+                        error={errorFiltros}
+                      />
+                    )}
+                  </>
+                )}
+                {!esMobile && (<>
                 <div className="table-controls">
                   <form className="agenda-filtros" onSubmit={handleBuscar}>
                     <input
@@ -130,7 +176,7 @@ export default function AdminContactosPage() {
                   ) : !data || data.items.length === 0 ? (
                     <div className="form-hint-empty">No hay contactos para esta búsqueda.</div>
                   ) : (
-                    <table className="admin-table">
+                    <table className="admin-table agenda-tabla tabla-tarjetas">
                       <thead>
                         <tr>
                           <th>Carie</th>
@@ -143,24 +189,25 @@ export default function AdminContactosPage() {
                       </thead>
                       <tbody>
                         {data.items.map((c) => (
-                          <tr key={c.id}>
-                            <td>
-                              <Link href={`/admin?caso=${c.relevamiento_id}`} className="action-btn-link">
-                                Carie #{String(c.nro_relevamiento).padStart(4, '0')}
+                          <tr key={c.id} className="agenda-fila">
+                            <td data-label="Carie" className="agenda-col-carie">
+                              <Link href={`/admin?caso=${c.relevamiento_id}`} className="agenda-carie-link">
+                                {nroCarieCorto(c.nro_relevamiento)}
                               </Link>
-                              <div className="case-district">{c.direccion ?? 'Sin dirección'}</div>
+                              <div className="agenda-direccion" title={c.direccion ?? undefined}>{c.direccion ?? 'Sin dirección'}</div>
                             </td>
-                            <td>{c.nombre}</td>
-                            <td>{labelDe(VINCULOS_CONTACTO, c.vinculo)}</td>
-                            <td>{labelDe(TIPOS_CONTACTO, c.tipo)}</td>
-                            <td className="data-mono">{c.valor}</td>
-                            <td>{c.nota ?? <span className="text-muted-inline">—</span>}</td>
+                            <td data-label="Nombre" className="agenda-col-nombre">{c.nombre}</td>
+                            <td data-label="Vínculo"><span className="pill pill-chica">{labelDe(VINCULOS_CONTACTO, c.vinculo)}</span></td>
+                            <td data-label="Tipo"><span className="pill pill-chica">{labelDe(TIPOS_CONTACTO, c.tipo)}</span></td>
+                            <td data-label="Contacto"><AdminContactoValor tipo={c.tipo} valor={c.valor} /></td>
+                            <td data-label="Nota"><AdminNotaLinea nota={c.nota} onVerMas={() => verNota(c)} /></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   )}
                 </div>
+                </>)}
 
                 {data && data.total > 0 && (
                   <div className="table-pagination">
@@ -182,6 +229,8 @@ export default function AdminContactosPage() {
           </div>
         </div>
       </main>
+
+      {notaAbierta && <AdminNotaPanel contacto={notaAbierta} onClose={() => setNotaAbierta(null)} />}
 
       <footer className="admin-footer">
         <span>Municipalidad de la Ciudad de Santa Fe · Observatorio Urbano</span>
