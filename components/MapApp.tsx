@@ -377,7 +377,7 @@ export default function MapApp() {
                             </div>
                             <p id="denuncia-msg" style={{ fontSize: '13px', marginBottom: '10px', minHeight: '18px', fontWeight: 500 }}></p>
                             <button type="submit" id="denuncia-submit" className="btn-primary btn-full">
-                                Enviar Denuncia
+                                Enviar
                             </button>
                         </form>
                     </div>

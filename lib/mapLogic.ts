@@ -1027,7 +1027,7 @@ export function initMapApp() {
                 msgEl.style.color = 'var(--red)';
             } finally {
                 btnSubmit.disabled = false;
-                btnSubmit.textContent = 'Enviar Denuncia';
+                btnSubmit.textContent = 'Enviar';
             }
         });
     }
