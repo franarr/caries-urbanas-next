@@ -36,7 +36,7 @@ export function AgendaBarraMovil({ q, onQ, onBuscar, activos, onAbrirFiltros, bu
           <input
             type="search"
             className="agenda-mbusca-input"
-            placeholder="Nombre, teléfono, email o nota"
+            placeholder="Buscar contacto"
             aria-label="Buscar contacto"
             enterKeyHint="search"
             value={q}
@@ -173,8 +173,7 @@ function ContactoFila({ c }: { c: ContactoAgenda }) {
       </div>
 
       <Link href={`/admin?caso=${c.relevamiento_id}`} className="agenda-item-carie">
-        <span className="agenda-item-carie-nro">{nroCarieCorto(c.nro_relevamiento)}</span>
-        <span className="agenda-item-carie-dir"> · {c.direccion ?? 'Sin dirección'}</span>
+        <span className="agenda-item-carie-nro">{nroCarieCorto(c.nro_relevamiento)}</span> · {c.direccion ?? 'Sin dirección'}
       </Link>
 
       {c.nota && (
