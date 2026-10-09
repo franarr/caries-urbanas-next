@@ -157,7 +157,7 @@ export default function AdminDenunciasPage() {
               ) : !data || data.items.length === 0 ? (
                 <div className="form-hint-empty">No hay denuncias para este filtro.</div>
               ) : (
-                <table className="admin-table">
+                <table className="admin-table tabla-tarjetas">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -171,8 +171,8 @@ export default function AdminDenunciasPage() {
                   <tbody>
                     {data.items.map((d) => (
                       <tr key={d.id}>
-                        <td>{formatearFechaHora(d.creado_en)}</td>
-                        <td>
+                        <td data-label="Fecha">{formatearFechaHora(d.creado_en)}</td>
+                        <td data-label="Motivo">
                           {tipoDenunciaLabel(d.tipo)}
                           <div className="case-district">{d.descripcion}</div>
                           {/* Las imágenes son de un vecino: solo admin/técnico las abre; `lectura` ve la cantidad. */}
@@ -184,8 +184,8 @@ export default function AdminDenunciasPage() {
                             )
                           )}
                         </td>
-                        <td>{ubicacionDenuncia(d)}</td>
-                        <td>
+                        <td data-label="Ubicación">{ubicacionDenuncia(d)}</td>
+                        <td data-label="Estado">
                           {escribe ? (
                             <select
                               className="form-select"
@@ -201,7 +201,7 @@ export default function AdminDenunciasPage() {
                             <span className="badge-neutral">{estadoDenunciaLabel(d.estado)}</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Carie asociada">
                           {d.relevamiento_id != null ? (
                             <Link href={`/admin?caso=${d.relevamiento_id}`} className="action-btn-link">
                               Ver caso #{String(d.relevamiento_id).padStart(4, '0')}
@@ -217,7 +217,7 @@ export default function AdminDenunciasPage() {
                             </div>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Contacto">
                           {d.tiene_contacto && escribe ? (
                             <AdminDenunciaContacto denunciaId={d.id} />
                           ) : (

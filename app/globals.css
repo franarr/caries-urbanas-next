@@ -507,3 +507,10 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
     .detail-header { padding-right: 52px; }
     .detail-btn-maps { height: 44px; }
 }
+
+/* ===== MAPA PÚBLICO: ZONAS TOCABLES EN MOBILE ===== */
+@media (max-width: 768px) {
+    .modal-close { width: 44px; height: 44px; top: 10px; right: 10px; }
+    .search-result-item { min-height: 44px; }
+    .bottom-pill { min-height: 44px; }
+}

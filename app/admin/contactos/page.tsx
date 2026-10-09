@@ -131,7 +131,7 @@ export default function AdminContactosPage() {
                   ) : !data || data.items.length === 0 ? (
                     <div className="form-hint-empty">No hay contactos para esta búsqueda.</div>
                   ) : (
-                    <table className="admin-table agenda-tabla">
+                    <table className="admin-table agenda-tabla tabla-tarjetas">
                       <thead>
                         <tr>
                           <th>Carie</th>
