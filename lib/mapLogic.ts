@@ -581,7 +581,8 @@ export function initMapApp() {
         if (!cont || !img) return;
 
         const ocultar = () => {
-            cont.classList.remove('detail-photo--on');
+            cont.classList.remove('detail-photo--on', 'detail-photo--cargando');
+            img.classList.remove('detail-photo-img--lista');
             img.removeAttribute('src');
             cap?.classList.remove('detail-photo-caption--on');
             cnt?.classList.remove('detail-photo-count--on');
@@ -593,12 +594,32 @@ export function initMapApp() {
         if (lista.length === 0) { ocultar(); return; }
 
         let i = 0;
+        // Cada pedido lleva un número: si se cambia de foto antes de que cargue la anterior, su evento se descarta.
+        let pedido = 0;
         const pintar = () => {
-            img.src = lista[i].src;
-            img.alt = lista[i].desc || 'Vista del inmueble';
+            const mio = ++pedido;
+            const actual = lista[i];
+            // Mientras carga: recuadro del tamaño final con fondo gris y brillo suave; la foto aparece con un fundido.
+            cont.classList.add('detail-photo--cargando');
+            img.classList.remove('detail-photo-img--lista');
+            img.onload = () => {
+                if (mio !== pedido) return;
+                cont.classList.remove('detail-photo--cargando');
+                img.classList.add('detail-photo-img--lista');
+                encuadrarPopup();
+                // Mientras se ve esta foto se precarga la siguiente, con prioridad normal para no competir con la visible.
+                if (lista.length > 1) { const sig = new Image(); sig.decoding = 'async'; sig.src = lista[moverFoto(i, lista.length, 1)].src; }
+            };
+            img.onerror = () => { if (mio === pedido) { ocultar(); encuadrarPopup(); } };
+            // La foto visible se pide enseguida y con prioridad alta (nunca lazy).
+            img.loading = 'eager';
+            img.decoding = 'async';
+            img.fetchPriority = 'high';
+            img.src = actual.src;
+            img.alt = actual.desc || 'Vista del inmueble';
             if (cap) {
-                cap.textContent = lista[i].desc;
-                cap.classList.toggle('detail-photo-caption--on', !!lista[i].desc);
+                cap.textContent = actual.desc;
+                cap.classList.toggle('detail-photo-caption--on', !!actual.desc);
             }
             if (cnt) {
                 cnt.textContent = textoContadorFotos(i, lista.length);
@@ -607,8 +628,6 @@ export function initMapApp() {
         };
         const mover = (paso: 1 | -1) => { i = moverFoto(i, lista.length, paso); pintar(); };
 
-        img.onerror = () => { ocultar(); encuadrarPopup(); };
-        img.onload = () => encuadrarPopup();
         img.onclick = lista.length > 1 ? () => mover(1) : null;
         if (prev) { prev.onclick = () => mover(-1); prev.classList.toggle('detail-photo-nav--on', lista.length > 1); }
         if (next) { next.onclick = () => mover(1); next.classList.toggle('detail-photo-nav--on', lista.length > 1); }
@@ -667,7 +686,7 @@ export function initMapApp() {
 
         // Fetch de la ficha pública ampliada (lazy)
         if (featureId) {
-            fetch(`${CONFIG.fichaPublicaPath}/${featureId}`)
+            fetch(`${CONFIG.fichaPublicaPath}/${featureId}`, { priority: 'high' } as RequestInit)
                 .then(r => r.ok ? r.json() : null)
                 .then(ficha => {
                     if (!ficha || seq !== detalleSeq) return;

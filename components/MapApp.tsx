@@ -393,7 +393,7 @@ export default function MapApp() {
                 <div id="detail-image-container" className="detail-photo">
                     {/* El src lo pone mapLogic.ts desde la ficha pública: next/image no aplica a una ruta que viene del backend. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img id="detail-image" className="detail-photo-img" alt="Vista del inmueble" loading="lazy" decoding="async" />
+                    <img id="detail-image" className="detail-photo-img" alt="Vista del inmueble" fetchPriority="high" decoding="async" />
                     <span id="detail-image-count" className="detail-photo-count"></span>
                     <button type="button" id="detail-image-prev" className="detail-photo-nav detail-photo-prev" aria-label="Foto anterior">‹</button>
                     <button type="button" id="detail-image-next" className="detail-photo-nav detail-photo-next" aria-label="Foto siguiente">›</button>
