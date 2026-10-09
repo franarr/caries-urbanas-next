@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrastreCierra, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, planEncuadre, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, planEncuadre, tarjetaDebeCerrarPorZoom, textoContadorFotos } from './tarjeta-publica';
 
 const ORIGEN = 'https://api.ejemplo.test';
 
@@ -121,5 +121,14 @@ describe('marcarSinFoto', () => {
 
   it('ignora lo que no es una lista', () => {
     expect(() => marcarSinFoto(undefined)).not.toThrow();
+  });
+});
+
+describe('tarjetaDebeCerrarPorZoom', () => {
+  it('se cierra al alejar el mapa más allá del umbral y no al acercarlo', () => {
+    expect(tarjetaDebeCerrarPorZoom(16.5)).toBe(false);
+    expect(tarjetaDebeCerrarPorZoom(14.5)).toBe(false);
+    expect(tarjetaDebeCerrarPorZoom(14.4)).toBe(true);
+    expect(tarjetaDebeCerrarPorZoom(12.5)).toBe(true);
   });
 });

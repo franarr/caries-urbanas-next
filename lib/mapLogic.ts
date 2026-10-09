@@ -3,7 +3,7 @@ import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi } from './media-publica';
 import { siguienteMedicion, type AccionMedicion } from './medicion';
-import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, tarjetaDebeCerrarPorZoom, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
 import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
@@ -276,8 +276,12 @@ export function initMapApp() {
     function setupMapEvents() {
         const map = State.map;
         map.on('click', 'points', (e: any) => { if (!State.isMeasuring) openDetail(e.features[0]); });
-        // Si la persona hace zoom (pellizco, rueda, doble toque o botones), la tarjeta se cierra; el zoom que hace la propia apertura no cuenta.
-        map.on('zoomstart', (e: any) => { if (e.originalEvent) closeDetail(); });
+        // Al alejar mucho el mapa la tarjeta quedaría enorme frente a los puntos: se cierra pasado cierto zoom.
+        // Solo cuenta el zoom de la persona (rueda, pellizco, botones): el que hace la propia apertura de la tarjeta no trae `originalEvent`.
+        map.on('zoom', (e: any) => {
+            const abierta = currentPopup || document.body.classList.contains('detail-open');
+            if (abierta && e.originalEvent && tarjetaDebeCerrarPorZoom(map.getZoom())) closeDetail();
+        });
         // En mobile la hoja también se cierra tocando el mapa (en escritorio lo hace el popup solo).
         map.on('click', (e: any) => {
             if (State.isMeasuring || !esMobile(window.innerWidth)) return;

@@ -100,3 +100,10 @@ export function marcarSinFoto(features: unknown): void {
     if (props && typeof props === 'object' && 'foto_id' in props && props.foto_id == null) props.foto_id = 0;
   }
 }
+
+/** Zoom por debajo del cual la tarjeta abierta se cierra (se abre en 16.5; más lejos que esto la tarjeta se ve desproporcionada). */
+export const ZOOM_CIERRE_TARJETA = 14.5;
+
+export function tarjetaDebeCerrarPorZoom(zoom: number): boolean {
+  return zoom < ZOOM_CIERRE_TARJETA;
+}
