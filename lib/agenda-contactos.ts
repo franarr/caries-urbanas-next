@@ -58,13 +58,6 @@ export function enlaceContacto(tipo: string, valor: string): string | null {
   return null;
 }
 
-/** Cuántos caracteres de nota caben en dos líneas antes de ofrecer "Ver más". */
-export const NOTA_CORTA_MAX = 90;
-
-export function notaEsLarga(nota: string | null | undefined): boolean {
-  if (!nota) return false;
-  return nota.length > NOTA_CORTA_MAX || nota.split('\n').length > 2;
-}
 
 /** Cuántos de los filtros del panel (N° de carie, vínculo, tipo) están aplicados: es el número del botón "Filtros". */
 export function contarFiltrosAgendaActivos(p: { nro_relevamiento?: number; vinculo?: string; tipo?: string }): number {
@@ -76,4 +69,9 @@ export function enlaceMapaDomicilio(valor: string): string | null {
   const v = valor.trim();
   if (!v) return null;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v}, Santa Fe, Argentina`)}`;
+}
+
+/** "#0001 · dirección": la línea que identifica la carie de un contacto, en la lista y en el panel de la nota. */
+export function lineaCarie(nro: number, direccion: string | null | undefined): string {
+  return `${nroCarieCorto(nro)} · ${direccion?.trim() || 'Sin dirección'}`;
 }

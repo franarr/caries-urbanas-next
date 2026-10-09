@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy, Mail, MapPin, Phone } from 'lucide-react';
-import { enlaceContacto, notaEsLarga } from '@/lib/agenda-contactos';
+import { enlaceContacto } from '@/lib/agenda-contactos';
 
 const ICONOS: Record<string, typeof Phone> = { telefono: Phone, email: Mail, domicilio: MapPin };
 
@@ -44,18 +44,30 @@ export function AdminContactoValor({ tipo, valor }: { tipo: string; valor: strin
   );
 }
 
-/** Nota de un contacto: dos líneas como máximo, con "Ver más" para expandir cuando no entra. */
-export function AdminNotaExpandible({ nota }: { nota: string | null }) {
-  const [abierta, setAbierta] = useState(false);
+/**
+ * Nota de un contacto en la lista: siempre una línea, truncada con puntos suspensivos. Si no entra completa aparece
+ * "Ver más", que abre la nota entera en un panel aparte (`onVerMas`).
+ */
+export function AdminNotaLinea({ nota, onVerMas }: { nota: string | null; onVerMas: () => void }) {
+  const texto = useRef<HTMLParagraphElement>(null);
+  const [desborda, setDesborda] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = texto.current;
+    if (!el) return;
+    const medir = () => setDesborda(el.scrollWidth > el.clientWidth + 1);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [nota]);
+
   if (!nota) return <span className="text-muted-inline">—</span>;
-  const larga = notaEsLarga(nota);
   return (
     <div className="agenda-nota">
-      <p className={abierta ? 'agenda-nota-texto' : 'agenda-nota-texto agenda-nota-corta'}>{nota}</p>
-      {larga && (
-        <button type="button" className="agenda-nota-toggle" onClick={() => setAbierta((a) => !a)} aria-expanded={abierta}>
-          {abierta ? 'Ver menos' : 'Ver más'}
-        </button>
+      <p ref={texto} className="agenda-nota-texto agenda-nota-linea">{nota}</p>
+      {desborda && (
+        <button type="button" className="agenda-nota-toggle" onClick={onVerMas}>Ver más</button>
       )}
     </div>
   );

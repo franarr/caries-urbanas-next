@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, Mail, MapPin, Phone, Search, SlidersHorizontal } from 'lucide-react';
 import {
@@ -11,10 +11,11 @@ import {
   type TipoContacto,
   type VinculoContacto,
 } from '@/lib/api-admin';
-import { enlaceContacto, enlaceMapaDomicilio, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { enlaceContacto, enlaceMapaDomicilio, lineaCarie, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
 import { AdminModalShell } from './AdminModalShell';
+import { AdminNotaLinea } from './AdminAgendaCelda';
 
-/** Agenda de contactos en mobile (menos de 768px): barra fija, hoja de filtros y lista compacta. Los datos no se escriben en consola. */
+/** Agenda de contactos en mobile (hasta 768px): barra fija, hoja de filtros y lista compacta. Los datos no se escriben en consola. */
 
 const ICONOS: Record<string, typeof Phone> = { telefono: Phone, email: Mail, domicilio: MapPin };
 
@@ -57,32 +58,66 @@ export function AgendaBarraMovil({ q, onQ, onBuscar, activos, onAbrirFiltros, bu
   );
 }
 
+function GrupoChips<T extends string>({ titulo, valor, opciones, onElegir }: {
+  titulo: string;
+  valor: T | 'todos';
+  opciones: { valor: T; label: string }[];
+  onElegir: (v: T | 'todos') => void;
+}) {
+  const todas: { valor: T | 'todos'; label: string }[] = [{ valor: 'todos', label: 'Todos' }, ...opciones];
+  return (
+    <section className="agenda-hoja-seccion">
+      <h3 className="agenda-hoja-titulo">{titulo}</h3>
+      <div className="agenda-chips" role="radiogroup" aria-label={titulo}>
+        {todas.map((o) => (
+          <button
+            key={o.valor}
+            type="button"
+            role="radio"
+            aria-checked={valor === o.valor}
+            className={`filter-chip${valor === o.valor ? ' active' : ''}`}
+            onClick={() => onElegir(o.valor)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 interface HojaProps {
   filtros: FiltrosAgenda;
   onCambio: <K extends keyof FiltrosAgenda>(k: K, v: FiltrosAgenda[K]) => void;
-  onAplicar: (e: React.FormEvent) => void;
-  onLimpiar: () => void;
+  /** Busca con lo elegido. Devuelve `false` si algún filtro es inválido (la hoja queda abierta y muestra el aviso). */
+  onAplicar: (e: React.FormEvent) => boolean;
   onClose: () => void;
+  error: string | null;
 }
 
-/** Panel desde abajo con N° de carie, vínculo y tipo. "Aplicar" busca; "Limpiar" borra los tres y busca. */
-export function AgendaFiltrosHoja({ filtros, onCambio, onAplicar, onLimpiar, onClose }: HojaProps) {
+/** Panel desde abajo con N° de carie y chips de vínculo y tipo. Nada se busca hasta tocar "Aplicar"; "Limpiar" solo borra lo elegido. */
+export function AgendaFiltrosHoja({ filtros, onCambio, onAplicar, onClose, error }: HojaProps) {
+  const limpiar = () => {
+    onCambio('nroRelevamiento', '');
+    onCambio('vinculo', 'todos');
+    onCambio('tipo', 'todos');
+  };
   return (
     <AdminModalShell
       titulo="Filtros"
       hoja
       onClose={onClose}
-      onSubmit={(e) => { onAplicar(e); onClose(); }}
+      onSubmit={(e) => { if (onAplicar(e)) onClose(); }}
       acciones={() => (
         <>
-          <button type="button" className="btn-outline" onClick={() => { onLimpiar(); onClose(); }}>Limpiar</button>
+          <button type="button" className="btn-outline" onClick={limpiar}>Limpiar</button>
           <button type="submit" className="btn-main">Aplicar</button>
         </>
       )}
     >
-      <div className="crud-form">
-        <div className="form-field">
-          <label className="form-label" htmlFor="agenda-f-nro">N° de carie</label>
+      <div className="crud-form agenda-hoja">
+        <section className="agenda-hoja-seccion">
+          <label className="agenda-hoja-titulo" htmlFor="agenda-f-nro">N° de carie</label>
           <input
             id="agenda-f-nro"
             type="text"
@@ -92,39 +127,19 @@ export function AgendaFiltrosHoja({ filtros, onCambio, onAplicar, onLimpiar, onC
             value={filtros.nroRelevamiento}
             onChange={(e) => onCambio('nroRelevamiento', e.target.value)}
           />
-        </div>
-        <div className="form-field">
-          <label className="form-label" htmlFor="agenda-f-vinculo">Vínculo</label>
-          <select id="agenda-f-vinculo" className="form-select" value={filtros.vinculo} onChange={(e) => onCambio('vinculo', e.target.value as VinculoContacto | 'todos')}>
-            <option value="todos">Todos los vínculos</option>
-            {VINCULOS_CONTACTO.map((v) => <option key={v.valor} value={v.valor}>{v.label}</option>)}
-          </select>
-        </div>
-        <div className="form-field">
-          <label className="form-label" htmlFor="agenda-f-tipo">Tipo de contacto</label>
-          <select id="agenda-f-tipo" className="form-select" value={filtros.tipo} onChange={(e) => onCambio('tipo', e.target.value as TipoContacto | 'todos')}>
-            <option value="todos">Todos los tipos</option>
-            {TIPOS_CONTACTO.map((t) => <option key={t.valor} value={t.valor}>{t.label}</option>)}
-          </select>
-        </div>
+        </section>
+        <GrupoChips<VinculoContacto> titulo="Vínculo" valor={filtros.vinculo} opciones={VINCULOS_CONTACTO} onElegir={(v) => onCambio('vinculo', v)} />
+        <GrupoChips<TipoContacto> titulo="Tipo de contacto" valor={filtros.tipo} opciones={TIPOS_CONTACTO} onElegir={(v) => onCambio('tipo', v)} />
+        {error && <div className="text-error-inline" role="alert">{error}</div>}
       </div>
     </AdminModalShell>
   );
 }
 
-function ContactoFila({ c }: { c: ContactoAgenda }) {
+function ContactoFila({ c, onVerNota }: { c: ContactoAgenda; onVerNota: (c: ContactoAgenda) => void }) {
   const [copiado, setCopiado] = useState(false);
-  const [notaAbierta, setNotaAbierta] = useState(false);
-  const [notaDesborda, setNotaDesborda] = useState(false);
-  const notaRef = useRef<HTMLParagraphElement>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (temporizador.current) clearTimeout(temporizador.current); }, []);
-
-  // "Ver más" solo si la nota no entra en una línea.
-  useLayoutEffect(() => {
-    const el = notaRef.current;
-    if (el && !notaAbierta) setNotaDesborda(el.scrollWidth > el.clientWidth + 1);
-  }, [c.nota, notaAbierta]);
 
   const Icono = ICONOS[c.tipo] ?? MapPin;
   const esDomicilio = c.tipo === 'domicilio';
@@ -172,28 +187,23 @@ function ContactoFila({ c }: { c: ContactoAgenda }) {
         </button>
       </div>
 
-      <Link href={`/admin?caso=${c.relevamiento_id}`} className="agenda-item-carie">
+      <Link href={`/admin?caso=${c.relevamiento_id}`} className="agenda-item-carie" title={lineaCarie(c.nro_relevamiento, c.direccion)}>
         <span className="agenda-item-carie-nro">{nroCarieCorto(c.nro_relevamiento)}</span> · {c.direccion ?? 'Sin dirección'}
       </Link>
 
       {c.nota && (
-        <div className={notaAbierta ? 'agenda-item-nota agenda-item-nota-abierta' : 'agenda-item-nota'}>
-          <p ref={notaRef} className="agenda-item-nota-texto">{c.nota}</p>
-          {(notaDesborda || notaAbierta) && (
-            <button type="button" className="agenda-nota-toggle" onClick={() => setNotaAbierta((a) => !a)} aria-expanded={notaAbierta}>
-              {notaAbierta ? 'Ver menos' : 'Ver más'}
-            </button>
-          )}
+        <div className="agenda-item-nota">
+          <AdminNotaLinea nota={c.nota} onVerMas={() => onVerNota(c)} />
         </div>
       )}
     </li>
   );
 }
 
-export function AgendaListaMovil({ items }: { items: ContactoAgenda[] }) {
+export function AgendaListaMovil({ items, onVerNota }: { items: ContactoAgenda[]; onVerNota: (c: ContactoAgenda) => void }) {
   return (
     <ul className="agenda-lista">
-      {items.map((c) => <ContactoFila key={c.id} c={c} />)}
+      {items.map((c) => <ContactoFila key={c.id} c={c} onVerNota={onVerNota} />)}
     </ul>
   );
 }

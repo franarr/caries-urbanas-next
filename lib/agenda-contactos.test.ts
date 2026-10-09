@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, enlaceContacto, enlaceMapaDomicilio, notaEsLarga, nroCarieCorto } from './agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, enlaceContacto, enlaceMapaDomicilio, lineaCarie, nroCarieCorto } from './agenda-contactos';
 
 describe('armarParametrosAgenda', () => {
   it('sin filtros no manda nada', () => {
@@ -56,15 +56,14 @@ describe('enlaceContacto', () => {
   });
 });
 
-describe('notaEsLarga', () => {
-  it('sin nota o corta: no', () => {
-    expect(notaEsLarga(null)).toBe(false);
-    expect(notaEsLarga('Llamar a la tarde')).toBe(false);
+describe('lineaCarie', () => {
+  it('une el número y la dirección', () => {
+    expect(lineaCarie(1, 'Mitre 3561')).toBe('#0001 · Mitre 3561');
   });
 
-  it('larga o con muchos renglones: sí', () => {
-    expect(notaEsLarga('x'.repeat(91))).toBe(true);
-    expect(notaEsLarga('a\nb\nc')).toBe(true);
+  it('sin dirección o en blanco dice "Sin dirección"', () => {
+    expect(lineaCarie(435, null)).toBe('#0435 · Sin dirección');
+    expect(lineaCarie(435, '   ')).toBe('#0435 · Sin dirección');
   });
 });
 
