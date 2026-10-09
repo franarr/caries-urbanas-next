@@ -385,52 +385,55 @@ export default function MapApp() {
             </div>
             )}
 
-            {/* ========== FEATURE DETAIL (TARJETA HORIZONTAL) ========== */}
-            <div id="feature-detail" className="feature-detail hidden">
-                <button id="detail-close" className="detail-close" style={{ zIndex: 10 }}>✕</button>
-                
-                <div className="detail-header">
-                    <div className="detail-tags">
-                        <span id="detail-badge" className="detail-badge">LOTE</span>
-                        <span id="detail-status-pill" className="detail-status-pill" style={{ display: 'none' }}>—</span>
-                    </div>
-                    <h2 id="detail-title" className="detail-title">—</h2>
-                    <p id="detail-desc" className="detail-desc"></p>
-                </div>
+            {/* ========== FEATURE DETAIL (TARJETA / HOJA MOBILE) ========== */}
+            <div id="feature-detail" className="feature-detail hidden" role="dialog" aria-label="Datos del lote">
+                <div className="detail-handle" id="detail-handle" aria-hidden="true"></div>
+                <button id="detail-close" className="detail-close" type="button" aria-label="Cerrar">✕</button>
 
-                <div id="detail-image-container" style={{ width: '100%', height: '140px', borderRadius: '8px', overflow: 'hidden', marginBottom: '10px', display: 'none', background: 'var(--bg-off)', position: 'relative', border: '1px solid var(--border)' }}>
-                    <img id="detail-image" alt="Vista del Inmueble" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    <span id="detail-image-count" style={{ display: 'none', position: 'absolute', top: '8px', right: '8px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: '11px', fontWeight: 600, pointerEvents: 'none' }}></span>
+                <div id="detail-image-container" className="detail-photo">
+                    {/* El src lo pone mapLogic.ts desde la ficha pública: next/image no aplica a una ruta que viene del backend. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img id="detail-image" className="detail-photo-img" alt="Vista del inmueble" loading="lazy" decoding="async" />
+                    <span id="detail-image-count" className="detail-photo-count"></span>
+                    <button type="button" id="detail-image-prev" className="detail-photo-nav detail-photo-prev" aria-label="Foto anterior">‹</button>
+                    <button type="button" id="detail-image-next" className="detail-photo-nav detail-photo-next" aria-label="Foto siguiente">›</button>
                 </div>
-                <p id="detail-image-caption" style={{ display: 'none', fontSize: '12px', color: 'var(--text-secondary)', margin: '-4px 0 10px 0' }}></p>
+                <p id="detail-image-caption" className="detail-photo-caption"></p>
 
-                <div className="detail-rows">
-                    <div className="detail-row">
-                        <span className="detail-key">Distrito</span>
-                        <span className="detail-val" id="detail-district">—</span>
+                <div className="detail-body">
+                    <div className="detail-header">
+                        <div className="detail-tags">
+                            <span id="detail-badge" className="detail-badge">LOTE</span>
+                            <span id="detail-status-pill" className="detail-status-pill">—</span>
+                        </div>
+                        <h2 id="detail-title" className="detail-title">—</h2>
+                        <p id="detail-desc" className="detail-desc"></p>
                     </div>
-                    <div className="detail-row">
-                        <span className="detail-key">ROU</span>
-                        <span className="detail-val" id="detail-rou">—</span>
+
+                    <div className="detail-rows">
+                        <div className="detail-row">
+                            <span className="detail-key">Distrito</span>
+                            <span className="detail-val" id="detail-district">—</span>
+                        </div>
+                        <div className="detail-row">
+                            <span className="detail-key">ROU</span>
+                            <span className="detail-val" id="detail-rou">—</span>
+                        </div>
+                        <div className="detail-row">
+                            <span className="detail-key">Vecinal</span>
+                            <span className="detail-val" id="detail-vecinal">—</span>
+                        </div>
+                        <div className="detail-row">
+                            <span className="detail-key">Zona inmobiliaria</span>
+                            <span className="detail-val" id="detail-zone">—</span>
+                        </div>
                     </div>
-                    <div className="detail-row">
-                        <span className="detail-key">Vecinal</span>
-                        <span className="detail-val" id="detail-vecinal">—</span>
+
+                    <div className="detail-actions">
+                        <button type="button" className="btn-secondary btn-full detail-btn-maps" id="detail-btn-fly">
+                            Ver en Google Maps ↗
+                        </button>
                     </div>
-                    <div className="detail-row">
-                        <span className="detail-key">Zona Inmobiliaria</span>
-                        <span className="detail-val" id="detail-zone">—</span>
-                    </div>
-                    <div className="detail-row">
-                        <span className="detail-key">Manzana</span>
-                        <span className="detail-val" id="detail-manzana">—</span>
-                    </div>
-                </div>
-                
-                <div className="detail-actions">
-                    <button className="btn-secondary btn-full" id="detail-btn-fly" style={{ height: '34px', fontSize: '11.5px', fontWeight: 600 }}>
-                        Ver en Google Maps ↗
-                    </button>
                 </div>
             </div>
 

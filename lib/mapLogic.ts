@@ -1,7 +1,8 @@
 import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
-import { origenDeApi, urlFotoPublica } from './media-publica';
+import { origenDeApi } from './media-publica';
+import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotosDeFicha, moverFoto, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
 import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
@@ -273,6 +274,13 @@ export function initMapApp() {
     function setupMapEvents() {
         const map = State.map;
         map.on('click', 'points', (e: any) => { if (!State.isMeasuring) openDetail(e.features[0]); });
+        // En mobile la hoja también se cierra tocando el mapa (en escritorio lo hace el popup solo).
+        map.on('click', (e: any) => {
+            if (State.isMeasuring || !esMobile(window.innerWidth)) return;
+            if (document.getElementById('feature-detail')?.classList.contains('hidden')) return;
+            const capas = ['points', 'clusters'].filter(id => map.getLayer(id));
+            if (map.queryRenderedFeatures(e.point, { layers: capas }).length === 0) closeDetail();
+        });
         map.on('click', 'clusters', (e: any) => {
             const clusterId = e.features[0].properties.cluster_id;
             map.getSource('caries-clusters').getClusterExpansionZoom(clusterId, (err: any, zoom: any) => {
@@ -549,43 +557,51 @@ export function initMapApp() {
     // Cada apertura de la tarjeta lleva un número: si llega la ficha de un lote que ya no está abierto, se descarta.
     let detalleSeq = 0;
 
-    /** Fotos públicas del lote (§7.3). `fotos` es `[]` si no hay; con una sola se muestra sin contador. */
+    /**
+     * Fotos públicas del lote (§7.3). `fotos` es `[]` si no hay: entonces no se muestra ningún recuadro.
+     * Con más de una hay contador "1/3" y flechas. Si la imagen no carga, el recuadro se oculta solo.
+     */
     function mostrarFotosDetalle(fotos: any) {
         const cont = document.getElementById('detail-image-container');
         const img = document.getElementById('detail-image') as HTMLImageElement | null;
         const cap = document.getElementById('detail-image-caption');
         const cnt = document.getElementById('detail-image-count');
+        const prev = document.getElementById('detail-image-prev');
+        const next = document.getElementById('detail-image-next');
         if (!cont || !img) return;
 
         const ocultar = () => {
-            cont.style.display = 'none';
+            cont.classList.remove('detail-photo--on');
             img.removeAttribute('src');
-            if (cap) cap.style.display = 'none';
-            if (cnt) cnt.style.display = 'none';
+            cap?.classList.remove('detail-photo-caption--on');
+            cnt?.classList.remove('detail-photo-count--on');
+            prev?.classList.remove('detail-photo-nav--on');
+            next?.classList.remove('detail-photo-nav--on');
         };
 
-        const lista = (Array.isArray(fotos) ? fotos : [])
-            .map((f: any) => ({ src: urlFotoPublica(ORIGEN_API, f?.url), desc: typeof f?.descripcion === 'string' ? f.descripcion : '' }))
-            .filter((f: any) => f.src);
+        const lista = fotosDeFicha(ORIGEN_API, fotos);
         if (lista.length === 0) { ocultar(); return; }
 
         let i = 0;
         const pintar = () => {
-            img.src = lista[i].src as string;
+            img.src = lista[i].src;
             img.alt = lista[i].desc || 'Vista del inmueble';
             if (cap) {
                 cap.textContent = lista[i].desc;
-                cap.style.display = lista[i].desc ? 'block' : 'none';
+                cap.classList.toggle('detail-photo-caption--on', !!lista[i].desc);
             }
             if (cnt) {
-                cnt.textContent = `${i + 1}/${lista.length}`;
-                cnt.style.display = lista.length > 1 ? 'block' : 'none';
+                cnt.textContent = textoContadorFotos(i, lista.length);
+                cnt.classList.toggle('detail-photo-count--on', lista.length > 1);
             }
         };
+        const mover = (paso: 1 | -1) => { i = moverFoto(i, lista.length, paso); pintar(); };
+
         img.onerror = ocultar;
-        img.onclick = lista.length > 1 ? () => { i = (i + 1) % lista.length; pintar(); } : null;
-        img.style.cursor = lista.length > 1 ? 'pointer' : 'default';
-        cont.style.display = 'block';
+        img.onclick = lista.length > 1 ? () => mover(1) : null;
+        if (prev) { prev.onclick = () => mover(-1); prev.classList.toggle('detail-photo-nav--on', lista.length > 1); }
+        if (next) { next.onclick = () => mover(1); next.classList.toggle('detail-photo-nav--on', lista.length > 1); }
+        cont.classList.add('detail-photo--on');
         pintar();
     }
 
@@ -611,13 +627,12 @@ export function initMapApp() {
 
         const statusPill = document.getElementById('detail-status-pill');
         if (statusPill) {
+            statusPill.classList.toggle('detail-status-pill--on', CHIPS_PUBLICOS);
             if (CHIPS_PUBLICOS) {
-                statusPill.style.display = 'inline-block';
                 statusPill.textContent = statusInfo.label.toUpperCase();
                 statusPill.style.background = `${statusInfo.color}18`;
                 statusPill.style.color = statusInfo.color;
             } else {
-                statusPill.style.display = 'none';
                 statusPill.textContent = '';
             }
         }
@@ -628,13 +643,16 @@ export function initMapApp() {
         setTxt('detail-rou', p.rou || '—');
         setTxt('detail-vecinal', p.vecinal || '—');
         setTxt('detail-zone', `Zona ${p.zona_inmobiliaria || '—'}`);
-        setTxt('detail-manzana', '—');
 
+        // Debajo de la dirección va el nombre del lote; si no tiene, la descripción corta (llega con la ficha).
         const descEl = document.getElementById('detail-desc');
-        if (descEl) {
-            descEl.textContent = p.descripcion || '';
-            descEl.style.display = p.descripcion ? 'block' : 'none';
-        }
+        const textoDebajo = p.nombre && p.nombre !== p.direccion ? p.nombre : (p.descripcion || '');
+        const pintarDesc = (txt: string) => {
+            if (!descEl) return;
+            descEl.textContent = txt;
+            descEl.classList.toggle('detail-desc--on', !!txt);
+        };
+        pintarDesc(textoDebajo);
 
         // Fetch de la ficha pública ampliada (lazy)
         if (featureId) {
@@ -643,13 +661,7 @@ export function initMapApp() {
                 .then(ficha => {
                     if (!ficha || seq !== detalleSeq) return;
                     mostrarFotosDetalle(ficha.fotos);
-                    if (ficha.descripcion && descEl) {
-                        descEl.textContent = ficha.descripcion;
-                        descEl.style.display = 'block';
-                    }
-                    if (ficha.manzana) {
-                        setTxt('detail-manzana', ficha.manzana);
-                    }
+                    if (!textoDebajo && ficha.descripcion) pintarDesc(ficha.descripcion);
                     if (ficha.rou) {
                         setTxt('detail-rou', ficha.rou);
                     }
@@ -670,23 +682,21 @@ export function initMapApp() {
 
         // Función para renderizar la tarjeta de forma limpia y estable
         const showCardAtCoords = (coords: any) => {
-            if (window.innerWidth > 768) {
+            if (!esMobile(window.innerWidth)) {
                 if (currentPopup) currentPopup.remove();
                 detailEl.classList.remove('hidden');
-                const cBtn = document.getElementById('detail-close');
-                if(cBtn) cBtn.style.display = 'flex';
-                
+
+                // Sin `anchor` fijo: MapLibre elige el lado que entra en pantalla y la tarjeta no se sale.
                 currentPopup = new maplibregl.Popup({
                     closeButton: false,
                     closeOnClick: true,
-                    maxWidth: '480px',
+                    maxWidth: `${ANCHO_TARJETA_PX}px`,
                     offset: 14,
-                    anchor: 'bottom', // Bloquea el ancla apuntando abajo para que jamás rebote arriba/abajo
                 })
                     .setLngLat(coords)
                     .setDOMContent(detailEl)
                     .addTo(State.map);
-                    
+
                 currentPopup.on('close', () => {
                     clearHighlight();
                     document.body.appendChild(detailEl);
@@ -694,9 +704,9 @@ export function initMapApp() {
                 });
             } else {
                 document.body.appendChild(detailEl);
-                const cBtn = document.getElementById('detail-close');
-                if(cBtn) cBtn.style.display = 'flex';
                 detailEl.classList.remove('hidden');
+                detailEl.scrollTop = 0;
+                document.body.classList.add('detail-open');
             }
             setHighlight(coords);
         };
@@ -705,7 +715,7 @@ export function initMapApp() {
         if (feat.geometry?.coordinates) {
             const coords = feat.geometry.coordinates;
             const currentZoom = State.map.getZoom();
-            const isMobile = window.innerWidth <= 768;
+            const isMobile = esMobile(window.innerWidth);
 
             setHighlight(coords);
 
@@ -719,7 +729,7 @@ export function initMapApp() {
                 State.map.easeTo({
                     center: coords,
                     zoom: 16.5,
-                    offset: isMobile ? [0, -120] : [0, 80],
+                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 150],
                     duration: 400,
                     essential: true,
                 });
@@ -732,7 +742,7 @@ export function initMapApp() {
                 // Si ya estamos cerca, micro-centrado de 200ms y apertura instantánea
                 State.map.easeTo({
                     center: coords,
-                    offset: isMobile ? [0, -120] : [0, 80],
+                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 150],
                     duration: 200,
                 });
                 showCardAtCoords(coords);
@@ -748,8 +758,38 @@ export function initMapApp() {
             document.getElementById('feature-detail')?.classList.add('hidden');
             clearHighlight();
         }
+        document.body.classList.remove('detail-open');
     }
     document.getElementById('detail-close')?.addEventListener('click', closeDetail);
+
+    // Hoja mobile: se cierra arrastrándola hacia abajo (desde el tirador o desde el borde superior del contenido).
+    (() => {
+        const hoja = document.getElementById('feature-detail');
+        if (!hoja) return;
+        let inicioY: number | null = null;
+        let dy = 0;
+        hoja.addEventListener('touchstart', (e) => {
+            if (!esMobile(window.innerWidth) || hoja.scrollTop > 0) { inicioY = null; return; }
+            inicioY = e.touches[0].clientY;
+            dy = 0;
+        }, { passive: true });
+        hoja.addEventListener('touchmove', (e) => {
+            if (inicioY === null) return;
+            dy = Math.max(0, e.touches[0].clientY - inicioY);
+            hoja.classList.add('detail-arrastrando');
+            hoja.style.setProperty('--arrastre', `${dy}px`);
+        }, { passive: true });
+        const soltar = () => {
+            if (inicioY === null) return;
+            const cierra = arrastreCierra(0, dy);
+            hoja.classList.remove('detail-arrastrando');
+            hoja.style.removeProperty('--arrastre');
+            inicioY = null;
+            if (cierra) closeDetail();
+        };
+        hoja.addEventListener('touchend', soltar);
+        hoja.addEventListener('touchcancel', soltar);
+    })();
 
     function setHighlight(coords: any) {
         clearHighlight();
