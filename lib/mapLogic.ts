@@ -276,6 +276,8 @@ export function initMapApp() {
     function setupMapEvents() {
         const map = State.map;
         map.on('click', 'points', (e: any) => { if (!State.isMeasuring) openDetail(e.features[0]); });
+        // Si la persona hace zoom (pellizco, rueda, doble toque o botones), la tarjeta se cierra; el zoom que hace la propia apertura no cuenta.
+        map.on('zoomstart', (e: any) => { if (e.originalEvent) closeDetail(); });
         // En mobile la hoja también se cierra tocando el mapa (en escritorio lo hace el popup solo).
         map.on('click', (e: any) => {
             if (State.isMeasuring || !esMobile(window.innerWidth)) return;
