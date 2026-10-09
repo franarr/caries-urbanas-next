@@ -46,3 +46,64 @@ export const CORTE_MOBILE_PX = 768;
 export function esMobile(anchoVentana: number): boolean {
   return anchoVentana < CORTE_MOBILE_PX;
 }
+
+/**
+ * Foto de portada según el listado (el pin trae `foto_id`, §7.1). `reservar` dice si la tarjeta se abre ya con el
+ * recuadro de foto: sin `foto_id` en el pin (el listado no lo informa) se asume que hay foto; con `foto_id: null`, no hay.
+ * `src` es la portada lista para pedir, o `null` si todavía no se sabe cuál es.
+ */
+export function fotoDeListado(origenApi: string | null, props: Record<string, unknown> | null | undefined): { reservar: boolean; src: string | null } {
+  if (!props || !('foto_id' in props)) return { reservar: true, src: null };
+  const id = props.foto_id;
+  if (id === null || id === undefined || id === '') return { reservar: false, src: null };
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return { reservar: false, src: null };
+  return { reservar: true, src: urlFotoPublica(origenApi, `/api/public/media/${n}`) };
+}
+
+export const OFFSET_TARJETA_PX = 14;
+/** Alto del piquito del popup de MapLibre: se suma al offset entre el punto y la tarjeta. */
+export const ALTO_PICO_POPUP_PX = 10;
+
+/**
+ * Escritorio: dónde poner el punto en pantalla para que la tarjeta, con su alto final, quede completa entre el margen
+ * de arriba (debajo del buscador) y el de abajo, moviendo el mapa lo menos posible. Devuelve el lado del popup
+ * (`top` = la tarjeta va debajo del punto, `bottom` = arriba) y `dy`, cuánto se corre el punto respecto del centro.
+ */
+export function planEncuadre(o: { alto: number; contAlto: number; top: number; bottom: number; offset?: number }): { anchor: 'top' | 'bottom'; dy: number } {
+  const off = o.offset ?? OFFSET_TARJETA_PX;
+  const centro = o.contAlto / 2;
+  const rangos = {
+    top: { min: o.top - off, max: o.contAlto - o.bottom - o.alto - off },
+    bottom: { min: o.top + o.alto + off, max: o.contAlto - o.bottom + off },
+  };
+  const eleccion = (['top', 'bottom'] as const).map((anchor) => {
+    const { min, max } = rangos[anchor];
+    if (min > max) return { anchor, y: null as number | null, dist: Infinity };
+    const y = Math.min(Math.max(centro, min), max);
+    return { anchor, y, dist: Math.abs(y - centro) };
+  });
+  const mejor = eleccion[0].dist <= eleccion[1].dist ? eleccion[0] : eleccion[1];
+  // Si no entra por ningún lado (tarjeta más alta que el espacio), arriba contra el margen.
+  if (mejor.y === null) return { anchor: 'top', dy: rangos.top.min - centro };
+  return { anchor: mejor.anchor, dy: mejor.y - centro };
+}
+
+/**
+ * MapLibre descarta las propiedades en `null` al cargar el geojson, y después "sin foto" no se distingue de "el listado
+ * no informa foto". Antes de dárselo al mapa, un `foto_id: null` pasa a `0` (que `fotoDeListado` lee como sin foto).
+ */
+export function marcarSinFoto(features: unknown): void {
+  if (!Array.isArray(features)) return;
+  for (const f of features) {
+    const props = f?.properties;
+    if (props && typeof props === 'object' && 'foto_id' in props && props.foto_id == null) props.foto_id = 0;
+  }
+}
+
+/** Zoom por debajo del cual la tarjeta abierta se cierra (se abre en 16.5; más lejos que esto la tarjeta se ve desproporcionada). */
+export const ZOOM_CIERRE_TARJETA = 14.5;
+
+export function tarjetaDebeCerrarPorZoom(zoom: number): boolean {
+  return zoom < ZOOM_CIERRE_TARJETA;
+}

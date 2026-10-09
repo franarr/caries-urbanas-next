@@ -26,7 +26,7 @@ export default function MapApp() {
                         {/* Ya viene a su tamaño (2x de 240px): se sirve tal cual, sin pasar por el optimizador */}
                         <Image src="/brand/logo-login.png" alt="Caries Urbanas" width={240} height={149} unoptimized preload className="loader-logo" />
                     </div>
-                    <p className="loader-text">Cargando observatorio urbano...</p>
+                    <p className="loader-text">Cargando datos del observatorio...</p>
                     <div className="loader-bar">
                         <div className="loader-bar-fill" id="loader-bar-fill"></div>
                     </div>
@@ -42,7 +42,7 @@ export default function MapApp() {
                     <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    <input type="text" id="search-input" placeholder="Buscar dirección, lote..." autoComplete="off" />
+                    <input type="text" id="search-input" placeholder="Buscar dirección o relevamiento…" autoComplete="off" />
                     <div id="search-results" className="search-results hidden"></div>
                 </div>
 
@@ -377,7 +377,7 @@ export default function MapApp() {
                             </div>
                             <p id="denuncia-msg" style={{ fontSize: '13px', marginBottom: '10px', minHeight: '18px', fontWeight: 500 }}></p>
                             <button type="submit" id="denuncia-submit" className="btn-primary btn-full">
-                                Enviar Denuncia
+                                Enviar
                             </button>
                         </form>
                     </div>
@@ -386,14 +386,14 @@ export default function MapApp() {
             )}
 
             {/* ========== FEATURE DETAIL (TARJETA / HOJA MOBILE) ========== */}
-            <div id="feature-detail" className="feature-detail hidden" role="dialog" aria-label="Datos del lote">
+            <div id="feature-detail" className="feature-detail hidden" role="dialog" aria-label="Datos del relevamiento">
                 <div className="detail-handle" id="detail-handle" aria-hidden="true"></div>
                 <button id="detail-close" className="detail-close" type="button" aria-label="Cerrar">✕</button>
 
                 <div id="detail-image-container" className="detail-photo">
                     {/* El src lo pone mapLogic.ts desde la ficha pública: next/image no aplica a una ruta que viene del backend. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img id="detail-image" className="detail-photo-img" alt="Vista del inmueble" loading="lazy" decoding="async" />
+                    <img id="detail-image" className="detail-photo-img" alt="Vista del inmueble" fetchPriority="high" decoding="async" />
                     <span id="detail-image-count" className="detail-photo-count"></span>
                     <button type="button" id="detail-image-prev" className="detail-photo-nav detail-photo-prev" aria-label="Foto anterior">‹</button>
                     <button type="button" id="detail-image-next" className="detail-photo-nav detail-photo-next" aria-label="Foto siguiente">›</button>
@@ -403,7 +403,7 @@ export default function MapApp() {
                 <div className="detail-body">
                     <div className="detail-header">
                         <div className="detail-tags">
-                            <span id="detail-badge" className="detail-badge">LOTE</span>
+                            <span id="detail-badge" className="detail-badge">Relevamiento</span>
                             <span id="detail-status-pill" className="detail-status-pill">—</span>
                         </div>
                         <h2 id="detail-title" className="detail-title">—</h2>
