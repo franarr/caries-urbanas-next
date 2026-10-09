@@ -15,8 +15,9 @@ import {
   type TipoContacto,
   type VinculoContacto,
 } from '@/lib/api-admin';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, type FiltrosAgenda } from '@/lib/agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminContactoValor, AdminNotaExpandible } from '@/components/admin/AdminAgendaCelda';
 
 const TAMANIO = 25;
 
@@ -130,7 +131,7 @@ export default function AdminContactosPage() {
                   ) : !data || data.items.length === 0 ? (
                     <div className="form-hint-empty">No hay contactos para esta búsqueda.</div>
                   ) : (
-                    <table className="admin-table">
+                    <table className="admin-table agenda-tabla">
                       <thead>
                         <tr>
                           <th>Carie</th>
@@ -143,18 +144,18 @@ export default function AdminContactosPage() {
                       </thead>
                       <tbody>
                         {data.items.map((c) => (
-                          <tr key={c.id}>
-                            <td>
-                              <Link href={`/admin?caso=${c.relevamiento_id}`} className="action-btn-link">
-                                Carie #{String(c.nro_relevamiento).padStart(4, '0')}
+                          <tr key={c.id} className="agenda-fila">
+                            <td data-label="Carie" className="agenda-col-carie">
+                              <Link href={`/admin?caso=${c.relevamiento_id}`} className="agenda-carie-link">
+                                {nroCarieCorto(c.nro_relevamiento)}
                               </Link>
-                              <div className="case-district">{c.direccion ?? 'Sin dirección'}</div>
+                              <div className="agenda-direccion" title={c.direccion ?? undefined}>{c.direccion ?? 'Sin dirección'}</div>
                             </td>
-                            <td>{c.nombre}</td>
-                            <td>{labelDe(VINCULOS_CONTACTO, c.vinculo)}</td>
-                            <td>{labelDe(TIPOS_CONTACTO, c.tipo)}</td>
-                            <td className="data-mono">{c.valor}</td>
-                            <td>{c.nota ?? <span className="text-muted-inline">—</span>}</td>
+                            <td data-label="Nombre" className="agenda-col-nombre">{c.nombre}</td>
+                            <td data-label="Vínculo"><span className="pill pill-chica">{labelDe(VINCULOS_CONTACTO, c.vinculo)}</span></td>
+                            <td data-label="Tipo"><span className="pill pill-chica">{labelDe(TIPOS_CONTACTO, c.tipo)}</span></td>
+                            <td data-label="Contacto"><AdminContactoValor tipo={c.tipo} valor={c.valor} /></td>
+                            <td data-label="Nota"><AdminNotaExpandible nota={c.nota} /></td>
                           </tr>
                         ))}
                       </tbody>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda } from './agenda-contactos';
+import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, enlaceContacto, notaEsLarga, nroCarieCorto } from './agenda-contactos';
 
 describe('armarParametrosAgenda', () => {
   it('sin filtros no manda nada', () => {
@@ -22,5 +22,48 @@ describe('armarParametrosAgenda', () => {
     for (const malo of ['0', '-3', '1.5', 'abc', '12a']) {
       expect(armarParametrosAgenda({ ...FILTROS_AGENDA_VACIOS, nroRelevamiento: malo })).toHaveProperty('error');
     }
+  });
+});
+
+describe('nroCarieCorto', () => {
+  it('rellena con ceros hasta 4 dígitos y no corta números más largos', () => {
+    expect(nroCarieCorto(1)).toBe('#0001');
+    expect(nroCarieCorto(435)).toBe('#0435');
+    expect(nroCarieCorto(12345)).toBe('#12345');
+  });
+});
+
+describe('enlaceContacto', () => {
+  it('teléfono: tel: solo con dígitos y +', () => {
+    expect(enlaceContacto('telefono', '342 555-1234')).toBe('tel:3425551234');
+    expect(enlaceContacto('telefono', '+54 342 555 1234')).toBe('tel:+543425551234');
+  });
+
+  it('teléfono que no es un número no tiene enlace', () => {
+    expect(enlaceContacto('telefono', 'llamar a la tarde')).toBeNull();
+    expect(enlaceContacto('telefono', '12')).toBeNull();
+  });
+
+  it('email: mailto: si parece un email, sin parámetros extra', () => {
+    expect(enlaceContacto('email', ' ana@ejemplo.com ')).toBe('mailto:ana@ejemplo.com');
+    expect(enlaceContacto('email', 'ana@ejemplo.com?cc=x@y.com')).toBeNull();
+    expect(enlaceContacto('email', 'no es un mail')).toBeNull();
+  });
+
+  it('domicilio y tipos desconocidos no tienen enlace', () => {
+    expect(enlaceContacto('domicilio', 'Mitre 3561')).toBeNull();
+    expect(enlaceContacto('otro', '3425551234')).toBeNull();
+  });
+});
+
+describe('notaEsLarga', () => {
+  it('sin nota o corta: no', () => {
+    expect(notaEsLarga(null)).toBe(false);
+    expect(notaEsLarga('Llamar a la tarde')).toBe(false);
+  });
+
+  it('larga o con muchos renglones: sí', () => {
+    expect(notaEsLarga('x'.repeat(91))).toBe(true);
+    expect(notaEsLarga('a\nb\nc')).toBe(true);
   });
 });

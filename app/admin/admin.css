@@ -672,11 +672,22 @@ body {
   color: var(--text-muted);
 }
 
+/* Agenda de contactos: los filtros van en una sola fila en escritorio y se apilan en mobile. */
 .agenda-filtros {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.agenda-filtros .form-select {
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
+.agenda-filtros .btn-main,
+.agenda-filtros .btn-outline {
+  flex: none;
 }
 
 .agenda-filtro-q {
@@ -687,6 +698,141 @@ body {
 .agenda-filtro-nro {
   flex: 0 1 130px;
   min-width: 0;
+}
+
+.agenda-tabla tbody tr { cursor: default; }
+.agenda-tabla td { vertical-align: top; }
+
+.agenda-carie-link {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.agenda-carie-link:hover { color: var(--accent); text-decoration: underline; }
+
+.agenda-direccion {
+  max-width: 240px;
+  margin-top: 2px;
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-chica {
+  padding: 2px var(--sp-2);
+  font-size: var(--fs-1);
+  font-weight: 500;
+}
+
+.agenda-valor {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.agenda-valor-icono { flex: none; color: var(--text-secondary); }
+.agenda-valor-texto { min-width: 0; overflow-wrap: anywhere; }
+.agenda-valor-link { color: var(--accent); text-decoration: underline; }
+.agenda-valor-link:hover { color: var(--accent-hover); }
+
+.agenda-copiar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-field);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.agenda-copiar:hover { background: var(--surface-hover); color: var(--text); }
+
+.agenda-nota { min-width: 0; max-width: 320px; }
+.agenda-nota-texto { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.agenda-nota-corta {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.agenda-nota-toggle {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .agenda-filtros { flex-direction: column; align-items: stretch; }
+  .agenda-filtros .form-input,
+  .agenda-filtros .form-select,
+  .agenda-filtros .btn-main,
+  .agenda-filtros .btn-outline { flex: none; width: 100%; min-height: 44px; }
+
+  /* Cada contacto es una tarjeta: sin scroll horizontal, con el nombre de cada dato a la izquierda. */
+  .table-panel-pagina .admin-table.agenda-tabla { min-width: 0; }
+
+  .agenda-tabla,
+  .agenda-tabla tbody,
+  .agenda-tabla tr,
+  .agenda-tabla td { display: block; width: 100%; }
+
+  .agenda-tabla thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .agenda-tabla tbody tr {
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-3);
+    background: var(--surface);
+  }
+
+  .agenda-tabla td {
+    display: flex;
+    gap: var(--sp-3);
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 0;
+    padding: var(--sp-1) 0;
+    overflow-wrap: anywhere;
+  }
+
+  .agenda-tabla td > * { min-width: 0; }
+  .agenda-tabla td > .agenda-valor,
+  .agenda-tabla td > .agenda-nota { flex: 1 1 auto; justify-content: flex-end; text-align: right; }
+
+  .agenda-tabla td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 28%;
+    font-size: var(--fs-1);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .agenda-tabla td.agenda-col-carie { display: block; }
+  .agenda-tabla td.agenda-col-carie::before { display: none; }
+  .agenda-direccion { max-width: 100%; }
+  .agenda-carie-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .agenda-copiar { width: 44px; height: 44px; }
+  .agenda-nota { max-width: none; }
+  .agenda-nota-toggle { min-height: 44px; padding: 0 var(--sp-2); }
 }
 
 .denuncias-toolbar {

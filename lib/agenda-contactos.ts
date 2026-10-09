@@ -36,3 +36,32 @@ export function armarParametrosAgenda(f: FiltrosAgenda): { params: AgendaContact
   if (f.tipo !== 'todos') params.tipo = f.tipo;
   return { params };
 }
+
+/** "#0001": número de carie con ceros a la izquierda, como se ve en el resto del panel. */
+export function nroCarieCorto(nro: number): string {
+  return `#${String(nro).padStart(4, '0')}`;
+}
+
+/**
+ * Enlace para un contacto: `tel:` para teléfonos y `mailto:` para emails. Devuelve `null` si el valor no sirve
+ * como enlace (domicilio, o un teléfono/email mal escrito): ahí se muestra solo el texto, sin link.
+ */
+export function enlaceContacto(tipo: string, valor: string): string | null {
+  const v = valor.trim();
+  if (tipo === 'telefono') {
+    const digitos = v.replace(/[^\d+]/g, '');
+    return /^\+?\d{6,}$/.test(digitos) ? `tel:${digitos}` : null;
+  }
+  if (tipo === 'email') {
+    return /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(v) ? `mailto:${v}` : null;
+  }
+  return null;
+}
+
+/** Cuántos caracteres de nota caben en dos líneas antes de ofrecer "Ver más". */
+export const NOTA_CORTA_MAX = 90;
+
+export function notaEsLarga(nota: string | null | undefined): boolean {
+  if (!nota) return false;
+  return nota.length > NOTA_CORTA_MAX || nota.split('\n').length > 2;
+}
