@@ -607,7 +607,8 @@ export function initMapApp() {
         };
         const mover = (paso: 1 | -1) => { i = moverFoto(i, lista.length, paso); pintar(); };
 
-        img.onerror = ocultar;
+        img.onerror = () => { ocultar(); encuadrarPopup(); };
+        img.onload = () => encuadrarPopup();
         img.onclick = lista.length > 1 ? () => mover(1) : null;
         if (prev) { prev.onclick = () => mover(-1); prev.classList.toggle('detail-photo-nav--on', lista.length > 1); }
         if (next) { next.onclick = () => mover(1); next.classList.toggle('detail-photo-nav--on', lista.length > 1); }
@@ -696,12 +697,22 @@ export function initMapApp() {
                 if (currentPopup) currentPopup.remove();
                 detailEl.classList.remove('hidden');
 
-                // Sin `anchor` fijo: MapLibre elige el lado que entra en pantalla y la tarjeta no se sale.
+                // Se mide la tarjeta para abrirla debajo del punto si entra (nunca bajo el buscador) o arriba si no.
+                detailEl.classList.add('detail-midiendo');
+                const alto = detailEl.getBoundingClientRect().height;
+                detailEl.classList.remove('detail-midiendo');
+                const { top, bottom } = margenesMapa();
+                const pt = State.map.project(coords);
+                const abajo = State.map.getContainer().clientHeight - bottom - pt.y - OFFSET_POPUP_PX;
+                const arriba = pt.y - top - OFFSET_POPUP_PX;
+                const anchor = alto <= abajo || (alto > arriba && abajo >= arriba) ? 'top' : 'bottom';
+
                 currentPopup = new maplibregl.Popup({
                     closeButton: false,
                     closeOnClick: true,
                     maxWidth: `${ANCHO_TARJETA_PX}px`,
-                    offset: 14,
+                    offset: OFFSET_POPUP_PX,
+                    anchor,
                 })
                     .setLngLat(coords)
                     .setDOMContent(detailEl)
@@ -712,6 +723,7 @@ export function initMapApp() {
                     document.body.appendChild(detailEl);
                     detailEl.classList.add('hidden');
                 });
+                encuadrarPopup();
             } else {
                 document.body.appendChild(detailEl);
                 detailEl.classList.remove('hidden');
@@ -739,25 +751,55 @@ export function initMapApp() {
                 State.map.easeTo({
                     center: coords,
                     zoom: 16.5,
-                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 150],
+                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 0],
                     duration: 400,
                     essential: true,
                 });
 
-                // Abrir la tarjeta rápidamente (250ms) sin esperar 2 segundos de flyTo
-                setTimeout(() => {
-                    showCardAtCoords(coords);
-                }, 250);
-            } else {
+                if (isMobile) {
+                    // Abrir la tarjeta rápidamente (250ms) sin esperar 2 segundos de flyTo
+                    setTimeout(() => showCardAtCoords(coords), 250);
+                } else {
+                    // Escritorio: se abre con el mapa quieto para poder encuadrar la tarjeta bajo el buscador.
+                    State.map.once('moveend', () => { if (seq === detalleSeq) showCardAtCoords(coords); });
+                }
+            } else if (isMobile) {
                 // Si ya estamos cerca, micro-centrado de 200ms y apertura instantánea
                 State.map.easeTo({
                     center: coords,
-                    offset: isMobile ? [0, -Math.round(window.innerHeight * 0.28)] : [0, 150],
+                    offset: [0, -Math.round(window.innerHeight * 0.28)],
                     duration: 200,
                 });
                 showCardAtCoords(coords);
+            } else {
+                showCardAtCoords(coords);
             }
         }
+    }
+
+    const OFFSET_POPUP_PX = 14;
+    const MARGEN_LATERAL_PX = 12;
+
+    /** Espacio que la tarjeta de escritorio debe respetar arriba (por debajo del buscador y sus filtros) y abajo. */
+    function margenesMapa() {
+        const cont = State.map.getContainer().getBoundingClientRect();
+        const buscador = document.getElementById('top-ui')?.getBoundingClientRect();
+        return { top: Math.max(buscador ? buscador.bottom - cont.top : 0, 0) + 8, bottom: 12 };
+    }
+
+    /** Escritorio: desplaza el mapa con animación hasta que la tarjeta entre completa, bajo el buscador y dentro de los costados. */
+    function encuadrarPopup() {
+        if (!currentPopup || esMobile(window.innerWidth)) return;
+        const el = currentPopup.getElement()?.querySelector('.feature-detail') as HTMLElement | null;
+        if (!el) return;
+        const cont = State.map.getContainer().getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const { top, bottom } = margenesMapa();
+        const dx = r.left - cont.left < MARGEN_LATERAL_PX ? r.left - cont.left - MARGEN_LATERAL_PX
+            : r.right - cont.left > cont.width - MARGEN_LATERAL_PX ? r.right - cont.left - (cont.width - MARGEN_LATERAL_PX) : 0;
+        const dy = r.top - cont.top < top ? r.top - cont.top - top
+            : r.bottom - cont.top > cont.height - bottom ? r.bottom - cont.top - (cont.height - bottom) : 0;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) State.map.panBy([dx, dy], { duration: 300 });
     }
 
     function closeDetail() {

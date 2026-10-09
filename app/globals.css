@@ -236,6 +236,7 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 }
 @keyframes zoomInPopup { from { opacity: 0; transform: scale(0.95) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 .feature-detail.hidden { display: none; }
+.feature-detail.detail-midiendo { visibility: hidden; position: fixed; top: 0; left: 0; }
 
 /* MapLibre Popup Overrides: solo mapa público. Los popups del panel admin llevan
    figma-hover-popup / figma-click-popup y se estilan en admin.css; sin este :not() el
