@@ -773,8 +773,8 @@ body {
   text-decoration: underline;
 }
 
-/* Agenda de contactos en mobile (menos de 768px): barra fija arriba y una lista de filas, sin recuadros. */
-@media (max-width: 767px) {
+/* Agenda de contactos en mobile (mismo corte que el resto del panel, 768px): barra fija arriba y una lista de filas, sin recuadros. */
+@media (max-width: 768px) {
   .agenda-panel-movil {
     overflow: visible;
     border: 0;
