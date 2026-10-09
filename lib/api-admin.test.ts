@@ -9,6 +9,7 @@ import {
   login,
   loginConGoogle,
   mensajeDeError,
+  pendientesDetalle,
   pendientesLabel,
   type FichaCompleta,
 } from './api-admin';
@@ -218,5 +219,26 @@ describe('sesión: 401', () => {
     expect(error).toBeInstanceOf(ErrorApi);
     expect((error as ErrorApi).status).toBe(401);
     expect(almacen.get('caries_token')).toBe('vigente');
+  });
+});
+
+describe('pendientesDetalle', () => {
+  it('uno: "Falta: ..." con la etiqueta legible', () => {
+    expect(pendientesDetalle(['partida'])).toEqual({ texto: 'Falta: partida inmobiliaria', tooltip: null });
+  });
+
+  it('dos y tres: "Faltan: a y b" / "a, b y c"', () => {
+    expect(pendientesDetalle(['padron', 'titulares']).texto).toBe('Faltan: padrón municipal y titulares');
+    expect(pendientesDetalle(['partida', 'padron', 'direccion']).texto).toBe('Faltan: partida inmobiliaria, padrón municipal y dirección');
+  });
+
+  it('más de tres: solo la cantidad y la lista completa en el tooltip', () => {
+    const r = pendientesDetalle(['partida', 'padron', 'titulares', 'direccion']);
+    expect(r.texto).toBe('Faltan 4 datos');
+    expect(r.tooltip).toBe('Faltan: partida inmobiliaria, padrón municipal, titulares y dirección');
+  });
+
+  it('sin pendientes no hay texto', () => {
+    expect(pendientesDetalle([])).toEqual({ texto: '', tooltip: null });
   });
 });

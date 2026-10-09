@@ -12,7 +12,7 @@ import {
   formatearM2,
   mensajeDeError,
   motivoBajaLabel,
-  pendientesLabel,
+  pendientesDetalle,
   type CampoPendiente,
   type CrearEditarProyectoDto,
   type FichaCompleta,
@@ -209,6 +209,7 @@ export function AdminFigmaFicha({
   const cronologiaIncompleta = visitasQ.isError || denunciasQ.isError;
 
   const pendientes = ficha?.datos_pendientes.filter((d) => d.estado === 'pendiente') ?? [];
+  const detallePendientes = pendientesDetalle(pendientes.map((p) => p.campo));
   const marcados = ficha?.datos_pendientes.filter((d) => d.estado !== 'pendiente') ?? [];
   const tieneTitulares = ficha ? 'titulares' in ficha : false;
 
@@ -253,7 +254,7 @@ export function AdminFigmaFicha({
                 {ficha.estado_registro === 'eliminada' && ficha.motivo_baja ? ` · ${motivoBajaLabel(ficha.motivo_baja)}` : ''}
               </span>
               {pendientes.length > 0 && (
-                <span className="pill pill-warn">{pendientesLabel(pendientes.length, { singular: 'dato', plural: 'datos' })}</span>
+                <span className="pill pill-warn" title={detallePendientes.tooltip ?? undefined}>{detallePendientes.texto}</span>
               )}
             </div>
           )}
