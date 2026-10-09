@@ -42,7 +42,7 @@ export default function MapApp() {
                     <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    <input type="text" id="search-input" placeholder="Buscar dirección, lote..." autoComplete="off" />
+                    <input type="text" id="search-input" placeholder="Buscar dirección o relevamiento…" autoComplete="off" />
                     <div id="search-results" className="search-results hidden"></div>
                 </div>
 
@@ -386,7 +386,7 @@ export default function MapApp() {
             )}
 
             {/* ========== FEATURE DETAIL (TARJETA / HOJA MOBILE) ========== */}
-            <div id="feature-detail" className="feature-detail hidden" role="dialog" aria-label="Datos del lote">
+            <div id="feature-detail" className="feature-detail hidden" role="dialog" aria-label="Datos del relevamiento">
                 <div className="detail-handle" id="detail-handle" aria-hidden="true"></div>
                 <button id="detail-close" className="detail-close" type="button" aria-label="Cerrar">✕</button>
 
@@ -403,7 +403,7 @@ export default function MapApp() {
                 <div className="detail-body">
                     <div className="detail-header">
                         <div className="detail-tags">
-                            <span id="detail-badge" className="detail-badge">LOTE</span>
+                            <span id="detail-badge" className="detail-badge">Relevamiento</span>
                             <span id="detail-status-pill" className="detail-status-pill">—</span>
                         </div>
                         <h2 id="detail-title" className="detail-title">—</h2>

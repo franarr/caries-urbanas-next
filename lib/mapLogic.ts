@@ -630,7 +630,7 @@ export function initMapApp() {
 
         const badge = document.getElementById('detail-badge');
         if(badge) {
-            badge.textContent = `LOTE #${p.nro_relevamiento || '—'}`;
+            badge.textContent = `Relevamiento #${p.nro_relevamiento || '—'}`;
             badge.style.background = `${colorRotulo}18`;
             badge.style.color = colorRotulo;
         }
@@ -1064,7 +1064,7 @@ export function initMapApp() {
                 { el: '#fab-layers', text: 'Aquí puedes cambiar el mapa base, encender los clusters y filtrar por Distrito.' },
                 { el: '#fab-participate', text: '¡Sumate! Ayudanos a relevar información sobre caries urbanas en tu barrio.' },
                 { el: '#bottom-bar-container', text: 'En este panel inferior verás las estadísticas generales y gráficos detallados del observatorio.' },
-                { el: '.quick-filters', text: 'Filtra rápidamente por los estados de tratamiento de cada lote.' }
+                { el: '.quick-filters', text: 'Filtra rápidamente por los estados de tratamiento de cada relevamiento.' }
             ]
                 .filter((s) => document.querySelector(s.el))
                 .map((s, i) => ({ ...s, text: `${i + 1}. ${s.text}` }));
