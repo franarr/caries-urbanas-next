@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi } from './media-publica';
+import { siguienteMedicion, type AccionMedicion } from './medicion';
 import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotosDeFicha, moverFoto, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
@@ -463,15 +464,17 @@ export function initMapApp() {
         document.getElementById('fab-info')?.addEventListener('click', () => openModal('modal-info'));
 
         const btnMeasure = document.getElementById('fab-measure');
-        btnMeasure?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            State.isMeasuring = !State.isMeasuring;
-            btnMeasure.classList.toggle('active', State.isMeasuring);
+        // La regla activa o desactiva la herramienta; la cruz de la barra la cierra y borra la medición en un solo toque.
+        const aplicarMedicion = (accion: AccionMedicion) => {
+            const { activa } = siguienteMedicion(State.isMeasuring, accion);
             const bar = document.getElementById('measure-bar');
             const mapEl = document.getElementById('map');
-            if(!bar || !mapEl) return;
+            if (!bar || !mapEl) return;
+            if (activa === State.isMeasuring) return;
+            State.isMeasuring = activa;
+            btnMeasure?.classList.toggle('active', activa);
 
-            if (State.isMeasuring) {
+            if (activa) {
                 bar.classList.remove('hidden');
                 document.getElementById('measure-banner')?.classList.remove('hidden');
                 mapEl.classList.add('measure-cursor');
@@ -486,8 +489,15 @@ export function initMapApp() {
                 State.map.off('click', handleMeasureClick);
                 clearMeasure();
             }
+        };
+        btnMeasure?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            aplicarMedicion('regla');
         });
-        document.getElementById('measure-clear')?.addEventListener('click', clearMeasure);
+        document.getElementById('measure-clear')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            aplicarMedicion('cruz');
+        });
         document.getElementById('measure-finish')?.addEventListener('click', () => {
             const textEl = document.getElementById('measure-text');
             if(!textEl) return;
