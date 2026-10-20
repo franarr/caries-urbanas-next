@@ -3,11 +3,13 @@ import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi } from './media-publica';
 import { siguienteMedicion, type AccionMedicion } from './medicion';
-import { arrastreCierra, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, tarjetaDebeCerrarPorZoom, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, direccionesAdicionalesDe, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, tarjetaDebeCerrarPorZoom, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
 import { contarPatrimoniales, contarVacancias, textoActualizado, topZonasConOtras } from './estadisticas-publicas';
-import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
+import { casillaDistritoHtml, encabezadoLugaresHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml, resultadoLugarHtml } from './mapa-publico-html';
+import { MIN_CARACTERES_BUSQUEDA, MAPBOX_TOKEN, buscarDirecciones, type SugerenciaDireccion } from './geocodificacion';
+import { dentroDeSantaFe } from './api-admin';
 import { colorDePuntos } from './mapa-publico-capas';
 import { CHIPS_PUBLICOS } from './publico-config';
 
@@ -331,7 +333,8 @@ export function initMapApp() {
 
     // ─── EMPTY STATE TOAST ───────────────────────────────
     let emptyToastTimeout: any = null;
-    function checkEmptyState(count: number) {
+    /** Aviso corto abajo, al centro (sin resultados, ubicación no disponible…). */
+    function avisar(texto: string | null) {
         let toast = document.getElementById('empty-toast');
         if (!toast) {
             toast = document.createElement('div');
@@ -340,33 +343,52 @@ export function initMapApp() {
             document.body.appendChild(toast);
         }
         if (emptyToastTimeout) clearTimeout(emptyToastTimeout);
-        if (count === 0) {
-            toast.textContent = 'Sin resultados con los filtros actuales';
+        if (texto) {
+            toast.textContent = texto;
             toast.style.opacity = '1';
             emptyToastTimeout = setTimeout(() => { toast!.style.opacity = '0'; }, 3500);
         } else {
             toast.style.opacity = '0';
         }
     }
+    function checkEmptyState(count: number) {
+        avisar(count === 0 ? 'Sin resultados con los filtros actuales' : null);
+    }
 
     // ─── UI COMPONENTS ───────────────────────────────────
+    /** Marca del lugar buscado o de la ubicación del dispositivo: una sola a la vez. */
+    let marcaLugar: maplibregl.Marker | null = null;
+    function marcarLugar(lng: number, lat: number, clase: string, zoom: number) {
+        marcaLugar?.remove();
+        const el = document.createElement('div');
+        el.className = clase;
+        marcaLugar = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(State.map);
+        State.map.flyTo({ center: [lng, lat], zoom, duration: 1200 });
+    }
+
     function setupSearch() {
         const input = document.getElementById('search-input') as HTMLInputElement;
         const results = document.getElementById('search-results');
         if(!input || !results) return;
 
-        input.addEventListener('input', () => {
-            const q = input.value.trim().toLowerCase();
-            if (q.length < 2) { results.classList.add('hidden'); results.innerHTML = ''; return; }
+        // Además de los relevamientos, cualquier dirección de la ciudad (pedido del 08/10: "ver qué hay a mi
+        // alrededor"). Solo con NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN; sin él el buscador busca solo en los datos.
+        let lugares: SugerenciaDireccion[] = [];
+        let pedidoLugares: AbortController | null = null;
+        let esperaLugares: ReturnType<typeof setTimeout> | null = null;
+
+        const pintar = (q: string) => {
             const matches = State.geojson.features
                 .filter((f: any) =>
                     (f.properties.direccion || '').toLowerCase().includes(q) ||
                     (f.properties.nombre || '').toLowerCase().includes(q) ||
                     (f.properties.distrito || '').toLowerCase().includes(q) ||
+                    // Los otros domicilios del caso (§8.4) también lo encuentran.
+                    direccionesAdicionalesDe(f.properties.direcciones_adicionales).some((d) => d.toLowerCase().includes(q)) ||
                     String(f.properties.nro_relevamiento).includes(q)
                 )
                 .slice(0, 10);
-            if (!matches.length) { results.classList.add('hidden'); results.innerHTML = ''; return; }
+            if (!matches.length && !lugares.length) { results.classList.add('hidden'); results.innerHTML = ''; return; }
 
             // El texto viene de los datos: se arma con escapeHtml (lib/mapa-publico-html)
             results.innerHTML = matches.map((f: any) => resultadoBusquedaHtml({
@@ -374,18 +396,70 @@ export function initMapApp() {
                 nro: f.properties.nro_relevamiento,
                 texto: f.properties.direccion || f.properties.nombre,
                 distrito: f.properties.distrito,
-            })).join('');
+            })).join('') + (lugares.length ? encabezadoLugaresHtml() + lugares.map((l, i) => resultadoLugarHtml({ indice: i, texto: l.direccion, detalle: l.detalle })).join('') : '');
             results.classList.remove('hidden');
 
-            results.querySelectorAll('.search-result-item').forEach((item: any) => {
+            results.querySelectorAll('.search-result-item[data-id]').forEach((item: any) => {
                 item.addEventListener('click', () => {
                     const feat = State.geojson.features.find((f: any) => String(f.id) === item.dataset.id);
                     if (feat) { openDetail(feat); State.map.flyTo({ center: feat.geometry.coordinates, zoom: 16, duration: 1200 }); }
                     results.classList.add('hidden'); input.value = '';
                 });
             });
+            results.querySelectorAll<HTMLElement>('.search-result-item[data-lugar]').forEach((item) => {
+                item.addEventListener('click', () => {
+                    const lugar = lugares[Number(item.dataset.lugar)];
+                    if (lugar) marcarLugar(lugar.lng, lugar.lat, 'marca-lugar', 16.5);
+                    results.classList.add('hidden'); input.value = '';
+                });
+            });
+        };
+
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            lugares = [];
+            pedidoLugares?.abort();
+            if (esperaLugares) clearTimeout(esperaLugares);
+            if (q.length < 2) { results.classList.add('hidden'); results.innerHTML = ''; return; }
+            pintar(q);
+            if (!MAPBOX_TOKEN || q.length < MIN_CARACTERES_BUSQUEDA) return;
+            // Se espera a que se deje de tipear: cada pedido a Mapbox se cobra.
+            esperaLugares = setTimeout(() => {
+                const ctrl = new AbortController();
+                pedidoLugares = ctrl;
+                buscarDirecciones(input.value, ctrl.signal)
+                    .then((r) => {
+                        if (ctrl.signal.aborted) return;
+                        lugares = r;
+                        pintar(input.value.trim().toLowerCase());
+                    })
+                    .catch(() => { /* sin sugerencias de direcciones: quedan los relevamientos */ });
+            }, 350);
         });
         document.addEventListener('click', (e: any) => { if (!e.target.closest('#top-ui')) results.classList.add('hidden'); });
+    }
+
+    /** "Mi ubicación": centra el mapa en el dispositivo para ver qué relevamientos hay alrededor. */
+    function setupUbicacion() {
+        const boton = document.getElementById('fab-ubicacion') as HTMLButtonElement | null;
+        if (!boton) return;
+        if (!('geolocation' in navigator)) { boton.closest('.fab-item')?.remove(); return; }
+        boton.addEventListener('click', () => {
+            boton.classList.add('fab-cargando');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    boton.classList.remove('fab-cargando');
+                    const { latitude: lat, longitude: lng } = pos.coords;
+                    if (!dentroDeSantaFe(lat, lng)) { avisar('Tu ubicación queda fuera de la ciudad de Santa Fe.'); return; }
+                    marcarLugar(lng, lat, 'marca-ubicacion', 15.5);
+                },
+                (err) => {
+                    boton.classList.remove('fab-cargando');
+                    avisar(err.code === err.PERMISSION_DENIED ? 'No diste permiso para usar tu ubicación.' : 'No se pudo obtener tu ubicación.');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+            );
+        });
     }
 
     function setupStatusChips() {
@@ -769,6 +843,13 @@ export function initMapApp() {
 
         const setTxt = (id: string, txt: string) => { const e = document.getElementById(id); if(e) e.textContent = txt; };
         setTxt('detail-title', p.direccion || p.nombre || 'Sin dirección');
+        // Otros domicilios del caso (§8.4), en el renglón de abajo; sin ellos el renglón no ocupa lugar.
+        const otrasEl = document.getElementById('detail-otras');
+        if (otrasEl) {
+            const otras = direccionesAdicionalesDe(p.direcciones_adicionales);
+            otrasEl.textContent = otras.length ? `También: ${otras.join(' · ')}` : '';
+            otrasEl.hidden = otras.length === 0;
+        }
         setTxt('detail-district', p.distrito || '—');
         setTxt('detail-rou', p.rou || '—');
         setTxt('detail-vecinal', p.vecinal || '—');
@@ -1133,7 +1214,7 @@ export function initMapApp() {
             const contacto = (form.querySelector('[name="contacto"]') as HTMLInputElement)?.value?.trim();
 
             // Validación client-side
-            if (!tipo) { msgEl.textContent = 'Seleccioná un tipo de denuncia.'; msgEl.style.color = 'var(--red)'; return; }
+            if (!tipo) { msgEl.textContent = 'Seleccioná el tipo de aporte.'; msgEl.style.color = 'var(--red)'; return; }
             if (!descripcion || descripcion.length < 10) { msgEl.textContent = 'La descripción debe tener al menos 10 caracteres.'; msgEl.style.color = 'var(--red)'; return; }
             if (descripcion.length > 1000) { msgEl.textContent = 'La descripción no puede superar los 1000 caracteres.'; msgEl.style.color = 'var(--red)'; return; }
 
@@ -1153,7 +1234,7 @@ export function initMapApp() {
                         onProgreso: (actual, total) => { msgEl.textContent = `Subiendo foto ${actual} de ${total}…`; msgEl.style.color = 'var(--text-secondary)'; },
                     });
                     if (r.token) body.token = r.token;
-                    if (r.sinAlmacenamiento) avisoFotos = ' Ahora no podemos recibir fotos: enviamos tu denuncia sin ellas.';
+                    if (r.sinAlmacenamiento) avisoFotos = ' Ahora no podemos recibir fotos: enviamos tu aporte sin ellas.';
                     else if (r.fallidas > 0) avisoFotos = ` ${r.fallidas === 1 ? '1 foto no se pudo subir' : `${r.fallidas} fotos no se pudieron subir`}.`;
                 }
 
@@ -1164,17 +1245,17 @@ export function initMapApp() {
                 });
 
                 if (res.status === 202) {
-                    msgEl.textContent = `✅ ¡Denuncia recibida! El equipo la va a revisar.${avisoFotos}`;
+                    msgEl.textContent = `✅ ¡Aporte recibido! El equipo lo va a revisar.${avisoFotos}`;
                     msgEl.style.color = avisoFotos ? 'var(--orange-status)' : 'var(--green)';
                     form.reset();
                     fotos = [];
                     pintarFotos();
                 } else if (res.status === 429) {
-                    msgEl.textContent = 'Ya enviaste varias denuncias. Probá más tarde.';
+                    msgEl.textContent = 'Ya enviaste varios aportes. Probá más tarde.';
                     msgEl.style.color = 'var(--orange-status)';
                 } else {
                     const err = await res.json().catch(() => ({}));
-                    const detail = err.message ?? err.mensaje ?? 'Error al enviar la denuncia.';
+                    const detail = err.message ?? err.mensaje ?? 'Error al enviar el aporte.';
                     msgEl.textContent = Array.isArray(detail) ? detail.join('. ') : detail;
                     msgEl.style.color = 'var(--red)';
                 }
@@ -1316,6 +1397,7 @@ export function initMapApp() {
             animateLoader(85);
 
             setupSearch();
+            setupUbicacion();
             setupStatusChips();
             setupLayersModal();
             setupFiltersModal();

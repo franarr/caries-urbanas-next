@@ -82,7 +82,7 @@ function ModalImagenes({ denunciaId, onClose }: { denunciaId: number; onClose: (
 
   return (
     <AdminModalShell
-      titulo={`Imágenes de la denuncia #${denunciaId}`}
+      titulo={`Imágenes del aporte #${denunciaId}`}
       hint="Contenido de un vecino: solo lo ve el equipo y nunca se publica."
       ancho
       bloqueado={subiendo}
@@ -104,14 +104,14 @@ function ModalImagenes({ denunciaId, onClose }: { denunciaId: number; onClose: (
             <span className="texto-error">No se pudieron cargar las imágenes: {mensajeDeError(errorCarga)}</span>
           </div>
         ) : !data || data.length === 0 ? (
-          <div className="exp-empty">Esta denuncia no tiene imágenes.</div>
+          <div className="exp-empty">Este aporte no tiene imágenes.</div>
         ) : (
           <div className="fotos-grid">
             {data.map((m) => (
               <a key={m.id} className="foto-card foto-thumb" href={m.url} target="_blank" rel="noopener noreferrer" title="Abrir en una pestaña nueva">
                 {m.tipo === 'foto' ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.url} alt={`Imagen de la denuncia, ${formatearFechaDate(m.fecha ?? m.creado_en)}`} loading="lazy" />
+                  <img src={m.url} alt={`Imagen del aporte, ${formatearFechaDate(m.fecha ?? m.creado_en)}`} loading="lazy" />
                 ) : (
                   <span className="foto-doc">
                     <strong>PDF</strong>

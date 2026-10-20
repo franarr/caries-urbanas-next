@@ -17,20 +17,26 @@ import {
 } from '@/lib/api-admin';
 import { diffPersona, diffVinculo, validarCuit } from '@/lib/titularidad';
 import { AdminModalShell } from './AdminModalShell';
+import { AdminUnidadVinculo } from './AdminUnidadVinculo';
 
 interface AdminVinculoModalProps {
   /** Estado actual del titular en la ficha: se actualiza si el vínculo se guarda y la persona falla. */
   titular: Titular;
+  /** Padrones y partidas de la carie, para elegir a cuál corresponde el vínculo. */
+  padrones: string[];
+  partidas: string[];
   onGuardarVinculo: (dto: EditarVinculoDto) => Promise<unknown>;
   onGuardarPersona: (dto: EditarPersonaDto) => Promise<unknown>;
   onClose: () => void;
 }
 
-export function AdminVinculoModal({ titular, onGuardarVinculo, onGuardarPersona, onClose }: AdminVinculoModalProps) {
+export function AdminVinculoModal({ titular, padrones, partidas, onGuardarVinculo, onGuardarPersona, onClose }: AdminVinculoModalProps) {
   // Vínculo con este inmueble.
   const [porcentaje, setPorcentaje] = useState(titular.porcentaje == null ? '' : String(Number(titular.porcentaje)));
   const [rol, setRol] = useState<RolTitular>(titular.rol as RolTitular);
   const [fuente, setFuente] = useState<FuenteTitular>(titular.fuente as FuenteTitular);
+  const [padron, setPadron] = useState(titular.padron ?? '');
+  const [partida, setPartida] = useState(titular.partida ?? '');
   // Datos de la persona.
   const [nombre, setNombre] = useState(titular.nombre);
   const [tipo, setTipo] = useState<TipoTitular>(titular.tipo as TipoTitular);
@@ -47,7 +53,14 @@ export function AdminVinculoModal({ titular, onGuardarVinculo, onGuardarPersona,
     if (guardando) return;
     setError(null);
 
-    const vinculo = diffVinculo(titular, { porcentaje, rol, fuente });
+    // Sin padrones (o partidas) en la carie no hay selector: ese dato no se toca.
+    const vinculo = diffVinculo(titular, {
+      porcentaje,
+      rol,
+      fuente,
+      ...((padrones.length > 0 || titular.padron) && { padron }),
+      ...((partidas.length > 0 || titular.partida) && { partida }),
+    });
     if (vinculo.error) { setError(vinculo.error); return; }
 
     const errorCuit = validarCuit(cuit);
@@ -123,6 +136,15 @@ export function AdminVinculoModal({ titular, onGuardarVinculo, onGuardarPersona,
               {FUENTES.map((f) => <option key={f.valor} value={f.valor}>{f.label}</option>)}
             </select>
           </div>
+          <AdminUnidadVinculo
+            idPrefijo="vin"
+            padrones={padrones}
+            partidas={partidas}
+            padron={padron}
+            partida={partida}
+            onPadron={setPadron}
+            onPartida={setPartida}
+          />
         </div>
 
         <div className="tit-section">

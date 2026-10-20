@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrastreCierra, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, planEncuadre, tarjetaDebeCerrarPorZoom, textoContadorFotos } from './tarjeta-publica';
+import { arrastreCierra, direccionesAdicionalesDe, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, planEncuadre, tarjetaDebeCerrarPorZoom, textoContadorFotos } from './tarjeta-publica';
 
 const ORIGEN = 'https://api.ejemplo.test';
 
@@ -130,5 +130,18 @@ describe('tarjetaDebeCerrarPorZoom', () => {
     expect(tarjetaDebeCerrarPorZoom(14.5)).toBe(false);
     expect(tarjetaDebeCerrarPorZoom(14.4)).toBe(true);
     expect(tarjetaDebeCerrarPorZoom(12.5)).toBe(true);
+  });
+});
+
+describe('direccionesAdicionalesDe', () => {
+  it('acepta la lista del geojson y la versión en texto JSON de MapLibre', () => {
+    expect(direccionesAdicionalesDe(['Belgrano 10', ''])).toEqual(['Belgrano 10']);
+    expect(direccionesAdicionalesDe('["Mitre 5"]')).toEqual(['Mitre 5']);
+  });
+
+  it('cualquier otra cosa es "sin otros domicilios"', () => {
+    expect(direccionesAdicionalesDe(undefined)).toEqual([]);
+    expect(direccionesAdicionalesDe('no es json')).toEqual([]);
+    expect(direccionesAdicionalesDe([3, null])).toEqual([]);
   });
 });

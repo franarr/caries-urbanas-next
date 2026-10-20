@@ -5,6 +5,8 @@ import {
   aplicarFiltros,
   contarFiltrosActivos,
   filtrarListado,
+  nrosParaExport,
+  parsearSeleccion,
   resumenListado,
   textoResumen,
   type FiltrosListado,
@@ -164,5 +166,50 @@ describe('resumen del encabezado', () => {
   it('pluraliza: 385 relevamientos · 0 confirmados / 1 relevamiento · 1 confirmado', () => {
     expect(textoResumen({ total: 385, confirmados: 0 })).toEqual({ total: '385 relevamientos', confirmados: '0 confirmados' });
     expect(textoResumen({ total: 1, confirmados: 1 })).toEqual({ total: '1 relevamiento', confirmados: '1 confirmado' });
+  });
+});
+
+describe('selección múltiple de casos', () => {
+  it('lee números, rangos y el formato con ceros, sin repetir y ordenados', () => {
+    expect(parsearSeleccion('12, 40-42; #0007 12')).toEqual({ nros: [7, 12, 40, 41, 42], error: null });
+    expect(parsearSeleccion('   ')).toEqual({ nros: [], error: null });
+  });
+
+  it('avisa lo que no es un número de caso o un rango al revés', () => {
+    expect(parsearSeleccion('12, abc').error).toContain('"abc"');
+    expect(parsearSeleccion('45-40').error).not.toBeNull();
+    expect(parsearSeleccion('0').error).not.toBeNull();
+    expect(parsearSeleccion('1-100000').error).not.toBeNull();
+  });
+
+  it('muestra solo los elegidos, y con un error de tipeo no filtra', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, seleccion: '1, 4-6' }).map((i) => i.id)).toEqual([1, 4, 6]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, seleccion: '1, x' })).toHaveLength(5);
+  });
+
+  it('las bajas elegidas siguen en su vista aparte', () => {
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, seleccion: '3, 5' })).toEqual([]);
+    expect(filtrarListado(items, { ...FILTROS_INICIALES, seleccion: '3', soloBajas: true }).map((i) => i.id)).toEqual([3]);
+  });
+
+  it('cuenta como un filtro activo', () => {
+    expect(contarFiltrosActivos({ ...FILTROS_INICIALES, seleccion: '12' })).toBe(1);
+  });
+});
+
+describe('búsqueda en los otros domicilios', () => {
+  it('encuentra el caso por un domicilio adicional', () => {
+    const conOtros = [caso(1, { direcciones_adicionales: ['Belgrano 3300'] }), caso(2)];
+    expect(filtrarListado(conOtros, { ...FILTROS_INICIALES, search: 'belgrano' }).map((i) => i.id)).toEqual([1]);
+  });
+});
+
+describe('nrosParaExport', () => {
+  it('manda los números de lo que se ve, ordenados', () => {
+    expect(nrosParaExport([caso(9), caso(2), caso(5)])).toEqual([2, 5, 9]);
+  });
+
+  it('más de 500 casos no entran en `nros`: se exporta todo', () => {
+    expect(nrosParaExport(Array.from({ length: 501 }, (_, i) => caso(i + 1)))).toBeNull();
   });
 });

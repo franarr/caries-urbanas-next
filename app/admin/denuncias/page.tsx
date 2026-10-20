@@ -20,6 +20,7 @@ import {
   type EstadoDenuncia,
 } from '@/lib/api-admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminFooter } from '@/components/admin/AdminFooter';
 import { AdminAsociarCasoModal } from '@/components/admin/AdminAsociarCasoModal';
 import { AdminDenunciaModal } from '@/components/admin/AdminDenunciaModal';
 import { AdminDenunciaContacto } from '@/components/admin/AdminDenunciaContacto';
@@ -56,7 +57,7 @@ export default function AdminDenunciasPage() {
       setPagina(1);
       queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: 'Denuncia cargada.' });
+      setToast({ texto: 'Aporte cargado.' });
     },
   });
 
@@ -92,7 +93,7 @@ export default function AdminDenunciasPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
       setPendingId(null);
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: dto.relevamiento_id !== undefined ? 'Denuncia asociada al caso.' : 'Estado actualizado.' });
+      setToast({ texto: dto.relevamiento_id !== undefined ? 'Aporte asociado al caso.' : 'Estado actualizado.' });
     },
     onError: (err) => {
       setPendingId(null);
@@ -115,7 +116,7 @@ export default function AdminDenunciasPage() {
 
   return (
     <div className="admin-shell">
-      <AdminHeader activeSection="denuncias" centro={<span>Moderación de denuncias ciudadanas</span>} />
+      <AdminHeader activeSection="denuncias" centro={<span>Participación ciudadana: aportes de vecinos</span>} />
 
       <main className="admin-main">
         <div className="admin-view-fade">
@@ -128,7 +129,7 @@ export default function AdminDenunciasPage() {
                     className={`filter-chip ${estadoFiltro === 'todas' ? 'active' : ''}`}
                     onClick={() => handleFiltro('todas')}
                   >
-                    Todas
+                    Todos
                   </button>
                   {ESTADOS_DENUNCIA.map((e) => (
                     <button
@@ -143,19 +144,28 @@ export default function AdminDenunciasPage() {
                 </div>
                 {escribe && (
                   <button type="button" className="btn-main" onClick={() => { mutCrear.reset(); setModal({ tipo: 'nueva' }); }}>
-                    Nueva denuncia
+                    Nuevo aporte
                   </button>
                 )}
               </div>
             </div>
 
+            <p className="nota-campo aportes-ayuda">
+              {ESTADOS_DENUNCIA.map((e, i) => (
+                <span key={e.valor}>
+                  {i > 0 && ' · '}
+                  <strong>{e.label}</strong>: {e.ayuda}
+                </span>
+              ))}
+            </p>
+
             <div className="tabla-scroll">
               {denunciasQuery.error ? (
                 <div className="form-hint-empty">No se pudo cargar el listado: {mensajeDeError(denunciasQuery.error)}</div>
               ) : denunciasQuery.isLoading ? (
-                <div className="form-hint-empty">Cargando denuncias…</div>
+                <div className="form-hint-empty">Cargando aportes…</div>
               ) : !data || data.items.length === 0 ? (
-                <div className="form-hint-empty">No hay denuncias para este filtro.</div>
+                <div className="form-hint-empty">No hay aportes para este filtro.</div>
               ) : (
                 <table className="admin-table tabla-tarjetas">
                   <thead>
@@ -234,7 +244,7 @@ export default function AdminDenunciasPage() {
             {data && data.total > 0 && (
               <div className="table-pagination">
                 <span>
-                  {(pagina - 1) * TAMANIO + 1} a {Math.min(pagina * TAMANIO, data.total)} de {data.total} denuncias
+                  {(pagina - 1) * TAMANIO + 1} a {Math.min(pagina * TAMANIO, data.total)} de {data.total} aportes
                 </span>
                 <div className="pagination-controls">
                   <button type="button" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="page-btn">
@@ -250,10 +260,7 @@ export default function AdminDenunciasPage() {
         </div>
       </main>
 
-      <footer className="admin-footer">
-        <span>Municipalidad de la Ciudad de Santa Fe · Observatorio Urbano</span>
-        <span>Dirección General de Catastro y Planeamiento</span>
-      </footer>
+      <AdminFooter />
 
       {modal.tipo === 'asociar' && (
         <AdminAsociarCasoModal

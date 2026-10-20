@@ -16,6 +16,8 @@ maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 interface AdminFigmaMapProps {
   items: RelevamientoResumen[];
   onSelectCase: (id: number) => void;
+  /** Clic en un lugar vacío del mapa → "Agregar relevamiento acá". Ausente si el rol no puede escribir. */
+  onAgregarAqui?: (coordenada: { lat: number; lng: number }) => void;
 }
 
 const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
@@ -41,6 +43,8 @@ function featuresDe(items: RelevamientoResumen[]) {
           id: i.id,
           nro: i.nro_relevamiento,
           direccion: i.direccion || i.nombre || 'Sin dirección',
+          // MapLibre aplana los arrays de `properties` a texto: se manda ya unido.
+          otras: (i.direcciones_adicionales ?? []).join(' · '),
           distrito: i.distrito || '',
           tv: tipoVisual(i.tipo),
           pat: Boolean(i.patrimonio),
@@ -82,15 +86,23 @@ function htmlPopup(p: Record<string, unknown>, idBoton: string): string {
         ${p.baja ? PASTILLA_BAJA : ''}
       </div>
       <div class="map-popup-address">${escapeHtml(p.direccion)}</div>
+      ${p.otras ? `<div class="map-popup-meta">También: ${escapeHtml(p.otras)}</div>` : ''}
       <div class="map-popup-meta">${escapeHtml(estado)}${distrito}</div>
       <button type="button" id="${escapeHtml(idBoton)}" class="link-accion map-popup-link">Abrir ficha</button>
     </div>`;
 }
 
-export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
+/** Popup del clic en un lugar vacío: un solo botón, para no abrir el alta con un clic suelto sobre el mapa. */
+const HTML_AGREGAR = (idBoton: string) => `
+    <div class="map-popup">
+      <button type="button" id="${escapeHtml(idBoton)}" class="link-accion map-popup-link">+ Agregar relevamiento acá</button>
+    </div>`;
+
+export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigmaMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onSelectRef = useRef(onSelectCase);
+  const onAgregarRef = useRef(onAgregarAqui);
   const itemsRef = useRef(items);
   const [satelite, setSatelite] = useState(false);
   const sateliteRef = useRef(satelite);
@@ -105,8 +117,9 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
 
   useEffect(() => {
     onSelectRef.current = onSelectCase;
+    onAgregarRef.current = onAgregarAqui;
     itemsRef.current = items;
-  }, [onSelectCase, items]);
+  }, [onSelectCase, onAgregarAqui, items]);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -208,6 +221,27 @@ export function AdminFigmaMap({ items, onSelectCase }: AdminFigmaMapProps) {
           className: 'figma-click-popup',
         })
           .setLngLat(coords)
+          .setDOMContent(container)
+          .addTo(map);
+      });
+
+      // ─── Clic en un lugar vacío: agregar un relevamiento con ese punto ──────
+      map.on('click', (e) => {
+        if (!onAgregarRef.current) return;
+        // El clic sobre un punto lo maneja su capa (abre el popup del caso).
+        if (map.queryRenderedFeatures(e.point, { layers: ['figma-points-dot'] }).length > 0) return;
+        hoverPopup.remove();
+        activeClickPopup?.remove();
+        const { lat, lng } = e.lngLat;
+        const idBoton = 'btn-agregar-aqui';
+        const container = document.createElement('div');
+        container.innerHTML = HTML_AGREGAR(idBoton);
+        container.querySelector(`#${idBoton}`)?.addEventListener('click', () => {
+          activeClickPopup?.remove();
+          onAgregarRef.current?.({ lat, lng });
+        });
+        activeClickPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '240px', offset: 6, className: 'figma-click-popup' })
+          .setLngLat(e.lngLat)
           .setDOMContent(container)
           .addTo(map);
       });

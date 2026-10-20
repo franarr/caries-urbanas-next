@@ -14,6 +14,8 @@ export function validarChip(draft: string, values: string[], maxLen: number, lab
 export interface RelevamientoFormValues {
   nombre: string;
   direccion: string;
+  /** Otros domicilios del caso, tal como están en los campos (pueden tener vacíos: se limpian al armar el DTO). */
+  direccionesAdicionales: string[];
   descripcion: string;
   manzana: string;
   patrimonio: boolean;
@@ -40,6 +42,31 @@ export function territorioInicial(ficha: FichaCompleta | undefined): Pick<Releva
     zonaId: ficha?.zona_inmobiliaria_id != null ? String(ficha.zona_inmobiliaria_id) : '',
     rou: ficha?.rou_codigo ?? '',
   };
+}
+
+/** Máximos del backend para los otros domicilios (§8.4). */
+export const MAX_DIRECCIONES_ADICIONALES = 20;
+export const MAX_LARGO_DIRECCION = 300;
+
+/** Recorta y saca los vacíos y los repetidos (sin distinguir mayúsculas), conservando el orden. */
+export function limpiarDirecciones(direcciones: readonly string[]): string[] {
+  const vistas = new Set<string>();
+  const salida: string[] = [];
+  for (const d of direcciones) {
+    const v = d.trim();
+    if (!v || vistas.has(v.toLowerCase())) continue;
+    vistas.add(v.toLowerCase());
+    salida.push(v);
+  }
+  return salida;
+}
+
+/** Error para mostrar si la lista no entra en lo que acepta el backend; `null` si está bien. */
+export function validarDirecciones(direcciones: readonly string[]): string | null {
+  const limpias = limpiarDirecciones(direcciones);
+  if (limpias.length > MAX_DIRECCIONES_ADICIONALES) return `Se pueden cargar hasta ${MAX_DIRECCIONES_ADICIONALES} domicilios adicionales.`;
+  const largo = limpias.find((d) => d.length > MAX_LARGO_DIRECCION);
+  return largo ? `Un domicilio supera los ${MAX_LARGO_DIRECCION} caracteres: "${largo.slice(0, 40)}…".` : null;
 }
 
 const numOrNull = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
@@ -79,6 +106,13 @@ export function detectarCambiosRelevamiento(
       campos[k] = actualLimpio[k] === '' ? null : actualLimpio[k];
     }
   }
+
+  // Otros domicilios: viaja la lista completa (reemplaza la anterior). El orden importa: es el que se muestra.
+  const direcciones = limpiarDirecciones(actual.direccionesAdicionales);
+  const direccionesIniciales = initialData?.direcciones_adicionales ?? [];
+  const cambiaronDirecciones =
+    direcciones.length !== direccionesIniciales.length || direcciones.some((d, i) => d !== direccionesIniciales[i]);
+  if (mode === 'add' ? direcciones.length > 0 : cambiaronDirecciones) campos.direcciones_adicionales = direcciones;
 
   if (mode === 'edit') {
     const patrimonioTipoEfectivo = actual.patrimonio ? actual.patrimonioTipo : 'ninguno';

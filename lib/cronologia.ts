@@ -104,7 +104,7 @@ export function armarCronologia({ historial, visitas = [], proyectos = [], denun
       tipo: 'denuncia',
       fecha: d.creado_en,
       fechaTexto: formatearFechaHora(d.creado_en),
-      titulo: 'Denuncia asociada',
+      titulo: 'Aporte ciudadano asociado',
       detalle: `${tipoDenunciaLabel(d.tipo)} · ${ORIGEN_DENUNCIA_LABEL[d.origen] ?? d.origen}`,
       usuario: null,
     });

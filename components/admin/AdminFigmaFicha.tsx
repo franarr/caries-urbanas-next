@@ -81,7 +81,7 @@ const TITULO_TAB: Record<TabFicha, string> = {
   datos: 'Datos del lote',
   titularidad: 'Titularidad',
   deudas: 'Deudas',
-  expedientes: 'Antecedentes edilicios (expediente / año)',
+  expedientes: 'Expedientes',
   visitas: 'Visitas',
   fotos: 'Fotos',
 };
@@ -91,7 +91,7 @@ const TITULO_TAB_CORTO: Record<TabFicha, string> = {
   datos: 'Lote',
   titularidad: 'Titularidad',
   deudas: 'Deudas',
-  expedientes: 'Antecedentes',
+  expedientes: 'Expedientes',
   visitas: 'Visitas',
   fotos: 'Fotos',
 };
@@ -280,6 +280,10 @@ export function AdminFigmaFicha({
             })}
           </p>
           {ficha?.nombre && ficha.nombre !== titulo && <p className="case-subnote">{ficha.nombre}</p>}
+          {/* Otros domicilios del caso (§8.4): un caso puede ocupar varios números o dar a dos calles. */}
+          {ficha && ficha.direcciones_adicionales?.length > 0 && (
+            <p className="case-subnote">También: {ficha.direcciones_adicionales.join(' · ')}</p>
+          )}
           {ficha && (
             <div className="caratula-pills">
               <span className="pill">
@@ -459,6 +463,8 @@ export function AdminFigmaFicha({
                 titulares={ficha.titulares}
                 contactos={ficha.contactos}
                 calidad={ficha.titularidad_calidad}
+                padrones={ficha.padrones}
+                partidas={ficha.partidas}
                 acciones={titularidad}
               />
             ) : (
@@ -508,7 +514,7 @@ export function AdminFigmaFicha({
               ))}
             </div>
             {cronologiaIncompleta && (
-              <p className="nota-campo">No se pudieron cargar las visitas o las denuncias: la cronología puede estar incompleta.</p>
+              <p className="nota-campo">No se pudieron cargar las visitas o los aportes: la cronología puede estar incompleta.</p>
             )}
           </section>
 

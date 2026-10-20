@@ -18,10 +18,14 @@ import {
   type TipoTitular,
   type VincularTitularDto,
 } from '@/lib/api-admin';
-import { descripcionDocumento, parsePorcentaje, pastillaSupervivencia, soloDigitos, validarCuit } from '@/lib/titularidad';
+import { descripcionDocumento, parsePorcentaje, pastillaSupervivencia, soloDigitos, unidadInicial, validarCuit } from '@/lib/titularidad';
 import { AdminModalShell } from './AdminModalShell';
+import { AdminUnidadVinculo } from './AdminUnidadVinculo';
 
 interface AdminTitularModalProps {
+  /** Padrones y partidas de la carie, para elegir a cuál corresponde el vínculo. */
+  padrones: string[];
+  partidas: string[];
   onVincular: (dto: VincularTitularDto) => Promise<unknown>;
   onClose: () => void;
 }
@@ -47,7 +51,7 @@ function useBusquedaTitulares(termino: string | null) {
   });
 }
 
-export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProps) {
+export function AdminTitularModal({ padrones, partidas, onVincular, onClose }: AdminTitularModalProps) {
   const [paso, setPaso] = useState<Paso>('buscar');
   const [busqueda, setBusqueda] = useState('');
   const [terminoEnviado, setTerminoEnviado] = useState<string | null>(null);
@@ -57,6 +61,8 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
   const [porcentaje, setPorcentaje] = useState('');
   const [rol, setRol] = useState<RolTitular>('titular');
   const [fuente, setFuente] = useState<FuenteTitular | ''>('');
+  const [padron, setPadron] = useState(() => unidadInicial(padrones));
+  const [partida, setPartida] = useState(() => unidadInicial(partidas));
 
   // Persona nueva.
   const [nombre, setNombre] = useState('');
@@ -105,7 +111,7 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
     setError(null);
   }
 
-  function armarVinculo(): { porcentaje?: number; rol: RolTitular; fuente: FuenteTitular } | null {
+  function armarVinculo(): Pick<VincularTitularDto, 'porcentaje' | 'rol' | 'fuente' | 'padron' | 'partida'> | null {
     if (!fuente) { setError('Elegí la fuente: es obligatoria.'); return null; }
     let pct: number | undefined;
     if (porcentaje.trim()) {
@@ -113,7 +119,14 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
       if (!r.ok) { setError(r.error); return null; }
       pct = r.valor;
     }
-    return { ...(pct !== undefined && { porcentaje: pct }), rol, fuente };
+    // Lo elegido se manda siempre (`null` = sin asignar); sin padrones en la carie no hay nada que asignar.
+    return {
+      ...(pct !== undefined && { porcentaje: pct }),
+      rol,
+      fuente,
+      ...(padrones.length > 0 && { padron: padron || null }),
+      ...(partidas.length > 0 && { partida: partida || null }),
+    };
   }
 
   async function enviar(dto: VincularTitularDto) {
@@ -206,6 +219,18 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
           {FUENTES.map((f) => <option key={f.valor} value={f.valor}>{f.label}</option>)}
         </select>
       </div>
+      <AdminUnidadVinculo
+        idPrefijo="tit"
+        padrones={padrones}
+        partidas={partidas}
+        padron={padron}
+        partida={partida}
+        onPadron={setPadron}
+        onPartida={setPartida}
+      />
+      {(padrones.length > 1 || partidas.length > 1) && (
+        <p className="nota-campo">Este inmueble tiene varios padrones o partidas: elegí a cuál corresponde este titular.</p>
+      )}
     </>
   );
 
@@ -213,8 +238,8 @@ export function AdminTitularModal({ onVincular, onClose }: AdminTitularModalProp
     paso === 'buscar'
       ? 'Buscá primero para vincular a la persona existente y no crear un duplicado. La búsqueda se envía con Enter o con el botón, y cada resultado queda registrado en la auditoría.'
       : paso === 'vincular'
-        ? 'Elegí el porcentaje, el rol y la fuente de este vínculo.'
-        : 'La fuente es obligatoria: la titularidad se valida por fuente.';
+        ? 'Elegí el porcentaje, el rol, la fuente y el padrón o la partida de este vínculo.'
+        : 'La fuente es obligatoria: la titularidad se valida por fuente y por padrón o partida.';
 
   const etiquetaPrincipal = paso === 'buscar' ? 'Buscar' : paso === 'vincular' ? 'Vincular' : 'Crear y vincular';
 

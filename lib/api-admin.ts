@@ -213,6 +213,8 @@ export interface RelevamientoResumen {
   tipo: string;
   nombre: string | null;
   direccion: string | null;
+  /** Otros domicilios del caso (§8.4). Opcional: un backend anterior a la 0018 no lo manda. */
+  direcciones_adicionales?: string[];
   distrito: string | null;
   vecinal: string | null;
   zona_inmobiliaria: string | null;
@@ -253,6 +255,89 @@ export async function fetchRelevamientos(params: ListadoParams = {}): Promise<Li
   if (params.q) query.set('q', params.q);
   const qs = query.toString();
   return apiAdmin<ListadoResponse>(`/admin/relevamientos${qs ? `?${qs}` : ''}`);
+}
+
+// ─── Exportación del listado (§8.1a) ────────────────────
+export type FormatoExport = 'xlsx' | 'csv';
+
+/**
+ * Descarga la planilla del listado. Lleva el JWT, así que no sirve un `<a href>`: se pide con `fetch`,
+ * se arma un Blob y se descarga con un link temporal. `nros` acota a esos casos (máximo 500, §8.1);
+ * sin `nros` trae todos, bajas incluidas (la columna Estado las distingue).
+ *
+ * Sin datos restringidos: ni titulares, ni contactos, ni montos de deuda (decisión del 20/10/2026).
+ */
+export async function descargarExport(formato: FormatoExport, nros?: readonly number[]): Promise<void> {
+  const query = new URLSearchParams({ formato });
+  if (nros && nros.length > 0) query.set('nros', nros.join(','));
+  const token = getToken();
+  const respuesta = await fetch(`${API_URL}/admin/relevamientos/export?${query}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (respuesta.status === 401) {
+    if (debeLimpiarSesion(token, getToken())) clearSession();
+    throw new SesionVencida();
+  }
+  if (!respuesta.ok) throw await errorDeRespuesta(respuesta);
+
+  const blob = await respuesta.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nombreArchivoExport(respuesta.headers.get('Content-Disposition'), formato);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Se libera después del clic: algunos navegadores todavía están leyendo el Blob en ese momento.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** El nombre que manda el backend (`relevamientos-AAAA-MM-DD.xlsx`) o uno armado con la fecha de hoy. */
+export function nombreArchivoExport(contentDisposition: string | null, formato: FormatoExport, hoy = new Date()): string {
+  const nombre = /filename="?([^";]+)"?/i.exec(contentDisposition ?? '')?.[1]?.trim();
+  if (nombre && /^[\w.-]+$/.test(nombre)) return nombre;
+  const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  return `relevamientos-${fecha}.${formato}`;
+}
+
+// ─── Estadísticas internas (§8.1c) ──────────────────────
+export interface ConteoEstadistica {
+  /** Valor del eje (`carie`, `CENTRO`, `carga`…); una clave nula llega como "sin dato". */
+  clave: string;
+  cantidad: number;
+}
+
+export interface EstadisticasInternas {
+  generado_en: string;
+  totales: {
+    vigentes: number;
+    confirmadas: number;
+    bajas: number;
+    patrimoniales: number;
+    pin_verificado: number;
+    sin_coordenada: number;
+    con_pendientes: number;
+    con_expediente: number;
+    con_fotos: number;
+    titularidad_a_revisar: number;
+    altas_ultimos_30_dias: number;
+    aportes_sin_revisar: number;
+  };
+  por_tipo: ConteoEstadistica[];
+  por_estado: ConteoEstadistica[];
+  por_distrito: ConteoEstadistica[];
+  por_vecinal: ConteoEstadistica[];
+  por_zona_inmobiliaria: ConteoEstadistica[];
+  por_proteccion_patrimonial: ConteoEstadistica[];
+  pendientes_por_campo: ConteoEstadistica[];
+  bajas_por_motivo: ConteoEstadistica[];
+  expedientes_por_categoria: ConteoEstadistica[];
+  aportes_por_estado: ConteoEstadistica[];
+}
+
+/** Cualquier rol. Solo conteos, sin datos personales; a diferencia del mapa público, mira todos los estados. */
+export function fetchEstadisticas(): Promise<EstadisticasInternas> {
+  return apiAdmin<EstadisticasInternas>('/admin/estadisticas');
 }
 
 /**
@@ -336,6 +421,9 @@ export interface Titular {
   porcentaje_valido: boolean;
   rol: string;
   fuente: string;
+  /** Padrón y partida de la carie a los que corresponde el vínculo: el 100% se valida por cada uno, como las deudas. `null` = sin asignar. */
+  padron: string | null;
+  partida: string | null;
 }
 
 export interface Contacto {
@@ -364,6 +452,14 @@ export interface DatoPendiente {
   nota: string | null;
 }
 
+/** Los expedientes migrados son del Concejo; los de construcción/documentación son edilicios (§8.13). */
+export type CategoriaExpediente = 'concejo' | 'edilicio';
+
+export const CATEGORIAS_EXPEDIENTE: { valor: CategoriaExpediente; label: string }[] = [
+  { valor: 'concejo', label: 'Concejo' },
+  { valor: 'edilicio', label: 'Edilicio' },
+];
+
 export interface Proyecto {
   id: number;
   numero_expediente: string | null;
@@ -373,6 +469,8 @@ export interface Proyecto {
   fecha_presentacion: string | null;
   /** Link al expediente en el SIEM (`http`/`https`); `null` si no se cargó. Solo del panel (§8.13). */
   enlace_siem: string | null;
+  /** Opcional: un backend anterior a la 0018 no lo manda (y entonces todos son del Concejo). */
+  categoria?: CategoriaExpediente;
 }
 
 /** Forma completa de `GET /admin/proyectos` (§8.13): trae además la nota y todas las caries que cubre. */
@@ -382,12 +480,17 @@ export interface ProyectoCatalogo extends Proyecto {
   actualizado_en: string;
 }
 
+/** Un grupo por fuente, padrón y partida (§8.14): el 100% nunca mezcla fuentes ni inmuebles. */
 export interface TitularidadCalidad {
   fuente: string;
+  padron: string | null;
+  partida: string | null;
   cantidad_titulares: number;
-  suma_porcentaje: string;
+  suma_porcentaje: string | null;
   suma_valida: boolean;
   porcentajes_validos: boolean;
+  /** Vínculos sin padrón ni partida en una carie que tiene varios: hay que asignarlos. */
+  requiere_asignacion: boolean;
 }
 
 export interface FichaCompleta {
@@ -396,6 +499,8 @@ export interface FichaCompleta {
   tipo: string;
   nombre: string | null;
   direccion: string | null;
+  /** Otros domicilios del caso, además de `direccion` (§8.4). */
+  direcciones_adicionales: string[];
   descripcion: string | null;
   distrito: string | null;
   vecinal: string | null;
@@ -448,6 +553,7 @@ export function fichaAResumen(f: FichaCompleta): RelevamientoResumen {
     tipo: f.tipo,
     nombre: f.nombre,
     direccion: f.direccion,
+    direcciones_adicionales: f.direcciones_adicionales,
     distrito: f.distrito,
     vecinal: f.vecinal,
     zona_inmobiliaria: f.zona_inmobiliaria,
@@ -468,6 +574,8 @@ export interface CrearRelevamientoDto {
   lng: number;
   nombre?: string;
   direccion?: string;
+  /** Hasta 20, de hasta 300 caracteres cada uno. */
+  direcciones_adicionales?: string[];
   descripcion?: string;
   manzana?: string;
 }
@@ -483,6 +591,8 @@ export function crearRelevamiento(dto: CrearRelevamientoDto): Promise<FichaCompl
 export interface EditarRelevamientoDto {
   nombre?: string | null;
   direccion?: string | null;
+  /** Lista completa: reemplaza la anterior (`[]` las borra). */
+  direcciones_adicionales?: string[];
   descripcion?: string | null;
   manzana?: string | null;
   patrimonio?: boolean;
@@ -557,9 +667,13 @@ export function refrescarAgregados(): void {
 }
 
 // ─── Proyectos de ordenanza / "expedientes" (§8.13) ─────
-/** Cualquier rol. Un proyecto puede cubrir varias caries: `relevamientos` trae sus IDs. */
+/** Cualquier rol. Un proyecto puede cubrir varias caries: `relevamientos` trae sus IDs. Trae las dos categorías. */
 export function fetchProyectos(): Promise<ProyectoCatalogo[]> {
   return apiAdmin<ProyectoCatalogo[]>('/admin/proyectos');
+}
+
+export function categoriaExpedienteLabel(categoria: string | null | undefined): string {
+  return labelDe(CATEGORIAS_EXPEDIENTE, categoria ?? 'concejo');
 }
 
 export interface CrearEditarProyectoDto {
@@ -571,6 +685,8 @@ export interface CrearEditarProyectoDto {
   nota?: string;
   /** URL `http`/`https` de hasta 500 caracteres; `null` la borra. Otro esquema → 400. */
   enlace_siem?: string | null;
+  /** Default `concejo` en el alta; `null` → 400. */
+  categoria?: CategoriaExpediente;
 }
 
 /** Rol admin o tecnico. `numero_expediente` repetido → 409 (ErrorApi). */
@@ -620,19 +736,28 @@ export interface DatosPersonaNueva {
   estado_supervivencia?: EstadoSupervivencia;
 }
 
-/** Exactamente uno de `titular_id` / `titular`. `fuente` es obligatoria; `rol` default `titular`. */
+/**
+ * Exactamente uno de `titular_id` / `titular`. `fuente` es obligatoria; `rol` default `titular`.
+ * `padron` / `partida`: un código de ESTA carie (otro → 400). Ausente, si la carie tiene uno solo se
+ * asigna ese; `null` lo deja sin asignar.
+ */
 export interface VincularTitularDto {
   titular_id?: number;
   titular?: DatosPersonaNueva;
   porcentaje?: number;
   rol?: RolTitular;
   fuente: FuenteTitular;
+  padron?: string | null;
+  partida?: string | null;
 }
 
+/** Al editar no hay asignación automática: `null` quita el padrón o la partida. */
 export interface EditarVinculoDto {
   porcentaje?: number;
   rol?: RolTitular;
   fuente?: FuenteTitular;
+  padron?: string | null;
+  partida?: string | null;
 }
 
 export interface EditarPersonaDto {
@@ -670,7 +795,7 @@ export function buscarTitulares(q: string): Promise<PersonaTitular[]> {
   return apiAdmin<PersonaTitular[]>(`/admin/titulares?q=${encodeURIComponent(q)}`);
 }
 
-/** 409 con `titularId` = la persona nueva ya existe; 409 sin `titularId` = ya vinculado con ese rol y fuente. */
+/** 409 con `titularId` = la persona nueva ya existe; 409 sin `titularId` = ya vinculado con ese rol, fuente, padrón y partida. */
 export function vincularTitular(relevamientoId: number, dto: VincularTitularDto): Promise<FichaCompleta> {
   return apiAdmin<FichaCompleta>(`/admin/relevamientos/${relevamientoId}/titulares`, { method: 'POST', body: JSON.stringify(dto) });
 }
@@ -703,7 +828,8 @@ export function borrarContacto(relevamientoId: number, contactoId: number): Prom
 }
 
 // ─── Denuncias (§8.9-8.11) ───────────────────────────────
-export type EstadoDenuncia = 'pendiente' | 'en_curso' | 'resuelta';
+// En la interfaz se llaman "aportes" (pedido del equipo, 14/10/2026); la API y el código siguen diciendo denuncias.
+export type EstadoDenuncia = 'pendiente' | 'en_curso' | 'resuelta' | 'desestimada';
 export type TipoDenuncia = 'baldio' | 'casa_abandonada' | 'ambiental';
 export type OrigenDenuncia = 'web' | 'linea_0800';
 
@@ -755,10 +881,15 @@ export async function fetchDenuncias(params: DenunciasParams = {}): Promise<Denu
   return apiAdmin<DenunciasResponse>(`/admin/denuncias${qs ? `?${qs}` : ''}`);
 }
 
-export const ESTADOS_DENUNCIA: { valor: EstadoDenuncia; label: string }[] = [
-  { valor: 'pendiente', label: 'Pendiente' },
-  { valor: 'en_curso', label: 'En curso' },
-  { valor: 'resuelta', label: 'Resuelta' },
+/**
+ * Los labels van en masculino porque en la interfaz es "el aporte". `ayuda` es lo que significa cada estado
+ * (el equipo pidió que la lógica quede explicada en la pantalla).
+ */
+export const ESTADOS_DENUNCIA: { valor: EstadoDenuncia; label: string; ayuda: string }[] = [
+  { valor: 'pendiente', label: 'Pendiente', ayuda: 'llegó y nadie lo revisó todavía' },
+  { valor: 'en_curso', label: 'En curso', ayuda: 'el equipo lo está verificando' },
+  { valor: 'resuelta', label: 'Resuelto', ayuda: 'ya se revisó y se cargó o asoció lo que correspondía' },
+  { valor: 'desestimada', label: 'Desestimado', ayuda: 'no corresponde o el contenido es indebido' },
 ];
 
 export function estadoDenunciaLabel(estado: string): string {
