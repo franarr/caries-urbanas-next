@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FichaCompleta } from './api-admin';
-import { detectarCambiosRelevamiento, territorioInicial, type RelevamientoFormValues, validarChip } from './relevamiento-form';
+import { detectarCambiosRelevamiento, territorioInicial, type RelevamientoFormValues, validarChip, validarDirecciones } from './relevamiento-form';
 
 describe('validarChip', () => {
   it('draft vacío o solo espacios: no hay nada que agregar', () => {
@@ -43,6 +43,7 @@ function valoresFixture(overrides: Partial<RelevamientoFormValues> = {}): Releva
   return {
     nombre: 'Ex frigorífico',
     direccion: 'San Martín 1234',
+    direccionesAdicionales: [],
     descripcion: 'Predio sin uso desde 2011.',
     manzana: '0123',
     patrimonio: false,
@@ -68,6 +69,7 @@ function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
     tipo: 'carie',
     nombre: 'Ex frigorífico',
     direccion: 'San Martín 1234',
+    direcciones_adicionales: [],
     descripcion: 'Predio sin uso desde 2011.',
     distrito: 'CENTRO',
     vecinal: 'Barrio Sur',
@@ -249,5 +251,30 @@ describe('territorioInicial', () => {
     expect(territorioInicial(fichaFixture({ distrito_id: null, vecinal_id: null, zona_inmobiliaria_id: null, rou_codigo: null })))
       .toEqual({ distritoId: '', vecinalId: '', zonaId: '', rou: '' });
     expect(territorioInicial(undefined)).toEqual({ distritoId: '', vecinalId: '', zonaId: '', rou: '' });
+  });
+});
+
+describe('otros domicilios (§8.4)', () => {
+  it('limpia vacíos y repetidos, y manda la lista completa si cambió', () => {
+    const ficha = fichaFixture({ direcciones_adicionales: ['Belgrano 10'] });
+    const campos = detectarCambiosRelevamiento('edit', ficha, valoresFixture({ direccionesAdicionales: [' Belgrano 10 ', '', 'Mitre 5', 'mitre 5'] }));
+    expect(campos.direcciones_adicionales).toEqual(['Belgrano 10', 'Mitre 5']);
+  });
+
+  it('sin cambios no se manda; vaciarlos manda []', () => {
+    const ficha = fichaFixture({ direcciones_adicionales: ['Belgrano 10'] });
+    expect(detectarCambiosRelevamiento('edit', ficha, valoresFixture({ direccionesAdicionales: ['Belgrano 10', ' '] }))).toEqual({});
+    expect(detectarCambiosRelevamiento('edit', ficha, valoresFixture({ direccionesAdicionales: [] })).direcciones_adicionales).toEqual([]);
+  });
+
+  it('en el alta solo viajan si hay alguno', () => {
+    expect(detectarCambiosRelevamiento('add', undefined, valoresFixture({ direccionesAdicionales: [''] }))).not.toHaveProperty('direcciones_adicionales');
+    expect(detectarCambiosRelevamiento('add', undefined, valoresFixture({ direccionesAdicionales: ['Mitre 5'] })).direcciones_adicionales).toEqual(['Mitre 5']);
+  });
+
+  it('validarDirecciones avisa más de 20 o uno demasiado largo', () => {
+    expect(validarDirecciones(['a'])).toBeNull();
+    expect(validarDirecciones(Array.from({ length: 21 }, (_, i) => `Calle ${i}`))).not.toBeNull();
+    expect(validarDirecciones(['x'.repeat(301)])).not.toBeNull();
   });
 });

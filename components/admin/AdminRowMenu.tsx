@@ -8,8 +8,16 @@ export interface AdminRowMenuItem {
   danger?: boolean;
 }
 
+/** Botón propio en lugar del "⋯" (ej. "Exportar" en la barra del listado). */
+export interface AdminRowMenuBoton {
+  texto: string;
+  className: string;
+  disabled?: boolean;
+  title?: string;
+}
+
 /** Menú "⋯" de una fila de tabla o lista. Se cierra al hacer clic afuera. */
-export function AdminRowMenu({ items }: { items: AdminRowMenuItem[] }) {
+export function AdminRowMenu({ items, boton }: { items: AdminRowMenuItem[]; boton?: AdminRowMenuBoton }) {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -24,9 +32,23 @@ export function AdminRowMenu({ items }: { items: AdminRowMenuItem[] }) {
 
   return (
     <div className="row-menu" ref={ref}>
-      <button type="button" className="row-menu-btn" aria-label="Más acciones" onClick={() => setAbierto((v) => !v)}>
-        ⋯
-      </button>
+      {boton ? (
+        <button
+          type="button"
+          className={boton.className}
+          disabled={boton.disabled}
+          title={boton.title}
+          aria-haspopup="menu"
+          aria-expanded={abierto}
+          onClick={() => setAbierto((v) => !v)}
+        >
+          {boton.texto}
+        </button>
+      ) : (
+        <button type="button" className="row-menu-btn" aria-label="Más acciones" onClick={() => setAbierto((v) => !v)}>
+          ⋯
+        </button>
+      )}
       {abierto && (
         <div className="row-menu-panel" role="menu">
           {items.map((item) => (

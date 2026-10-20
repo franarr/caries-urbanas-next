@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { TOKENS } from '@/lib/admin-tokens';
 import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { agregarCapaParcelas } from '@/lib/parcelas';
 import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -79,8 +80,9 @@ export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé cl
     if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
 
     map.on('load', () => {
-      if (!FUENTE_SATELITE) return;
-      agregarCapaSatelite(map, FUENTE_SATELITE);
+      if (FUENTE_SATELITE) agregarCapaSatelite(map, FUENTE_SATELITE);
+      // Referencia para poner el pin en la propiedad correcta (encima de la foto, si la hay)
+      agregarCapaParcelas(map);
       mostrarSatelite(map, sateliteRef.current);
     });
 

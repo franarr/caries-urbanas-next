@@ -19,6 +19,26 @@ export function resultadoBusquedaHtml(r: { id: unknown; nro: unknown; texto: unk
                 </div>`;
 }
 
+/** Separador entre los relevamientos y las direcciones de la ciudad en el buscador. */
+export function encabezadoLugaresHtml(): string {
+  return `
+                <div class="search-results-encabezado">Direcciones</div>`;
+}
+
+/**
+ * Una dirección cualquiera de la ciudad (Mapbox), para ver qué hay alrededor. El índice apunta a la lista
+ * en memoria: la coordenada no viaja en el HTML.
+ */
+export function resultadoLugarHtml(r: { indice: number; texto: unknown; detalle: unknown }): string {
+  return `
+                <div class="search-result-item search-result-lugar" data-lugar="${escapeHtml(r.indice)}">
+                    <div>
+                        <div>${escapeHtml(r.texto || 'Dirección')}</div>
+                        <div class="result-district">${escapeHtml(r.detalle)}</div>
+                    </div>
+                </div>`;
+}
+
 /** Casilla del filtro de distrito. El nombre va escapado tanto en el atributo `value` como en el texto. */
 export function casillaDistritoHtml(nombre: unknown): string {
   return `

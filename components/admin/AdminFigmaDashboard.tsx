@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel } from '@/lib/api-admin';
+import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel, type FormatoExport } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
 import { AdminFiltroChips } from './AdminFiltroChips';
 import { AdminFiltroCombo } from './AdminFiltroCombo';
 import { AdminFiltrosSheet } from './AdminFiltrosSheet';
+import { AdminRowMenu } from './AdminRowMenu';
+import { AdminSeleccionCasos } from './AdminSeleccionCasos';
 import { contarFiltrosActivos, filtrarListado, sinBajas, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { PASO_LISTA, cantidadVigente, hayMas, llegoAlFinal, siguienteCantidad } from '@/lib/lista-continua';
@@ -21,8 +23,11 @@ interface AdminFigmaDashboardProps {
   /** Aplica un parche; si cambia un filtro, la página vuelve a 1. */
   onFiltros: (parche: Partial<FiltrosListado>) => void;
   onSelectCase: (id: number) => void;
-  /** Ausente cuando el rol no puede escribir: no se muestra el botón de alta. */
-  onAddCase?: () => void;
+  /** Ausente cuando el rol no puede escribir: no se muestra el botón de alta. Con coordenada, viene del mapa. */
+  onAddCase?: (geo?: { lat: number; lng: number }) => void;
+  /** Exporta lo que se está viendo (§8.1a). Cualquier rol: la planilla no lleva datos restringidos. */
+  onExportar: (formato: FormatoExport, visibles: RelevamientoResumen[]) => void;
+  exportando: boolean;
 }
 
 const DISTRITOS_FALLBACK = ['CENTRO', 'ESTE', 'LA COSTA', 'NORESTE', 'NOROESTE', 'NORTE', 'OESTE', 'SUROESTE'];
@@ -40,6 +45,8 @@ export function AdminFigmaDashboard({
   onFiltros,
   onSelectCase,
   onAddCase,
+  onExportar,
+  exportando,
 }: AdminFigmaDashboardProps) {
   const {
     search,
@@ -51,6 +58,7 @@ export function AdminFigmaDashboard({
     rou: selectedRou,
     soloPendientes,
     soloBajas,
+    seleccion,
     pagina: currentPage,
   } = filtros;
   const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
@@ -98,7 +106,7 @@ export function AdminFigmaDashboard({
   const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   // Mobile: lista continua. La cantidad cargada se guarda con la clave de los filtros, así vuelve al primer paso si cambian.
-  const claveFiltros = JSON.stringify([search, selectedDistrito, selectedTipo, selectedPatrimonio, selectedVecinal, selectedZona, selectedRou, soloPendientes, soloBajas]);
+  const claveFiltros = JSON.stringify([search, selectedDistrito, selectedTipo, selectedPatrimonio, selectedVecinal, selectedZona, selectedRou, soloPendientes, soloBajas, seleccion]);
   const [cargadas, setCargadas] = useState({ clave: '', cantidad: PASO_LISTA });
   const mostradas = cantidadVigente(cargadas, claveFiltros);
   const tarjetas = filtered.slice(0, mostradas);
@@ -213,10 +221,11 @@ export function AdminFigmaDashboard({
           <AdminFigmaMap
             items={filtered}
             onSelectCase={onSelectCase}
+            onAgregarAqui={onAddCase}
           />
           {/* Mobile: botón flotante para agregar, sobre la cajonera cerrada y oculto al abrirla. En desktop el alta está en la barra. */}
           {onAddCase && (
-            <button type="button" className="fab-add-btn" onClick={onAddCase} aria-label="Agregar relevamiento">
+            <button type="button" className="fab-add-btn" onClick={() => onAddCase()} aria-label="Agregar relevamiento">
               <span className="fab-icon">+</span>
             </button>
           )}
@@ -253,8 +262,20 @@ export function AdminFigmaDashboard({
               Filtros
               {filtrosActivos > 0 && <span className="filtros-badge" aria-label={`${filtrosActivos} activos`}>{filtrosActivos}</span>}
             </button>
+            <AdminRowMenu
+              boton={{
+                texto: exportando ? 'Exportando…' : 'Exportar',
+                className: 'btn-outline btn-exportar',
+                disabled: exportando || filtered.length === 0,
+                title: `Descargar los ${filtered.length} casos que se ven, sin titulares ni datos restringidos`,
+              }}
+              items={[
+                { label: 'Excel (.xlsx)', onClick: () => onExportar('xlsx', filtered) },
+                { label: 'CSV (.csv)', onClick: () => onExportar('csv', filtered) },
+              ]}
+            />
             {onAddCase && (
-              <button type="button" className="btn-main btn-agregar" onClick={onAddCase}>
+              <button type="button" className="btn-main btn-agregar" onClick={() => onAddCase()}>
                 Agregar relevamiento
               </button>
             )}
@@ -267,6 +288,7 @@ export function AdminFigmaDashboard({
             </div>
 
             <div className="filters-select-group">
+              <AdminSeleccionCasos id="filtro-seleccion" compacto valor={seleccion} onChange={(v) => onFiltros({ seleccion: v })} />
               <div className="district-select-wrap">
                 <AdminFiltroCombo
                   etiqueta="Distrito"

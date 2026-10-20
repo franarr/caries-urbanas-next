@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { formatearFechaDate, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
+import {
+  CATEGORIAS_EXPEDIENTE,
+  categoriaExpedienteLabel,
+  formatearFechaDate,
+  mensajeDeError,
+  type CrearEditarProyectoDto,
+  type Proyecto,
+  type ProyectoCatalogo,
+} from '@/lib/api-admin';
 import { enlaceSiemSeguro } from '@/lib/proyecto-form';
 import { AdminProyectoModal } from './AdminProyectoModal';
 import { AdminRowMenu } from './AdminRowMenu';
@@ -41,6 +49,9 @@ export function AdminExpedientesPanel({
   const [modal, setModal] = useState<ModalState>({ tipo: 'ninguno' });
   const [error, setError] = useState<unknown>(null);
 
+  // Concejo primero y después edilicios; dentro de cada uno, el orden en que llegan.
+  const orden = (p: Proyecto) => CATEGORIAS_EXPEDIENTE.findIndex((c) => c.valor === (p.categoria ?? 'concejo'));
+  const ordenados = [...proyectos].sort((a, b) => orden(a) - orden(b));
   const idsVinculados = new Set(proyectos.map((p) => p.id));
   const disponibles = (catalogo ?? []).filter((p) => !idsVinculados.has(p.id));
 
@@ -81,7 +92,7 @@ export function AdminExpedientesPanel({
   return (
     <div className="case-card">
       <div className="seccion-head">
-        <span className="seccion-titulo">Proyectos y expedientes</span>
+        <span className="seccion-titulo">Expedientes del Concejo y edilicios</span>
         {puedeEscribir && (
           <div className="panel-actions">
             <button type="button" className="btn-outline" onClick={() => { setError(null); setModal({ tipo: 'vincular' }); }}>
@@ -100,6 +111,7 @@ export function AdminExpedientesPanel({
         <table className="admin-table exp-table">
           <thead>
             <tr>
+              <th>Tipo</th>
               <th>Expediente</th>
               <th>Proyecto</th>
               <th>Radicación</th>
@@ -109,8 +121,9 @@ export function AdminExpedientesPanel({
             </tr>
           </thead>
           <tbody>
-            {proyectos.map((p) => (
+            {ordenados.map((p) => (
               <tr key={p.id}>
+                <td data-label="Tipo"><span className="pill">{categoriaExpedienteLabel(p.categoria)}</span></td>
                 <td data-label="Expediente">
                   {(() => {
                     const enlace = enlaceSiemSeguro(p.enlace_siem);

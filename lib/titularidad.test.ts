@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Titular } from './api-admin';
 import {
-  agruparPorFuente,
+  agruparTitularidad,
+  calidadDelGrupo,
+  etiquetaUnidad,
+  requiereAsignacion,
+  unidadInicial,
   calidadDeGrupo,
   debeRevisar,
   descripcionDocumento,
@@ -31,13 +35,15 @@ function titular(overrides: Partial<Titular> = {}): Titular {
     porcentaje_valido: true,
     rol: 'titular',
     fuente: 'provincial_scit',
+    padron: null,
+    partida: null,
     ...overrides,
   };
 }
 
-describe('agruparPorFuente', () => {
+describe('agruparTitularidad', () => {
   it('ordena los grupos por precedencia: provincial, municipal, propio, vecinal, otra', () => {
-    const grupos = agruparPorFuente([
+    const grupos = agruparTitularidad([
       titular({ vinculo_id: 1, fuente: 'otro' }),
       titular({ vinculo_id: 2, fuente: 'vecino' }),
       titular({ vinculo_id: 3, fuente: 'relevamiento_propio' }),
@@ -48,13 +54,13 @@ describe('agruparPorFuente', () => {
   });
 
   it('solo devuelve los grupos que tienen titulares', () => {
-    const grupos = agruparPorFuente([titular({ fuente: 'municipal' })]);
+    const grupos = agruparTitularidad([titular({ fuente: 'municipal' })]);
     expect(grupos).toHaveLength(1);
     expect(grupos[0].fuente).toBe('municipal');
   });
 
   it('junta en el mismo grupo a los titulares de una misma fuente, sin mezclar fuentes', () => {
-    const grupos = agruparPorFuente([
+    const grupos = agruparTitularidad([
       titular({ vinculo_id: 1, fuente: 'municipal' }),
       titular({ vinculo_id: 2, fuente: 'provincial_scit' }),
       titular({ vinculo_id: 3, fuente: 'municipal' }),
@@ -64,12 +70,12 @@ describe('agruparPorFuente', () => {
   });
 
   it('una fuente desconocida va al final', () => {
-    const grupos = agruparPorFuente([titular({ fuente: 'archivo_nuevo' }), titular({ fuente: 'otro' })]);
+    const grupos = agruparTitularidad([titular({ fuente: 'archivo_nuevo' }), titular({ fuente: 'otro' })]);
     expect(grupos.map((g) => g.fuente)).toEqual(['otro', 'archivo_nuevo']);
   });
 
   it('sin titulares no hay grupos', () => {
-    expect(agruparPorFuente([])).toEqual([]);
+    expect(agruparTitularidad([])).toEqual([]);
   });
 });
 
@@ -281,5 +287,69 @@ describe('vínculo sin porcentaje', () => {
 
   it('vaciar un porcentaje que ya estaba cargado sigue siendo un error', () => {
     expect(diffVinculo({ ...base, porcentaje: '50.0000' }, { porcentaje: '', rol: 'titular', fuente: 'municipal' }).error).not.toBeNull();
+  });
+});
+
+describe('titularidad por padrón y partida', () => {
+  it('separa los grupos de una misma fuente por padrón y deja el "sin asignar" al final', () => {
+    const grupos = agruparTitularidad([
+      titular({ vinculo_id: 1, padron: null }),
+      titular({ vinculo_id: 2, padron: '20' }),
+      titular({ vinculo_id: 3, padron: '3' }),
+      titular({ vinculo_id: 4, padron: '20' }),
+    ]);
+    expect(grupos.map((g) => g.padron)).toEqual(['3', '20', null]);
+    expect(grupos[1].titulares.map((t) => t.vinculo_id)).toEqual([2, 4]);
+  });
+
+  it('la fuente sigue mandando sobre el padrón', () => {
+    const grupos = agruparTitularidad([
+      titular({ vinculo_id: 1, fuente: 'municipal', padron: '1' }),
+      titular({ vinculo_id: 2, fuente: 'provincial_scit', padron: '9' }),
+    ]);
+    expect(grupos.map((g) => g.fuente)).toEqual(['provincial_scit', 'municipal']);
+  });
+
+  it('etiquetaUnidad nombra solo lo asignado', () => {
+    expect(etiquetaUnidad({ padron: '123', partida: null })).toBe('Padrón 123');
+    expect(etiquetaUnidad({ padron: '123', partida: '10-11' })).toBe('Padrón 123 · Partida 10-11');
+    expect(etiquetaUnidad({ padron: null, partida: null })).toBe('Sin padrón ni partida asignados');
+  });
+
+  it('encuentra el diagnóstico del backend que corresponde al grupo', () => {
+    const [g] = agruparTitularidad([titular({ padron: '7' })]);
+    const base = { cantidad_titulares: 1, suma_porcentaje: '50.0000', suma_valida: false, porcentajes_validos: true, requiere_asignacion: false };
+    const calidad = [
+      { ...base, fuente: 'provincial_scit', padron: null, partida: null },
+      { ...base, fuente: 'provincial_scit', padron: '7', partida: null, suma_porcentaje: '100.0000' },
+    ];
+    expect(calidadDelGrupo(calidad, g)?.suma_porcentaje).toBe('100.0000');
+  });
+
+  it('pide asignar solo si la carie tiene más de un padrón o partida', () => {
+    expect(requiereAsignacion({ padron: null, partida: null }, { padrones: 2, partidas: 1 })).toBe(true);
+    expect(requiereAsignacion({ padron: null, partida: null }, { padrones: 1, partidas: 1 })).toBe(false);
+    expect(requiereAsignacion({ padron: '1', partida: null }, { padrones: 2, partidas: 2 })).toBe(false);
+    expect(debeRevisar({ suma_valida: true, porcentajes_validos: true, requiere_asignacion: true })).toBe(true);
+  });
+
+  it('como el backend, un único titular sin porcentaje cuenta como 100%', () => {
+    const c = calidadDeGrupo('municipal', [titular({ porcentaje: null })]);
+    expect(c.suma_valida).toBe(true);
+  });
+
+  it('diffVinculo manda el padrón elegido y null al quitarlo', () => {
+    const base = { porcentaje: '50.0000', rol: 'titular', fuente: 'municipal', padron: '1', partida: null };
+    const form = { porcentaje: '50', rol: 'titular' as const, fuente: 'municipal' as const };
+    expect(diffVinculo(base, { ...form, padron: '2', partida: '' }).dto).toEqual({ padron: '2' });
+    expect(diffVinculo(base, { ...form, padron: '' }).dto).toEqual({ padron: null });
+    // Sin selector (la carie no tiene padrones) no se toca.
+    expect(diffVinculo(base, form).dto).toEqual({});
+  });
+
+  it('unidadInicial elige el único código y ninguno si hay varios', () => {
+    expect(unidadInicial(['5'])).toBe('5');
+    expect(unidadInicial(['5', '6'])).toBe('');
+    expect(unidadInicial([])).toBe('');
   });
 });

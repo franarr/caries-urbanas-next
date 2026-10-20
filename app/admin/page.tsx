@@ -10,6 +10,7 @@ import {
   crearContacto,
   crearProyecto,
   crearRelevamiento,
+  descargarExport,
   desvincularProyecto,
   editarContacto,
   editarPersona,
@@ -36,6 +37,7 @@ import {
   type EditarPersonaDto,
   type EditarVinculoDto,
   type FichaCompleta,
+  type FormatoExport,
   type MarcarDatoPendienteDto,
   type ProyectoCatalogo,
   type RelevamientoResumen,
@@ -43,16 +45,18 @@ import {
   useUsuarioSesion,
 } from '@/lib/api-admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminFooter } from '@/components/admin/AdminFooter';
 import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
 import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
 import { AdminCrudModal, type CampoFoco, type CrudResultado } from '@/components/admin/AdminCrudModal';
 import { AdminEstadoModal } from '@/components/admin/AdminEstadoModal';
 import { keyFicha, parseCasoParam, parseTabParam, urlAdmin, type TabFicha } from '@/lib/admin-nav';
-import { FILTROS_INICIALES, aplicarFiltros, resumenListado, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
+import { FILTROS_INICIALES, aplicarFiltros, nrosParaExport, resumenListado, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 
 type Modal =
   | { tipo: 'ninguno' }
-  | { tipo: 'alta' }
+  /** `geo`: el punto elegido en el mapa grande ("Agregar relevamiento acá"). */
+  | { tipo: 'alta'; geo?: { lat: number; lng: number } }
   | { tipo: 'editar'; ficha: FichaCompleta; foco?: CampoFoco }
   | { tipo: 'estado'; ficha: FichaCompleta };
 
@@ -198,6 +202,22 @@ function AdminPanel() {
     onError: alError,
   });
 
+  // La planilla sale de lo que se ve: los números del listado filtrado (§8.1a).
+  const mutExportar = useMutation({
+    mutationFn: async ({ formato, visibles }: { formato: FormatoExport; visibles: RelevamientoResumen[] }) => {
+      const nros = nrosParaExport(visibles);
+      await descargarExport(formato, nros ?? undefined);
+      return { completo: nros == null, cantidad: visibles.length };
+    },
+    onSuccess: ({ completo, cantidad }) =>
+      setToast({
+        texto: completo
+          ? 'Se exportaron todos los relevamientos: la selección supera los 500 casos.'
+          : `Planilla descargada: ${cantidad} ${cantidad === 1 ? 'caso' : 'casos'}.`,
+      }),
+    onError: alError,
+  });
+
   const mutDatoPendiente = useMutation({
     mutationFn: ({ id, campo, dto }: { id: number; campo: CampoPendiente; dto: MarcarDatoPendienteDto }) =>
       marcarDatoPendiente(id, campo, dto),
@@ -271,6 +291,7 @@ function AdminPanel() {
                         numero_resolucion: proyecto.numero_resolucion,
                         fecha_presentacion: proyecto.fecha_presentacion,
                         enlace_siem: proyecto.enlace_siem,
+                        categoria: proyecto.categoria,
                       },
                 ),
               }
@@ -446,7 +467,9 @@ function AdminPanel() {
               filtros={filtros}
               onFiltros={handleFiltros}
               onSelectCase={handleSelectCase}
-              onAddCase={escribe ? () => { setModalError(null); setModal({ tipo: 'alta' }); } : undefined}
+              onAddCase={escribe ? (geo) => { setModalError(null); setModal({ tipo: 'alta', geo }); } : undefined}
+              onExportar={(formato, visibles) => mutExportar.mutate({ formato, visibles })}
+              exportando={mutExportar.isPending}
             />
           </div>
         )}
@@ -490,16 +513,14 @@ function AdminPanel() {
         )}
       </main>
 
-      {/* Pie Institucional */}
-      <footer className="admin-footer">
-        <span>Observatorio Data #Encuentro · Conocimiento para transformar la ciudad</span>
-      </footer>
+      <AdminFooter />
 
       {(modal.tipo === 'alta' || modal.tipo === 'editar') && (
         <AdminCrudModal
           key={modal.tipo === 'editar' ? `edit-${modal.ficha.id}` : 'add'}
           mode={modal.tipo === 'alta' ? 'add' : 'edit'}
           initialData={modal.tipo === 'editar' ? modal.ficha : undefined}
+          geoInicial={modal.tipo === 'alta' ? modal.geo : undefined}
           focoInicial={modal.tipo === 'editar' ? modal.foco : undefined}
           catalogos={catalogos}
           guardando={mutCrear.isPending || mutEditar.isPending}

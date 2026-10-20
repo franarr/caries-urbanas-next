@@ -20,39 +20,84 @@ import {
 const ESCALA = 10000;
 const redondear = (n: number) => Math.round(n * ESCALA) / ESCALA;
 
-export interface GrupoFuente {
+/** Padrón y partida a los que corresponde un grupo de vínculos; `null` = sin asignar. */
+export interface UnidadVinculo {
+  padron: string | null;
+  partida: string | null;
+}
+
+export interface GrupoTitularidad extends UnidadVinculo {
   fuente: string;
   titulares: Titular[];
 }
 
+/** Clave de orden: los grupos asignados primero (por padrón y partida), el "sin asignar" al final. */
+const SIN_ASIGNAR = '￿';
+const claveUnidad = (g: UnidadVinculo) =>
+  g.padron == null && g.partida == null ? SIN_ASIGNAR : `${g.padron ?? SIN_ASIGNAR}|${g.partida ?? SIN_ASIGNAR}`;
+
 /**
- * Agrupa por fuente en el orden de `FUENTES` (provincial primero). Solo
- * devuelve grupos con titulares; una fuente desconocida va al final, en orden de llegada.
+ * Agrupa por fuente y, dentro de cada fuente, por padrón y partida: es como valida el 100% el backend
+ * (§8.14), porque en una carie con varios inmuebles cada uno tiene sus titulares. Las fuentes van en el
+ * orden de `FUENTES` (provincial primero; una desconocida al final, en orden de llegada) y, dentro de
+ * cada una, los grupos asignados primero y los "sin asignar" al final. Solo devuelve grupos con titulares.
  */
-export function agruparPorFuente(titulares: Titular[]): GrupoFuente[] {
+export function agruparTitularidad(titulares: Titular[]): GrupoTitularidad[] {
   const conocidas: string[] = FUENTES.map((f) => f.valor);
-  const grupos: GrupoFuente[] = [];
+  const grupos: GrupoTitularidad[] = [];
   for (const t of titulares) {
-    const g = grupos.find((x) => x.fuente === t.fuente);
+    const padron = t.padron ?? null;
+    const partida = t.partida ?? null;
+    const g = grupos.find((x) => x.fuente === t.fuente && x.padron === padron && x.partida === partida);
     if (g) g.titulares.push(t);
-    else grupos.push({ fuente: t.fuente, titulares: [t] });
+    else grupos.push({ fuente: t.fuente, padron, partida, titulares: [t] });
   }
   const posicion = (fuente: string) => {
     const i = conocidas.indexOf(fuente);
     return i === -1 ? conocidas.length : i;
   };
   // sort estable: las fuentes desconocidas conservan el orden de llegada.
-  return grupos.sort((a, b) => posicion(a.fuente) - posicion(b.fuente));
+  return grupos.sort(
+    (a, b) => posicion(a.fuente) - posicion(b.fuente) || claveUnidad(a).localeCompare(claveUnidad(b), undefined, { numeric: true }),
+  );
 }
 
-/** Diagnóstico de un grupo, con la misma forma que `titularidad_calidad` del backend. */
-export function calidadDeGrupo(fuente: string, titulares: Titular[]): TitularidadCalidad {
-  const suma = redondear(titulares.reduce((acc, t) => acc + (Number(t.porcentaje) || 0), 0));
+/** "Padrón 1234 · Partida 10-11-00-…", solo lo asignado, o "Sin padrón ni partida asignados". */
+export function etiquetaUnidad({ padron, partida }: UnidadVinculo): string {
+  const partes = [padron ? `Padrón ${padron}` : null, partida ? `Partida ${partida}` : null].filter(Boolean);
+  return partes.length ? partes.join(' · ') : 'Sin padrón ni partida asignados';
+}
+
+/** El diagnóstico del backend que corresponde a un grupo (misma fuente, padrón y partida). */
+export function calidadDelGrupo(calidad: TitularidadCalidad[] | undefined, g: GrupoTitularidad): TitularidadCalidad | undefined {
+  return calidad?.find((c) => c.fuente === g.fuente && (c.padron ?? null) === g.padron && (c.partida ?? null) === g.partida);
+}
+
+/**
+ * Vínculos sin padrón ni partida en una carie que tiene más de uno: no se sabe a qué inmueble corresponde
+ * el porcentaje. Misma regla que `requiere_asignacion` del backend.
+ */
+export function requiereAsignacion(unidad: UnidadVinculo, cantidades: { padrones: number; partidas: number }): boolean {
+  return unidad.padron == null && unidad.partida == null && (cantidades.padrones > 1 || cantidades.partidas > 1);
+}
+
+/**
+ * Diagnóstico de un grupo, con la misma forma que `titularidad_calidad` del backend (respaldo para cuando
+ * la ficha no lo trae). Como el backend, un único titular sin porcentaje cuenta como 100%.
+ */
+export function calidadDeGrupo(
+  fuente: string,
+  titulares: Titular[],
+  extra: UnidadVinculo & { requiere_asignacion: boolean } = { padron: null, partida: null, requiere_asignacion: false },
+): TitularidadCalidad {
+  const unicoSinPorcentaje = titulares.length === 1 && (titulares[0].porcentaje == null || titulares[0].porcentaje === '');
+  const suma = unicoSinPorcentaje ? 100 : redondear(titulares.reduce((acc, t) => acc + (Number(t.porcentaje) || 0), 0));
   return {
     fuente,
+    ...extra,
     cantidad_titulares: titulares.length,
     suma_porcentaje: suma.toFixed(4),
-    suma_valida: suma === 100,
+    suma_valida: Math.abs(suma - 100) <= 0.01,
     porcentajes_validos: titulares.every((t) => t.porcentaje_valido),
   };
 }
@@ -63,9 +108,11 @@ export function formatearPorcentajeVinculo(valor: string | null | undefined): st
   return formatearPorcentaje(valor);
 }
 
-/** Un grupo se marca "Revisar" si no suma 100% o tiene porcentajes inválidos. */
-export function debeRevisar(calidad: Pick<TitularidadCalidad, 'suma_valida' | 'porcentajes_validos'>): boolean {
-  return !calidad.suma_valida || !calidad.porcentajes_validos;
+/** Un grupo se marca "Revisar" si no suma 100%, tiene porcentajes inválidos o le falta el padrón o la partida. */
+export function debeRevisar(
+  calidad: Pick<TitularidadCalidad, 'suma_valida' | 'porcentajes_validos'> & { requiere_asignacion?: boolean },
+): boolean {
+  return !calidad.suma_valida || !calidad.porcentajes_validos || calidad.requiere_asignacion === true;
 }
 
 export type ResultadoPorcentaje = { ok: true; valor: number } | { ok: false; error: string };
@@ -114,6 +161,9 @@ export interface FormVinculo {
   porcentaje: string;
   rol: RolTitular;
   fuente: FuenteTitular;
+  /** Código elegido o `''` (sin asignar). Ausente cuando la carie no tiene padrones (o partidas): no se toca. */
+  padron?: string;
+  partida?: string;
 }
 
 export interface DiffVinculo {
@@ -121,22 +171,38 @@ export interface DiffVinculo {
   error: string | null;
 }
 
+type BaseVinculo = Pick<Titular, 'porcentaje' | 'rol' | 'fuente'> & Partial<UnidadVinculo>;
+
+/** Rol, fuente, padrón y partida: lo que cambió (vaciar el padrón o la partida manda `null`). */
+function diffClasificacion(base: BaseVinculo, form: FormVinculo, dto: EditarVinculoDto): void {
+  if (form.rol !== base.rol) dto.rol = form.rol;
+  if (form.fuente !== base.fuente) dto.fuente = form.fuente;
+  if (form.padron !== undefined && (form.padron || null) !== (base.padron ?? null)) dto.padron = form.padron || null;
+  if (form.partida !== undefined && (form.partida || null) !== (base.partida ?? null)) dto.partida = form.partida || null;
+}
+
 /** Un porcentaje ya cargado no se puede vaciar al editar: el contrato no documenta cómo borrarlo. */
-export function diffVinculo(base: Pick<Titular, 'porcentaje' | 'rol' | 'fuente'>, form: FormVinculo): DiffVinculo {
+export function diffVinculo(base: BaseVinculo, form: FormVinculo): DiffVinculo {
   const dto: EditarVinculoDto = {};
   const sinPorcentajeCargado = base.porcentaje == null || base.porcentaje === '';
   // Un vínculo sin porcentaje puede seguir sin él: dejarlo vacío no es un cambio ni un error.
   if (sinPorcentajeCargado && form.porcentaje.trim() === '') {
-    if (form.rol !== base.rol) dto.rol = form.rol;
-    if (form.fuente !== base.fuente) dto.fuente = form.fuente;
+    diffClasificacion(base, form, dto);
     return { dto, error: null };
   }
   const pct = parsePorcentaje(form.porcentaje);
   if (!pct.ok) return { dto, error: pct.error };
   if (sinPorcentajeCargado || redondear(pct.valor) !== redondear(Number(base.porcentaje))) dto.porcentaje = pct.valor;
-  if (form.rol !== base.rol) dto.rol = form.rol;
-  if (form.fuente !== base.fuente) dto.fuente = form.fuente;
+  diffClasificacion(base, form, dto);
   return { dto, error: null };
+}
+
+/**
+ * Valor inicial del selector de padrón (o partida) al vincular: con un único código, ese (es lo que el
+ * backend asignaría solo); con varios, ninguno, para que se elija a qué inmueble corresponde.
+ */
+export function unidadInicial(codigos: readonly string[]): string {
+  return codigos.length === 1 ? codigos[0] : '';
 }
 
 export interface FormPersona {

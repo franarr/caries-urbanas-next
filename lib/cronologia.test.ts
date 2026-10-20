@@ -89,7 +89,7 @@ describe('armarCronologia', () => {
 
   it('de la denuncia solo se muestra el tipo y el origen: ni el texto ni el contacto', () => {
     const [e] = armarCronologia({ historial: [], denuncias: [denuncia(1)] });
-    expect(e).toMatchObject({ tipo: 'denuncia', titulo: 'Denuncia asociada', detalle: 'Baldío · Formulario web' });
+    expect(e).toMatchObject({ tipo: 'denuncia', titulo: 'Aporte ciudadano asociado', detalle: 'Baldío · Formulario web' });
     expect(JSON.stringify(e)).not.toContain('Texto de la denuncia');
   });
 

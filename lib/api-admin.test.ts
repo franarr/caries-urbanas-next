@@ -9,6 +9,7 @@ import {
   login,
   loginConGoogle,
   mensajeDeError,
+  nombreArchivoExport,
   pendientesDetalle,
   pendientesLabel,
   type FichaCompleta,
@@ -22,6 +23,7 @@ function fichaFixture(overrides: Partial<FichaCompleta> = {}): FichaCompleta {
     tipo: 'carie',
     nombre: 'Ex frigorífico',
     direccion: 'San Martín 1234',
+    direcciones_adicionales: [],
     descripcion: 'Predio sin uso desde 2011.',
     distrito: 'CENTRO',
     vecinal: 'Barrio Sur',
@@ -81,6 +83,7 @@ describe('fichaAResumen', () => {
       tipo: ficha.tipo,
       nombre: ficha.nombre,
       direccion: ficha.direccion,
+      direcciones_adicionales: ficha.direcciones_adicionales,
       distrito: ficha.distrito,
       vecinal: ficha.vecinal,
       zona_inmobiliaria: ficha.zona_inmobiliaria,
@@ -240,5 +243,17 @@ describe('pendientesDetalle', () => {
 
   it('sin pendientes no hay texto', () => {
     expect(pendientesDetalle([])).toEqual({ texto: '', tooltip: null });
+  });
+});
+
+describe('nombreArchivoExport', () => {
+  it('usa el nombre que manda el backend', () => {
+    expect(nombreArchivoExport('attachment; filename="relevamientos-2026-10-20.xlsx"', 'xlsx')).toBe('relevamientos-2026-10-20.xlsx');
+  });
+
+  it('sin cabecera (o con un nombre raro) arma uno con la fecha de hoy', () => {
+    const hoy = new Date(2026, 9, 5);
+    expect(nombreArchivoExport(null, 'csv', hoy)).toBe('relevamientos-2026-10-05.csv');
+    expect(nombreArchivoExport('attachment; filename="../../etc/passwd"', 'xlsx', hoy)).toBe('relevamientos-2026-10-05.xlsx');
   });
 });

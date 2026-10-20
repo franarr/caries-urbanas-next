@@ -18,7 +18,18 @@ import {
   type TitularidadCalidad,
   type VincularTitularDto,
 } from '@/lib/api-admin';
-import { agruparPorFuente, calidadDeGrupo, debeRevisar, descripcionDocumento, formatearPorcentajeVinculo, pastillaSupervivencia, personasDeFicha } from '@/lib/titularidad';
+import {
+  agruparTitularidad,
+  calidadDeGrupo,
+  calidadDelGrupo,
+  debeRevisar,
+  descripcionDocumento,
+  etiquetaUnidad,
+  formatearPorcentajeVinculo,
+  pastillaSupervivencia,
+  personasDeFicha,
+  requiereAsignacion,
+} from '@/lib/titularidad';
 import { AdminConfirmarModal } from './AdminConfirmarModal';
 import { AdminContactoModal } from './AdminContactoModal';
 import { AdminRowMenu } from './AdminRowMenu';
@@ -42,6 +53,9 @@ interface AdminTitularidadPanelProps {
   titulares: Titular[];
   contactos: Contacto[];
   calidad: TitularidadCalidad[] | undefined;
+  /** Padrones y partidas de la carie: cada vínculo se asigna a uno (el 100% se valida por cada uno, §8.14). */
+  padrones: string[];
+  partidas: string[];
   acciones: AccionesTitularidad;
 }
 
@@ -55,11 +69,15 @@ type ModalState =
   | { tipo: 'borrarContacto'; contactoId: number };
 
 /** Solo se monta para admin/tecnico, con las claves de titularidad presentes en la ficha (§8.3). */
-export function AdminTitularidadPanel({ abrirAgregarAlMontar = false, titulares, contactos, calidad, acciones }: AdminTitularidadPanelProps) {
+export function AdminTitularidadPanel({ abrirAgregarAlMontar = false, titulares, contactos, calidad, padrones, partidas, acciones }: AdminTitularidadPanelProps) {
   const [modal, setModal] = useState<ModalState>(abrirAgregarAlMontar ? { tipo: 'agregar' } : { tipo: 'ninguno' });
   const cerrar = () => setModal({ tipo: 'ninguno' });
 
-  const grupos = agruparPorFuente(titulares);
+  const grupos = agruparTitularidad(titulares);
+  const cantidades = { padrones: padrones.length, partidas: partidas.length };
+  // Con un solo padrón y una sola partida no hace falta decir a cuál corresponde cada grupo.
+  const variasUnidades = padrones.length > 1 || partidas.length > 1;
+  const sinAsignar = grupos.filter((g) => requiereAsignacion(g, cantidades)).reduce((n, g) => n + g.titulares.length, 0);
   const titularModal = 'vinculoId' in modal ? titulares.find((t) => t.vinculo_id === modal.vinculoId) : undefined;
   const contactoModal = 'contactoId' in modal && modal.contactoId != null ? contactos.find((c) => c.id === modal.contactoId) : undefined;
 
@@ -75,15 +93,28 @@ export function AdminTitularidadPanel({ abrirAgregarAlMontar = false, titulares,
 
       {grupos.length === 0 && <div className="tit-empty">Sin titulares registrados para este inmueble.</div>}
 
+      {sinAsignar > 0 && (
+        <div className="tit-notice">
+          {sinAsignar === 1 ? '1 titular no tiene' : `${sinAsignar} titulares no tienen`} padrón ni partida asignados. Este inmueble tiene
+          varios: editá cada vínculo y elegí a cuál corresponde, así el 100% se controla por padrón y por partida.
+        </div>
+      )}
+
       {grupos.map((g) => {
-        const diagnostico = calidad?.find((c) => c.fuente === g.fuente) ?? calidadDeGrupo(g.fuente, g.titulares);
+        const pideAsignar = requiereAsignacion(g, cantidades);
+        const diagnostico = calidadDelGrupo(calidad, g) ?? calidadDeGrupo(g.fuente, g.titulares, { padron: g.padron, partida: g.partida, requiere_asignacion: pideAsignar });
         const revisar = debeRevisar(diagnostico);
+        const mostrarUnidad = variasUnidades || g.padron != null || g.partida != null;
         return (
-          <div key={g.fuente} className="tit-grupo">
+          <div key={`${g.fuente}|${g.padron ?? ''}|${g.partida ?? ''}`} className="tit-grupo">
             <div className="tit-grupo-head">
-              <span>{labelDe(FUENTES, g.fuente)}</span>
+              <span>
+                {labelDe(FUENTES, g.fuente)}
+                {mostrarUnidad && <span className={`tit-grupo-unidad${pideAsignar ? ' revisar' : ''}`}> · {etiquetaUnidad(g)}</span>}
+              </span>
               <span className={`tit-grupo-suma${revisar ? ' revisar' : ''}`}>
-                {revisar ? '⚠ Revisar · ' : ''}suma {formatearPorcentaje(diagnostico.suma_porcentaje)}
+                {revisar ? '⚠ Revisar · ' : ''}
+                {diagnostico.suma_porcentaje == null ? 'sin porcentajes' : `suma ${formatearPorcentaje(diagnostico.suma_porcentaje)}`}
               </span>
             </div>
             {g.titulares.map((t) => {
@@ -153,11 +184,13 @@ export function AdminTitularidadPanel({ abrirAgregarAlMontar = false, titulares,
         ))}
       </div>
 
-      {modal.tipo === 'agregar' && <AdminTitularModal onVincular={acciones.onVincular} onClose={cerrar} />}
+      {modal.tipo === 'agregar' && <AdminTitularModal padrones={padrones} partidas={partidas} onVincular={acciones.onVincular} onClose={cerrar} />}
 
       {modal.tipo === 'vinculo' && titularModal && (
         <AdminVinculoModal
           titular={titularModal}
+          padrones={padrones}
+          partidas={partidas}
           onGuardarVinculo={(dto) => acciones.onEditarVinculo(titularModal.vinculo_id, dto)}
           onGuardarPersona={(dto) => acciones.onEditarPersona(titularModal.titular_id, dto)}
           onClose={cerrar}

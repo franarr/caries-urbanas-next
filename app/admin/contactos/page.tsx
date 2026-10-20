@@ -18,6 +18,7 @@ import {
 import { FILTROS_AGENDA_VACIOS, armarParametrosAgenda, contarFiltrosAgendaActivos, nroCarieCorto, type FiltrosAgenda } from '@/lib/agenda-contactos';
 import { useEsMobile } from '@/lib/use-es-mobile';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminFooter } from '@/components/admin/AdminFooter';
 import { AdminContactoValor, AdminNotaLinea } from '@/components/admin/AdminAgendaCelda';
 import { AdminNotaPanel, type NotaContacto } from '@/components/admin/AdminNotaPanel';
 import { AgendaBarraMovil, AgendaFiltrosHoja, AgendaListaMovil } from '@/components/admin/AdminAgendaMovil';
@@ -232,10 +233,7 @@ export default function AdminContactosPage() {
 
       {notaAbierta && <AdminNotaPanel contacto={notaAbierta} onClose={() => setNotaAbierta(null)} />}
 
-      <footer className="admin-footer">
-        <span>Municipalidad de la Ciudad de Santa Fe · Observatorio Urbano</span>
-        <span>Dirección General de Catastro y Planeamiento</span>
-      </footer>
+      <AdminFooter />
     </div>
   );
 }

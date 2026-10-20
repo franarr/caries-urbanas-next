@@ -5,6 +5,7 @@ import type { FiltrosListado } from '@/lib/filtros-listado';
 import { contarFiltrosActivos } from '@/lib/filtros-listado';
 import { AdminFiltroChips, type CantidadesChips } from './AdminFiltroChips';
 import { AdminModalShell } from './AdminModalShell';
+import { AdminSeleccionCasos } from './AdminSeleccionCasos';
 
 interface OpcionConteo {
   nombre: string;
@@ -35,6 +36,7 @@ const SIN_FILTROS: Partial<FiltrosListado> = {
   patrimonio: 'todos',
   soloPendientes: false,
   soloBajas: false,
+  seleccion: '',
 };
 
 /** Mobile: los filtros viven acá, en una hoja que sube desde abajo, y no ocupan lugar en la pantalla principal. */
@@ -63,6 +65,11 @@ export function AdminFiltrosSheet({ filtros, onFiltros, cantidades, distritos, v
           <div className="sheet-chips">
             <AdminFiltroChips filtros={filtros} cantidades={cantidades} onFiltros={onFiltros} />
           </div>
+        </section>
+
+        <section className="form-seccion">
+          <h3 className="form-seccion-titulo">Selección de casos</h3>
+          <AdminSeleccionCasos id="sheet-seleccion" valor={filtros.seleccion} onChange={(v) => onFiltros({ seleccion: v })} />
         </section>
 
         <section className="form-seccion">

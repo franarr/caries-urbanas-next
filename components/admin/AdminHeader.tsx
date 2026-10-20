@@ -9,8 +9,8 @@ import { clearSession, puedeEscribir, useUsuarioSesion } from '@/lib/api-admin';
 import { MENU_DENUNCIAS } from '@/lib/admin-nav';
 
 interface AdminHeaderProps {
-  /** El link "Denuncias" del menú solo aparece con `NEXT_PUBLIC_MENU_DENUNCIAS=1` (ver `.env.example`). */
-  activeSection: 'panel' | 'denuncias' | 'contactos';
+  /** El link "Aportes" (las denuncias de la API) solo aparece con `NEXT_PUBLIC_MENU_DENUNCIAS=1` (ver `.env.example`). */
+  activeSection: 'panel' | 'estadisticas' | 'denuncias' | 'contactos';
   /** Contenido del bloque central (ej. "275 relevamientos · 47 confirmados"). Opcional; en mobile no se muestra. */
   centro?: React.ReactNode;
 }
@@ -63,9 +63,12 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-nav-link ${activeSection === 'panel' ? 'active' : ''}`}>
             Panel
           </Link>
+          <Link href="/admin/estadisticas" className={`header-nav-link ${activeSection === 'estadisticas' ? 'active' : ''}`}>
+            Estadísticas
+          </Link>
           {MENU_DENUNCIAS && (
             <Link href="/admin/denuncias" className={`header-nav-link ${activeSection === 'denuncias' ? 'active' : ''}`}>
-              Denuncias
+              Aportes
             </Link>
           )}
           {verContactos && (
@@ -106,9 +109,12 @@ export function AdminHeader({ activeSection, centro }: AdminHeaderProps) {
           <Link href="/admin" className={`header-menu-link ${activeSection === 'panel' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
             Panel
           </Link>
+          <Link href="/admin/estadisticas" className={`header-menu-link ${activeSection === 'estadisticas' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
+            Estadísticas
+          </Link>
           {MENU_DENUNCIAS && (
             <Link href="/admin/denuncias" className={`header-menu-link ${activeSection === 'denuncias' ? 'active' : ''}`} onClick={() => setMenuAbierto(false)}>
-              Denuncias
+              Aportes
             </Link>
           )}
           {verContactos && (

@@ -23,18 +23,18 @@ export function AdminDenunciasCarie({ relevamientoId, puedeVerContacto }: { rele
   return (
     <div className="case-card">
       <div className="seccion-head">
-        <span className="seccion-titulo">Denuncias{data ? ` (${data.total})` : ''}</span>
+        <span className="seccion-titulo">Aportes ciudadanos{data ? ` (${data.total})` : ''}</span>
       </div>
 
       {isLoading ? (
-        <div className="exp-empty">Cargando denuncias…</div>
+        <div className="exp-empty">Cargando aportes…</div>
       ) : error ? (
         <div className="exp-empty">
-          <span className="texto-error">No se pudieron cargar las denuncias: {mensajeDeError(error)}</span>{' '}
+          <span className="texto-error">No se pudieron cargar los aportes: {mensajeDeError(error)}</span>{' '}
           <button type="button" className="btn-outline" onClick={() => refetch()}>Reintentar</button>
         </div>
       ) : !data || data.items.length === 0 ? (
-        <div className="exp-empty">Sin denuncias asociadas.</div>
+        <div className="exp-empty">Sin aportes asociados.</div>
       ) : (
         <table className="admin-table exp-table">
           <thead>

@@ -107,3 +107,19 @@ export const ZOOM_CIERRE_TARJETA = 14.5;
 export function tarjetaDebeCerrarPorZoom(zoom: number): boolean {
   return zoom < ZOOM_CIERRE_TARJETA;
 }
+
+/**
+ * Otros domicilios del caso (§8.4) desde las `properties` de un punto. Del geojson llegan como lista, pero
+ * MapLibre entrega las propiedades de un punto clickeado con las listas pasadas a texto JSON: se aceptan las dos.
+ */
+export function direccionesAdicionalesDe(valor: unknown): string[] {
+  let lista: unknown = valor;
+  if (typeof valor === 'string') {
+    try {
+      lista = JSON.parse(valor);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(lista) ? lista.filter((d): d is string => typeof d === 'string' && d.trim() !== '') : [];
+}

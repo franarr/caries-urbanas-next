@@ -6,7 +6,7 @@
  * Sin React ni fetch: es lo que se testea en `admin-nav.test.ts`.
  */
 
-/** `expedientes` es la pestaña "Antecedentes edilicios": se mantiene la clave para no romper enlaces. */
+/** `expedientes`: expedientes del Concejo y edilicios (§8.13). */
 export type TabFicha = 'datos' | 'titularidad' | 'deudas' | 'expedientes' | 'visitas' | 'fotos';
 
 export const TABS_FICHA: readonly TabFicha[] = ['datos', 'titularidad', 'deudas', 'expedientes', 'visitas', 'fotos'];

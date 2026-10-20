@@ -68,6 +68,15 @@ export default function MapApp() {
                         </button>
                         <span className="fab-label">Medir</span>
                     </div>
+                    {/* Mi ubicación: centra el mapa en el dispositivo (si el navegador no la ofrece, se quita) */}
+                    <div className="fab-item">
+                        <button className="fab" id="fab-ubicacion" title="Ver qué hay cerca de mi ubicación">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>
+                            </svg>
+                        </button>
+                        <span className="fab-label">Cerca</span>
+                    </div>
                     {/* Info */}
                     <div className="fab-item">
                         <button className="fab" id="fab-info" title="Sobre el Proyecto">
@@ -165,7 +174,7 @@ export default function MapApp() {
                         <label className="layer-option">
                             <input type="checkbox" id="layer-districts" defaultChecked />
                             <span className="check-custom"></span>
-                            Límites de Distritos
+                            Distritos de descentralización
                         </label>
                     </div>
 
@@ -407,6 +416,7 @@ export default function MapApp() {
                             <span id="detail-status-pill" className="detail-status-pill">—</span>
                         </div>
                         <h2 id="detail-title" className="detail-title">—</h2>
+                        <p id="detail-otras" className="detail-otras" hidden></p>
                         <p id="detail-desc" className="detail-desc"></p>
                     </div>
 

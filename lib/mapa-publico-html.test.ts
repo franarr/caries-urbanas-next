@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casillaDistritoHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml } from './mapa-publico-html';
+import { casillaDistritoHtml, encabezadoLugaresHtml, filaDistritoHtml, filaZonaHtml, resultadoBusquedaHtml, resultadoLugarHtml } from './mapa-publico-html';
 
 describe('filaZonaHtml', () => {
   it('arma la fila con el nombre, la cantidad y el ancho relativo al máximo', () => {
@@ -115,5 +115,19 @@ describe('filaDistritoHtml', () => {
 describe('filaZonaHtml: seguridad', () => {
   it.each(PAYLOADS)('escapa %s en el nombre de la zona', (payload) => {
     noInyectaMarkup((v) => filaZonaHtml({ nombre: v, cantidad: 1 }, 1), payload);
+  });
+});
+
+describe('resultadoLugarHtml', () => {
+  it('escapa la dirección y el detalle, y no lleva la coordenada en el HTML', () => {
+    const html = resultadoLugarHtml({ indice: 2, texto: 'San Martín <b>1234</b>', detalle: 'Santa Fe & Co' });
+    expect(html).toContain('data-lugar="2"');
+    expect(html).toContain('San Martín &lt;b&gt;1234&lt;/b&gt;');
+    expect(html).toContain('Santa Fe &amp; Co');
+    expect(html).not.toContain('-31.');
+  });
+
+  it('el encabezado de direcciones es texto fijo', () => {
+    expect(encabezadoLugaresHtml()).toContain('Direcciones');
   });
 });

@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ErrorApi, mensajeDeError, type CrearEditarProyectoDto, type Proyecto, type ProyectoCatalogo } from '@/lib/api-admin';
+import {
+  CATEGORIAS_EXPEDIENTE,
+  ErrorApi,
+  mensajeDeError,
+  type CategoriaExpediente,
+  type CrearEditarProyectoDto,
+  type Proyecto,
+  type ProyectoCatalogo,
+} from '@/lib/api-admin';
 import { normalizarEnlaceSiem } from '@/lib/proyecto-form';
 import { AdminModalShell } from './AdminModalShell';
 
@@ -37,6 +45,7 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
   const [fechaPresentacion, setFechaPresentacion] = useState(inicial?.fecha_presentacion ?? '');
   const [nota, setNota] = useState(mode === 'editar' ? (props.catalogEntry?.nota ?? '') : '');
   const [enlaceSiem, setEnlaceSiem] = useState(inicial?.enlace_siem ?? '');
+  const [categoria, setCategoria] = useState<CategoriaExpediente>(inicial?.categoria ?? 'concejo');
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -57,7 +66,7 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
 
     let dto: CrearEditarProyectoDto;
     if (mode === 'crear') {
-      dto = { titulo: tituloLimpio };
+      dto = { titulo: tituloLimpio, categoria };
       const numExp = numeroExpediente.trim();
       const est = estado.trim();
       const numRes = numeroResolucion.trim();
@@ -81,6 +90,7 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
       if (nota.trim() !== notaInicial) dto.nota = nota.trim();
       // Vaciar el campo manda null: es la forma de borrar el enlace.
       if (enlace.valor !== (base.enlace_siem ?? null)) dto.enlace_siem = enlace.valor;
+      if (categoria !== (base.categoria ?? 'concejo')) dto.categoria = categoria;
 
       if (Object.keys(dto).length === 0) {
         setError('No cambiaste ningún dato.');
@@ -141,6 +151,14 @@ export function AdminProyectoModal(props: AdminProyectoModalProps) {
               Este proyecto está vinculado a {cantidadCaries} caries. El cambio se va a ver reflejado en todas.
             </div>
           )}
+
+          <div className="form-field">
+            <label className="form-label" htmlFor="proy-categoria">Tipo de expediente</label>
+            <select id="proy-categoria" className="form-select" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaExpediente)}>
+              {CATEGORIAS_EXPEDIENTE.map((c) => <option key={c.valor} value={c.valor}>{c.label}</option>)}
+            </select>
+            <p className="nota-campo">Concejo: proyectos presentados en el Concejo. Edilicio: construcción y documentación del inmueble.</p>
+          </div>
 
           <div className="form-field">
             <label className="form-label" htmlFor="proy-titulo">Título</label>

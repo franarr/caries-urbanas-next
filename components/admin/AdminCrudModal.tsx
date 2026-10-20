@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Catalogos, EditarRelevamientoDto, FichaCompleta } from '@/lib/api-admin';
 import { dentroDeSantaFe } from '@/lib/api-admin';
-import { detectarCambiosRelevamiento, territorioInicial, validarChip } from '@/lib/relevamiento-form';
+import { MAX_DIRECCIONES_ADICIONALES, detectarCambiosRelevamiento, territorioInicial, validarChip, validarDirecciones } from '@/lib/relevamiento-form';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { MAPBOX_TOKEN, direccionDelPunto, textoAyudaUbicacion } from '@/lib/geocodificacion';
 import { AdminModalShell } from './AdminModalShell';
@@ -29,6 +29,8 @@ interface AdminCrudModalProps {
   focoInicial?: CampoFoco;
   /** En edición, la ficha completa (trae descripcion y manzana). */
   initialData?: FichaCompleta;
+  /** En el alta, el punto elegido en el mapa grande: el pin arranca ahí y se busca su dirección. */
+  geoInicial?: Coordenada;
   catalogos?: Catalogos;
   guardando?: boolean;
   /** Mensaje de error del backend (ej. 400 de validación). No cierra el modal ni borra lo cargado. */
@@ -98,6 +100,47 @@ function ChipListField({ label, htmlId, values, onChange, draft, onDraftChange, 
   );
 }
 
+interface DireccionesAdicionalesFieldProps {
+  values: string[];
+  onChange: (next: string[]) => void;
+}
+
+/**
+ * Otros domicilios del caso (§8.4): una carie puede ocupar varios números de la cuadra o dar a dos
+ * calles. Un campo por domicilio (no chips: una dirección puede llevar comas). Los vacíos se descartan al guardar.
+ */
+function DireccionesAdicionalesField({ values, onChange }: DireccionesAdicionalesFieldProps) {
+  const cambiar = (i: number, v: string) => onChange(values.map((x, j) => (j === i ? v : x)));
+  const lleno = values.length >= MAX_DIRECCIONES_ADICIONALES;
+  return (
+    <div className="form-field">
+      <span className="form-label" id="crud-dir-adicionales-label">Otros domicilios (opcional)</span>
+      {values.map((v, i) => (
+        <div key={i} className="dir-adicional-row">
+          <input
+            type="text"
+            className="form-input"
+            aria-labelledby="crud-dir-adicionales-label"
+            placeholder="Ej: San Martín 1240"
+            maxLength={300}
+            value={v}
+            onChange={(e) => cambiar(i, e.target.value)}
+          />
+          <button type="button" className="chip-remove-btn dir-adicional-quitar" onClick={() => onChange(values.filter((_, j) => j !== i))} aria-label={`Quitar el domicilio ${v || i + 1}`}>
+            ×
+          </button>
+        </div>
+      ))}
+      <div>
+        <button type="button" className="link-accion" disabled={lleno} onClick={() => onChange([...values, ''])}>
+          + Agregar otro domicilio
+        </button>
+      </div>
+      <p className="nota-campo">Para casos con más de un número o frente. También entran en la búsqueda del listado.</p>
+    </div>
+  );
+}
+
 /** Sección del formulario: título y campos. */
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -109,13 +152,14 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 }
 
 /** Alta: tipo, ubicación y dirección; el resto es opcional. Edición: todo agrupado, el tipo no se cambia. */
-export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guardando = false, saveError = null, onClose, onSave }: AdminCrudModalProps) {
+export function AdminCrudModal({ mode, focoInicial, initialData, geoInicial, catalogos, guardando = false, saveError = null, onClose, onSave }: AdminCrudModalProps) {
   const alta = mode === 'add';
   const tipos = catalogos?.tipos_relevamiento ?? [{ id: 0, nombre: 'carie' }];
 
   const [tipo, setTipo] = useState(initialData?.tipo ?? tipos[0]?.nombre ?? 'carie');
   const [nombre, setNombre] = useState(initialData?.nombre ?? '');
   const [direccion, setDireccion] = useState(initialData?.direccion ?? '');
+  const [direccionesAdicionales, setDireccionesAdicionales] = useState<string[]>(initialData?.direcciones_adicionales ?? []);
   const [descripcion, setDescripcion] = useState(initialData?.descripcion ?? '');
   const [manzana, setManzana] = useState(initialData?.manzana ?? '');
   const [patrimonio, setPatrimonio] = useState<boolean>(initialData?.patrimonio ?? false);
@@ -133,12 +177,13 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
   const [rou, setRou] = useState(() => territorioInicial(initialData).rou);
   const [recalcularTerritorio, setRecalcularTerritorio] = useState(false);
   const [geo, setGeo] = useState<Coordenada | null>(
-    initialData?.lat != null && initialData?.lng != null ? { lat: initialData.lat, lng: initialData.lng } : null,
+    initialData?.lat != null && initialData?.lng != null ? { lat: initialData.lat, lng: initialData.lng } : (geoInicial ?? null),
   );
   // Dirección del punto marcado en el mapa (Mapbox). Se completa sola solo si el campo está vacío o
   // si lo que tiene lo había puesto el mapa; si la escribió el usuario, queda como sugerencia.
   const [direccionDelPin, setDireccionDelPin] = useState<string | null>(null);
-  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
+  // Con un punto que viene del mapa grande, la dirección se busca apenas abre el modal.
+  const [buscandoDireccion, setBuscandoDireccion] = useState(() => mode === 'add' && geoInicial != null && Boolean(MAPBOX_TOKEN));
   const direccionAutoRef = useRef<string | null>(null);
   // La respuesta llega después: se compara con lo que haya en el campo en ese momento.
   const direccionActualRef = useRef(direccion);
@@ -177,10 +222,15 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     setGeo(c);
     setDireccionDelPin(null);
     if (!MAPBOX_TOKEN) return;
+    setBuscandoDireccion(true);
+    buscarDireccionDelPin(c);
+  }
+
+  /** Dirección del punto (Mapbox): completa el campo si está vacío o lo había puesto el mapa; si no, la sugiere. */
+  function buscarDireccionDelPin(c: Coordenada) {
     inversaRef.current?.abort();
     const ctrl = new AbortController();
     inversaRef.current = ctrl;
-    setBuscandoDireccion(true);
     direccionDelPunto(c.lat, c.lng, ctrl.signal)
       .then((d) => {
         if (!d || ctrl.signal.aborted) return;
@@ -200,6 +250,12 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
       });
   }
 
+  // Punto elegido en el mapa grande: se le busca la dirección una vez, al abrir.
+  const geoInicialRef = useRef(mode === 'add' ? geoInicial : undefined);
+  useEffect(() => {
+    if (geoInicialRef.current && MAPBOX_TOKEN) buscarDireccionDelPin(geoInicialRef.current);
+  }, []);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -214,6 +270,11 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     }
     if (alta && !direccion.trim()) {
       setError('Ingresá la dirección del inmueble.');
+      return;
+    }
+    const errorDirecciones = validarDirecciones(direccionesAdicionales);
+    if (errorDirecciones) {
+      setError(errorDirecciones);
       return;
     }
 
@@ -245,6 +306,7 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
     const campos = detectarCambiosRelevamiento(mode, initialData, {
       nombre,
       direccion,
+      direccionesAdicionales,
       descripcion,
       manzana,
       patrimonio,
@@ -427,6 +489,8 @@ export function AdminCrudModal({ mode, focoInicial, initialData, catalogos, guar
               </p>
             )}
           </div>
+
+          <DireccionesAdicionalesField values={direccionesAdicionales} onChange={setDireccionesAdicionales} />
 
           <div className="form-field">
             <label className="form-label" htmlFor="crud-nombre">Nombre / referencia{opcional}</label>
