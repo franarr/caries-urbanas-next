@@ -8,6 +8,7 @@ import { colorTipo, TOKENS, tipoVisual, type TipoInmueble } from '@/lib/admin-to
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { escapeHtml } from '@/lib/html-escape';
 import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
+import { agregarCapaParcelas } from '@/lib/parcelas';
 import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 // Worker para Turbopack
@@ -161,8 +162,10 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
       // Vista satelital opcional (si hay una fuente configurada), debajo de los puntos
       if (FUENTE_SATELITE) {
         agregarCapaSatelite(map, FUENTE_SATELITE, 'figma-points-dot');
-        mostrarSatelite(map, sateliteRef.current);
       }
+      // Parcelas (solo el dibujo, con zoom cercano): entre la foto y los puntos
+      agregarCapaParcelas(map, 'figma-points-dot');
+      mostrarSatelite(map, sateliteRef.current);
 
       // ─── Tooltip al pasar el mouse ──────────────────────────────────────────
       const hoverPopup = new maplibregl.Popup({

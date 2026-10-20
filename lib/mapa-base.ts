@@ -1,4 +1,5 @@
 import type { Map as MapaMapLibre } from 'maplibre-gl';
+import { COLOR_PARCELAS, COLOR_PARCELAS_SATELITE, ID_CAPA_PARCELAS } from './parcelas';
 
 /**
  * Vista satelital opcional de los mapas del panel.
@@ -50,4 +51,6 @@ export function agregarCapaSatelite(map: MapaMapLibre, fuente: FuenteSatelite, a
 /** Muestra u oculta las imágenes. No hace nada si la capa todavía no existe. */
 export function mostrarSatelite(map: MapaMapLibre, visible: boolean): void {
   if (map.getLayer(ID_SATELITE)) map.setLayoutProperty(ID_SATELITE, 'visibility', visible ? 'visible' : 'none');
+  // Las líneas grises de las parcelas no se ven sobre la foto: ahí van en blanco.
+  if (map.getLayer(ID_CAPA_PARCELAS)) map.setPaintProperty(ID_CAPA_PARCELAS, 'line-color', visible ? COLOR_PARCELAS_SATELITE : COLOR_PARCELAS);
 }
