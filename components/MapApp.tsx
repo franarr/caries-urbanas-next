@@ -3,8 +3,9 @@
 import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { initMapApp } from '../lib/mapLogic';
-import { PARTICIPACION_ACTIVA } from '../lib/funcionalidades';
+import { PARTICIPACION_ACTIVA, RECORRIDO_ACTIVO } from '../lib/funcionalidades';
 import { CHIPS_PUBLICOS } from '../lib/publico-config';
+import BienvenidaModal from './BienvenidaModal';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 export default function MapApp() {
@@ -127,7 +128,11 @@ export default function MapApp() {
                 Modo medición activo &mdash; tocá el mapa para agregar puntos
             </div>
 
-            {/* ========== ONBOARDING TOUR ========== */}
+            {/* ========== BIENVENIDA (primera visita; se vuelve a abrir desde Info) ========== */}
+            <BienvenidaModal />
+
+            {/* ========== ONBOARDING TOUR (apagado salvo NEXT_PUBLIC_RECORRIDO=1, ver .env.example) ========== */}
+            {RECORRIDO_ACTIVO && (
             <div id="onboarding-tour" className="modal hidden" style={{ zIndex: 9999 }}>
                 <div className="modal-overlay" id="tour-overlay" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(3px)' }}></div>
                 
@@ -150,6 +155,7 @@ export default function MapApp() {
                     </div>
                 </div>
             </div>
+            )}
 
             {/* ========== MODAL: LAYERS ========== */}
             <div id="modal-layers" className="modal hidden">
@@ -212,6 +218,9 @@ export default function MapApp() {
                             <h2 className="modal-title">Caries Urbanas</h2>
                             <p className="modal-subtitle" style={{ fontSize: '10px' }}>Sistema de gestión integral</p>
                             <div className="modal-body">
+                                <p>Las caries urbanas son heridas en la ciudad que, por abandono o desuso, afectan el entorno y la vida cotidiana de los vecinos.</p>
+                                <p>Trabajamos para identificarlas, conocer su estado y construir propuestas para transformarlas.</p>
+                                <p>¡Sumate a mapearlas! Si conocés una carie urbana, contanos. También podés consultar su estado actual, conocer los procesos administrativos y explorar los caminos posibles para encontrar una solución.</p>
                                 <p><strong>¿QUÉ SON LAS CARIES URBANAS?</strong></p>
                                 <p>Inmuebles públicos o privados que se encuentren en gran estado de abandono y que generen un impacto negativo en el entorno urbano.</p>
                                 <p style={{ marginTop: '14px', marginBottom: '6px' }}><strong>OBJETIVOS</strong></p>
@@ -273,6 +282,7 @@ export default function MapApp() {
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                         </button>
                     </div>
+                    <button className="info-ver-bienvenida" id="info-ver-bienvenida">Ver bienvenida</button>
                 </div>
             </div>
 

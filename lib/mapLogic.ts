@@ -12,6 +12,8 @@ import { MIN_CARACTERES_BUSQUEDA, MAPBOX_TOKEN, buscarDirecciones, type Sugerenc
 import { dentroDeSantaFe } from './api-admin';
 import { colorDePuntos } from './mapa-publico-capas';
 import { CHIPS_PUBLICOS } from './publico-config';
+import { RECORRIDO_ACTIVO } from './funcionalidades';
+import { EVENTO_ABRIR_BIENVENIDA, EVENTO_MAPA_LISTO } from './bienvenida';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -543,6 +545,10 @@ export function initMapApp() {
         document.getElementById('fab-layers')?.addEventListener('click', () => openModal('modal-layers'));
         document.getElementById('fab-participate')?.addEventListener('click', () => openModal('modal-participate'));
         document.getElementById('fab-info')?.addEventListener('click', () => openModal('modal-info'));
+        document.getElementById('info-ver-bienvenida')?.addEventListener('click', () => {
+            closeModal(document.getElementById('modal-info'));
+            window.dispatchEvent(new Event(EVENTO_ABRIR_BIENVENIDA));
+        });
 
         const btnMeasure = document.getElementById('fab-measure');
         // La regla activa o desactiva la herramienta; la cruz de la barra la cierra y borra la medición en un solo toque.
@@ -1423,8 +1429,10 @@ export function initMapApp() {
                 
                 gsap.fromTo('#top-ui', { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.6, delay: 0.2, ease: 'power3.out' });
                 gsap.fromTo('#bottom-bar-container', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, delay: 0.3, ease: 'power3.out' });
-                
-                initTour();
+
+                // El recorrido quedó detrás de NEXT_PUBLIC_RECORRIDO; por defecto se abre la bienvenida (components/BienvenidaModal.tsx).
+                if (RECORRIDO_ACTIVO) initTour();
+                else window.dispatchEvent(new Event(EVENTO_MAPA_LISTO));
             }, 600);
         } catch (err: any) { 
             console.error('>>> Error crítico en init():', err); 

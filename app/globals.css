@@ -590,3 +590,40 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
     .search-result-item { min-height: 44px; }
     .bottom-pill { min-height: 44px; }
 }
+
+/* ── Bienvenida del mapa público (components/BienvenidaModal.tsx) ── */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.modal.bienvenida { z-index: 1000; padding: 16px; align-items: center; }
+.bienvenida-card { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: calc(100dvh - 32px); background: var(--bg-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); overflow: hidden; animation: bienvenidaEntra 0.35s var(--ease); }
+.bienvenida-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 28px 28px 8px; }
+.bienvenida-logo { display: block; width: auto; height: 80px; margin: 0 auto 20px; }
+.bienvenida-texto { max-width: 62ch; margin-bottom: 20px; }
+.bienvenida-bajada { margin: 0 0 6px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--text-dark); }
+.bienvenida-invitacion { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-body); }
+.bienvenida-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: var(--text-dark); }
+.bienvenida-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.bienvenida-play { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.bienvenida-play img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bienvenida-play:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.bienvenida-play-icono { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 12px var(--accent-glow); transition: transform 0.2s var(--ease), background 0.2s; }
+.bienvenida-play:hover .bienvenida-play-icono { background: var(--accent-dark); transform: scale(1.06); }
+.bienvenida-play-icono svg { width: 28px; height: 28px; margin-left: 3px; fill: currentColor; }
+.bienvenida-lema { margin: 20px 0 4px; text-align: center; font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-dark); }
+.bienvenida-lema strong { color: var(--accent); }
+.bienvenida-pie { flex-shrink: 0; padding: 12px 28px 24px; }
+.bienvenida-pie .btn-primary { width: 100%; }
+/* Mientras está abierta se oculta la barra inferior, como con los demás modales (openModal en lib/mapLogic.ts). */
+body.bienvenida-abierta #bottom-bar-container { opacity: 0 !important; pointer-events: none !important; }
+.info-ver-bienvenida { display: block; margin: 12px auto 0; padding: 4px 8px; border: none; background: none; color: var(--accent); font-family: var(--font); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.info-ver-bienvenida:hover { color: var(--accent-dark); }
+@keyframes bienvenidaEntra { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+    .bienvenida-cuerpo { padding: 24px 18px 8px; }
+    .bienvenida-logo { height: 64px; margin-bottom: 16px; }
+    .bienvenida-pie { padding: 12px 18px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bienvenida-card { animation: none; }
+    .bienvenida-play-icono { transition: none; }
+    .bienvenida-play:hover .bienvenida-play-icono { transform: none; }
+}
