@@ -627,13 +627,21 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
 
 .bienvenida-columnas { display: grid; gap: 20px; }
 @media (min-width: 760px) {
-    .bienvenida-columnas { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: center; }
+    .bienvenida-columnas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
 }
 .bienvenida-texto { max-width: 62ch; }
-.bienvenida-bajada { margin: 0 0 8px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--text-dark); }
-.bienvenida-invitacion { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-body); }
-.bienvenida-lema { margin: 18px 0 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-dark); text-wrap: balance; }
-.bienvenida-lema strong { color: var(--accent); }
+.bienvenida-texto p { text-wrap: pretty; }
+/* Plus Jakarta Sans trae un espacio angosto (~0,17em) y Windows lo redondea a píxeles enteros: a 14-16px
+   quedaba en 2px y las palabras se veían pegadas. Archivo (título y lema) no lo necesita. */
+.bienvenida-texto .bienvenida-bajada { margin: 0 0 12px; font-family: var(--font-heading); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--text-dark); text-wrap: balance; }
+.bienvenida-invitacion { margin: 0; font-size: 14px; line-height: 1.55; word-spacing: 0.08em; color: var(--text-body); }
+.bienvenida-invitacion + .bienvenida-invitacion { margin-top: 4px; }
+.bienvenida-invitacion strong { font-weight: 700; color: var(--text-dark); }
+.bienvenida-lema { margin: 18px 0 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-dark); }
+.bienvenida-lema strong { font-size: inherit; font-weight: 800; color: var(--accent); }
+@media (min-width: 760px) {
+    .bienvenida-texto .bienvenida-bajada { font-size: 26px; }
+}
 
 .bienvenida-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: var(--text-dark); box-shadow: var(--shadow-lg); }
 .bienvenida-video iframe { display: block; width: 100%; height: 100%; border: 0; }

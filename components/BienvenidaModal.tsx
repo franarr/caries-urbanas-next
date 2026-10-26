@@ -120,9 +120,11 @@ export default function BienvenidaModal() {
 
                     <div className="bienvenida-columnas">
                         <div className="bienvenida-texto">
-                            <p className="bienvenida-bajada">Heridas en la ciudad que, por abandono o desuso, afectan la vida de los vecinos.</p>
-                            <p className="bienvenida-invitacion">Las identificamos para transformarlas. ¿Conocés una? Sumate a mapearlas.</p>
-                            <p className="bienvenida-lema">Entre todos, le decimos <strong>SÍ</strong> a una Ciudad sin Caries Urbanas</p>
+                            <p className="bienvenida-bajada">Heridas en la ciudad que, por abandono o&nbsp;desuso, afectan la vida de los vecinos.</p>
+                            <p className="bienvenida-invitacion">Las identificamos para transformarlas.</p>
+                            <p className="bienvenida-invitacion"><strong>¿Conocés&nbsp;una? Sumate a mapearlas.</strong></p>
+                            {/* El corte va después del "SÍ", en todos los anchos */}
+                            <p className="bienvenida-lema">Entre todos, le decimos <strong>SÍ</strong><br />a una Ciudad sin Caries Urbanas.</p>
                         </div>
 
                         {VIDEO_BIENVENIDA && (
