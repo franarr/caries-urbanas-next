@@ -167,6 +167,9 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 .info-bajada { font-size: 14px; line-height: 1.6; color: var(--text-dark); }
 .info-sumate { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-body); }
 .info-sumate strong { color: var(--accent); }
+/* Modal Info, slide Estrategias: enlaces a la propuesta como cierre, separados de la lista */
+.info-enlaces { display: flex; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.info-enlaces a { flex: 1; padding: 10px; font-size: 12px; }
 .icon-list svg { width: 18px; height: 18px; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
 
 /* Form Controls */

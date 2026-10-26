@@ -246,14 +246,16 @@ export default function MapApp() {
                         {/* Slide 3 */}
                         <div className="carousel-slide" data-slide="2">
                             <h2 className="modal-title">Estrategias</h2>
-                            <p className="modal-subtitle" style={{ fontSize: '10px' }}>Intervención Urbanística</p>
-                            <div className="modal-body" style={{ fontSize: '13px' }}>
-                                <p><strong>Grandes áreas de caries urbanas:</strong> Generación de espacios verdes, reservas para el Banco de Tierras, o distritos especiales para vivienda e infraestructura.</p>
-                                <p><strong>Inmuebles vacantes individuales:</strong> Evaluación caso por caso para aplicar Tributos, Multas, Convenios Urbanísticos, Bonos de edificabilidad o adquisición.</p>
-                                <p><strong>Planes de utilización:</strong> Los propietarios calificados podrán presentar planes para la reactivación de los inmuebles.</p>
-                                <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-                                    <a href="https://drive.google.com/file/d/1CkAC-pHbmfREvxin3budFuWh_AHp-JDN/view?usp=sharing" className="btn-primary" style={{ flex: 1, padding: '10px', fontSize: '12px' }} target="_blank" rel="noopener noreferrer">Proyecto Legislativo</a>
-                                    <a href="https://lucassimoniello.com.ar/caries-urbanas/" className="btn-secondary" style={{ flex: 1, padding: '10px', fontSize: '12px' }} target="_blank" rel="noopener noreferrer">Web Oficial</a>
+                            <p className="modal-subtitle">Intervención Urbanística</p>
+                            <div className="modal-body">
+                                <ul className="icon-list">
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> <span><strong>Grandes áreas de caries urbanas:</strong> Generación de espacios verdes, reservas para el Banco de Tierras, o distritos especiales para vivienda e infraestructura.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> <span><strong>Inmuebles vacantes individuales:</strong> Evaluación caso por caso para aplicar Tributos, Multas, Convenios Urbanísticos, Bonos de edificabilidad o adquisición.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg> <span><strong>Planes de utilización:</strong> Los propietarios calificados podrán presentar planes para la reactivación de los inmuebles.</span></li>
+                                </ul>
+                                <div className="info-enlaces">
+                                    <a href="https://drive.google.com/file/d/1CkAC-pHbmfREvxin3budFuWh_AHp-JDN/view?usp=sharing" className="btn-primary" target="_blank" rel="noopener noreferrer">Proyecto Legislativo</a>
+                                    <a href="https://lucassimoniello.com.ar/caries-urbanas/" className="btn-secondary" target="_blank" rel="noopener noreferrer">Web Oficial</a>
                                 </div>
                             </div>
                         </div>
