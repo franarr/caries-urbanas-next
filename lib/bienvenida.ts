@@ -46,6 +46,40 @@ export function urlEmbed(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
 }
 
+/** Lo que el mapa le pasa a la bienvenida con EVENTO_MAPA_LISTO: el total real de relevamientos y algunas fotos. */
+export interface DatosBienvenida {
+  total: number;
+  fotos: string[];
+}
+
+/** Cuántas fotos de relevamientos lleva el mosaico de la bienvenida. */
+export const FOTOS_MOSAICO = 6;
+
+/** Hasta `n` elementos distintos al azar (Fisher-Yates parcial). No modifica la lista. */
+export function elegirAlAzar<T>(lista: readonly T[], n: number, azar: () => number = Math.random): T[] {
+  const copia = [...lista];
+  const cantidad = Math.max(0, Math.min(n, copia.length));
+  for (let i = 0; i < cantidad; i++) {
+    const j = i + Math.floor(azar() * (copia.length - i));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia.slice(0, cantidad);
+}
+
+/**
+ * Datos de la bienvenida a partir de los puntos que cargó el mapa. El total es el mismo que muestra el panel
+ * de estadísticas sin filtros; las fotos salen de los puntos con `foto_id` válido (`urlDeFoto` devuelve null si no hay).
+ */
+export function datosBienvenida(
+  features: readonly { properties?: Record<string, unknown> | null }[],
+  urlDeFoto: (props: Record<string, unknown> | null | undefined) => string | null,
+  n: number = FOTOS_MOSAICO,
+  azar: () => number = Math.random,
+): DatosBienvenida {
+  const conFoto = features.map((f) => urlDeFoto(f.properties)).filter((src): src is string => !!src);
+  return { total: features.length, fotos: elegirAlAzar([...new Set(conFoto)], n, azar) };
+}
+
 // Las variables NEXT_PUBLIC_* se reemplazan al compilar solo si se leen por su nombre completo.
 /** Video de la bienvenida. Sin la variable (o con un ID inválido) el modal se muestra sin video. */
 export const VIDEO_BIENVENIDA = idDeVideo(process.env.NEXT_PUBLIC_VIDEO_BIENVENIDA);

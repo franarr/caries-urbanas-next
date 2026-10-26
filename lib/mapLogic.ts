@@ -13,7 +13,7 @@ import { dentroDeSantaFe } from './api-admin';
 import { colorDePuntos } from './mapa-publico-capas';
 import { CHIPS_PUBLICOS } from './publico-config';
 import { RECORRIDO_ACTIVO } from './funcionalidades';
-import { EVENTO_ABRIR_BIENVENIDA, EVENTO_MAPA_LISTO } from './bienvenida';
+import { EVENTO_ABRIR_BIENVENIDA, EVENTO_MAPA_LISTO, datosBienvenida, type DatosBienvenida } from './bienvenida';
 
 // FIX PARA NEXT.JS TURBOPACK: Forzar la ruta del Web Worker
 maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -1432,7 +1432,9 @@ export function initMapApp() {
 
                 // El recorrido quedó detrás de NEXT_PUBLIC_RECORRIDO; por defecto se abre la bienvenida (components/BienvenidaModal.tsx).
                 if (RECORRIDO_ACTIVO) initTour();
-                else window.dispatchEvent(new Event(EVENTO_MAPA_LISTO));
+                else window.dispatchEvent(new CustomEvent<DatosBienvenida>(EVENTO_MAPA_LISTO, {
+                    detail: datosBienvenida(State.geojson?.features ?? [], (props) => fotoDeListado(ORIGEN_API, props).src),
+                }));
             }, 600);
         } catch (err: any) { 
             console.error('>>> Error crítico en init():', err); 

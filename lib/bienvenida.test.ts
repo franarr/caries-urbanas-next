@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { debeMostrarBienvenida, idDeVideo, marcarBienvenidaVista, urlEmbed, urlMiniatura } from './bienvenida';
+import { datosBienvenida, debeMostrarBienvenida, elegirAlAzar, idDeVideo, marcarBienvenidaVista, urlEmbed, urlMiniatura } from './bienvenida';
+
+describe('elegirAlAzar', () => {
+  it('elige hasta n elementos distintos sin tocar la lista', () => {
+    const lista = [1, 2, 3, 4, 5];
+    const elegidos = elegirAlAzar(lista, 3, () => 0.5);
+    expect(elegidos).toHaveLength(3);
+    expect(new Set(elegidos).size).toBe(3);
+    expect(elegidos.every((x) => lista.includes(x))).toBe(true);
+    expect(lista).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('con menos elementos que n devuelve todos; con n <= 0, ninguno', () => {
+    expect(elegirAlAzar(['a', 'b'], 6).sort()).toEqual(['a', 'b']);
+    expect(elegirAlAzar(['a', 'b'], 0)).toEqual([]);
+    expect(elegirAlAzar([], 3)).toEqual([]);
+  });
+});
+
+describe('datosBienvenida', () => {
+  const url = (props: Record<string, unknown> | null | undefined) => (props?.foto_id ? `/media/${props.foto_id}` : null);
+
+  it('el total cuenta todos los puntos, con foto o sin ella', () => {
+    const features = [{ properties: { foto_id: 1 } }, { properties: { foto_id: 0 } }, { properties: null }];
+    expect(datosBienvenida(features, url).total).toBe(3);
+  });
+
+  it('las fotos salen solo de puntos con foto, sin repetir, hasta n', () => {
+    const features = [1, 2, 2, 3, 0, 4, 5].map((id) => ({ properties: { foto_id: id } }));
+    const { fotos } = datosBienvenida(features, url, 3);
+    expect(fotos).toHaveLength(3);
+    expect(new Set(fotos).size).toBe(3);
+    expect(fotos.every((f) => /^\/media\/[1-5]$/.test(f))).toBe(true);
+  });
+
+  it('sin puntos: total 0 y sin fotos', () => {
+    expect(datosBienvenida([], url)).toEqual({ total: 0, fotos: [] });
+  });
+});
 
 describe('debeMostrarBienvenida', () => {
   it('la primera vez (sin marca) se abre', () => {
