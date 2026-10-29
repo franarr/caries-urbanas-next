@@ -1,8 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
-import * as turf from '@turf/turf';
 import { gsap } from 'gsap';
 import { origenDeApi } from './media-publica';
-import { siguienteMedicion, type AccionMedicion } from './medicion';
 import { arrastreCierra, direccionesAdicionalesDe, ANCHO_TARJETA_PX, esMobile, fotoDeListado, fotosDeFicha, marcarSinFoto, moverFoto, tarjetaDebeCerrarPorZoom, ALTO_PICO_POPUP_PX, OFFSET_TARJETA_PX, planEncuadre, textoContadorFotos } from './tarjeta-publica';
 import { MAX_FOTOS_DENUNCIA, subirFotosDenuncia, validarFotoDenuncia } from './denuncia-foto';
 import { limpiarImagen } from './media-imagen';
@@ -65,9 +63,6 @@ export function initMapApp() {
         heatmapData: null as any,
         activeDistricts: [] as string[],
         activeStatus: 'all',
-        isMeasuring: false,
-        measureFinished: false,
-        measurePts: [] as any[],
         carouselIndex: 0,
         carouselTotal: 4
     };
@@ -216,7 +211,6 @@ export function initMapApp() {
         map.addSource('caries-points', { type: 'geojson', data: State.geojson });
         map.addSource('caries-heat', { type: 'geojson', data: State.geojson });
         map.addSource('caries-clusters', { type: 'geojson', data: State.geojson, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
-        map.addSource('measure', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
         map.addLayer({
             id: 'heatmap',
@@ -271,15 +265,11 @@ export function initMapApp() {
             layout: { 'text-field': '{point_count_abbreviated}', 'text-font': ['Open Sans Bold'], 'text-size': 13, visibility: 'none' },
             paint: { 'text-color': '#ffffff' }
         });
-
-        map.addLayer({ id: 'measure-fill', type: 'fill', source: 'measure', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': '#4AABB5', 'fill-opacity': 0.2 } });
-        map.addLayer({ id: 'measure-line', type: 'line', source: 'measure', filter: ['==', '$type', 'LineString'], paint: { 'line-color': '#4AABB5', 'line-width': 3, 'line-dasharray': [3, 2] } });
-        map.addLayer({ id: 'measure-pts', type: 'circle', source: 'measure', filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#4AABB5', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
     }
 
     function setupMapEvents() {
         const map = State.map;
-        map.on('click', 'points', (e: any) => { if (!State.isMeasuring) openDetail(e.features[0]); });
+        map.on('click', 'points', (e: any) => openDetail(e.features[0]));
         // Al alejar mucho el mapa la tarjeta quedaría enorme frente a los puntos: se cierra pasado cierto zoom.
         // Solo cuenta el zoom de la persona (rueda, pellizco, botones): el que hace la propia apertura de la tarjeta no trae `originalEvent`.
         map.on('zoom', (e: any) => {
@@ -288,7 +278,7 @@ export function initMapApp() {
         });
         // En mobile la hoja también se cierra tocando el mapa (en escritorio lo hace el popup solo).
         map.on('click', (e: any) => {
-            if (State.isMeasuring || !esMobile(window.innerWidth)) return;
+            if (!esMobile(window.innerWidth)) return;
             if (document.getElementById('feature-detail')?.classList.contains('hidden')) return;
             const capas = ['points', 'clusters'].filter(id => map.getLayer(id));
             if (map.queryRenderedFeatures(e.point, { layers: capas }).length === 0) closeDetail();
@@ -300,8 +290,8 @@ export function initMapApp() {
             });
         });
         ['points', 'clusters'].forEach(layer => {
-            map.on('mouseenter', layer, () => { if (!State.isMeasuring) map.getCanvas().style.cursor = 'pointer'; });
-            map.on('mouseleave', layer, () => { if (!State.isMeasuring) map.getCanvas().style.cursor = ''; });
+            map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
         });
     }
 
@@ -491,8 +481,7 @@ export function initMapApp() {
                 const baseLayers = State.map.getStyle().layers;
                 baseLayers.forEach((layer: any) => {
                     const ownLayers = ['satellite-layer','distritos-fill','distritos-line','distritos-label',
-                        'heatmap','points','clusters','cluster-count','measure-fill','measure-line',
-                        'measure-pts','highlight-ring'];
+                        'heatmap','points','clusters','cluster-count','highlight-ring'];
                     if (!ownLayers.includes(layer.id)) {
                         State.map.setLayoutProperty(layer.id, 'visibility', isSat ? 'none' : 'visible');
                     }
@@ -550,103 +539,7 @@ export function initMapApp() {
             window.dispatchEvent(new Event(EVENTO_ABRIR_BIENVENIDA));
         });
 
-        const btnMeasure = document.getElementById('fab-measure');
-        // La regla activa o desactiva la herramienta; la cruz de la barra la cierra y borra la medición en un solo toque.
-        const aplicarMedicion = (accion: AccionMedicion) => {
-            const { activa } = siguienteMedicion(State.isMeasuring, accion);
-            const bar = document.getElementById('measure-bar');
-            const mapEl = document.getElementById('map');
-            if (!bar || !mapEl) return;
-            if (activa === State.isMeasuring) return;
-            State.isMeasuring = activa;
-            btnMeasure?.classList.toggle('active', activa);
-
-            if (activa) {
-                bar.classList.remove('hidden');
-                document.getElementById('measure-banner')?.classList.remove('hidden');
-                mapEl.classList.add('measure-cursor');
-                const measureText = document.getElementById('measure-text');
-                if(measureText) measureText.textContent = 'Clic en el mapa para medir';
-                State.measurePts = []; State.measureFinished = false; updateMeasure();
-                State.map.on('click', handleMeasureClick);
-            } else {
-                bar.classList.add('hidden');
-                document.getElementById('measure-banner')?.classList.add('hidden');
-                mapEl.classList.remove('measure-cursor');
-                State.map.off('click', handleMeasureClick);
-                clearMeasure();
-            }
-        };
-        btnMeasure?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            aplicarMedicion('regla');
-        });
-        document.getElementById('measure-clear')?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            aplicarMedicion('cruz');
-        });
-        document.getElementById('measure-finish')?.addEventListener('click', () => {
-            const textEl = document.getElementById('measure-text');
-            if(!textEl) return;
-            if (State.measurePts.length >= 3) {
-                State.measureFinished = true;
-                updateMeasure();
-                const area = turf.area(turf.polygon([[...State.measurePts, State.measurePts[0]]]));
-                const areaText = area >= 10000 ? `${(area / 10000).toFixed(2)} ha` : `${area.toFixed(1)} m²`;
-                textEl.textContent = `✅ Área: ${areaText}`;
-            } else if (State.measurePts.length === 2) {
-                State.measureFinished = true;
-                updateMeasure();
-                const dist = turf.length(turf.lineString(State.measurePts), { units: 'meters' });
-                const distText = dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${dist.toFixed(1)} m`;
-                textEl.textContent = `✅ Distancia: ${distText}`;
-            }
-        });
-
         document.getElementById('btn-open-stats')?.addEventListener('click', () => { updateStats(); openModal('modal-stats'); });
-    }
-
-    // ─── MEASURE LOGIC ───────────────────────────────────
-    function handleMeasureClick(e: any) {
-        if (!State.isMeasuring || State.measureFinished) return;
-        State.measurePts.push([e.lngLat.lng, e.lngLat.lat]);
-        updateMeasure(); updateMeasureText();
-    }
-    function updateMeasure() {
-        const feats: any[] = [];
-        State.measurePts.forEach(c => feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c } }));
-        
-        let lineCoords = [...State.measurePts];
-        if (State.measureFinished && State.measurePts.length >= 3) {
-            lineCoords.push(State.measurePts[0]);
-        }
-        if (lineCoords.length >= 2) {
-            feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: lineCoords } });
-        }
-        if (State.measurePts.length >= 3) {
-            feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...State.measurePts, State.measurePts[0]]] } });
-        }
-        State.map.getSource('measure')?.setData({ type: 'FeatureCollection', features: feats });
-    }
-    function updateMeasureText() {
-        if (State.measureFinished) return;
-        const el = document.getElementById('measure-text');
-        if(!el) return;
-        if (State.measurePts.length < 2) { el.textContent = `${State.measurePts.length} punto(s) — clic para agregar`; return; }
-        const dist = turf.length(turf.lineString(State.measurePts), { units: 'meters' });
-        let text = dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${dist.toFixed(1)} m`;
-        if (State.measurePts.length >= 3) {
-            const area = turf.area(turf.polygon([[...State.measurePts, State.measurePts[0]]]));
-            text += area >= 10000 ? ` · ${(area / 10000).toFixed(2)} ha` : ` · ${area.toFixed(1)} m²`;
-        }
-        el.textContent = `📏 ${text} (${State.measurePts.length} vértices)`;
-    }
-    function clearMeasure() {
-        State.measurePts = []; 
-        State.measureFinished = false;
-        updateMeasure();
-        const el = document.getElementById('measure-text');
-        if(el) el.textContent = 'Clic en el mapa para medir';
     }
 
     // ─── FEATURE DETAIL ──────────────────────────────────
@@ -1394,7 +1287,7 @@ export function initMapApp() {
             
             // Ocultar capas base de CartoDB (satélite es default)
             const ownLayers = ['satellite-layer','distritos-fill','distritos-line','distritos-label',
-                'heatmap','points','clusters','cluster-count','measure-fill','measure-line','measure-pts','highlight-ring'];
+                'heatmap','points','clusters','cluster-count','highlight-ring'];
             State.map.getStyle().layers.forEach((layer: any) => {
                 if (!ownLayers.includes(layer.id)) {
                     State.map.setLayoutProperty(layer.id, 'visibility', 'none');

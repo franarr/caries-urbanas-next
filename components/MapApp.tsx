@@ -60,14 +60,13 @@ export default function MapApp() {
             {/* ========== SIDEBAR (RIGHT FABS) ========== */}
             <div id="right-sidebar">
                 <div className="sidebar-fabs">
-                    {/* Measure */}
+                    {/* Lucas Simoniello: su foto lleva a su Instagram */}
                     <div className="fab-item">
-                        <button className="fab" id="fab-measure" title="Herramienta de Medición">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                <rect x="2" y="7" width="20" height="10" rx="2" ry="2"/><line x1="6" y1="7" x2="6" y2="11"/><line x1="10" y1="7" x2="10" y2="9"/><line x1="14" y1="7" x2="14" y2="11"/><line x1="18" y1="7" x2="18" y2="9"/>
-                            </svg>
-                        </button>
-                        <span className="fab-label">Medir</span>
+                        <a className="fab fab-foto" href="https://www.instagram.com/lucassimoniello/" target="_blank" rel="noopener noreferrer" title="Instagram del concejal Lucas Simoniello" aria-label="Instagram del concejal Lucas Simoniello (se abre en otra pestaña)">
+                            {/* Ya viene recortada a 160px (3x del botón): se sirve tal cual */}
+                            <Image src="/brand/lucas-simoniello.webp" alt="" width={52} height={52} unoptimized />
+                        </a>
+                        <span className="fab-label">¡Hablemos!</span>
                     </div>
                     {/* Mi ubicación: centra el mapa en el dispositivo (si el navegador no la ofrece, se quita) */}
                     <div className="fab-item">
@@ -120,15 +119,7 @@ export default function MapApp() {
                 </button>
             </div>
 
-            {/* ========== MEASURE MODE BANNER ========== */}
-            <div id="measure-banner" className="measure-banner hidden">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <rect x="2" y="7" width="20" height="10" rx="2" ry="2"/><line x1="6" y1="7" x2="6" y2="11"/><line x1="10" y1="7" x2="10" y2="9"/><line x1="14" y1="7" x2="14" y2="11"/><line x1="18" y1="7" x2="18" y2="9"/>
-                </svg>
-                Modo medición activo &mdash; tocá el mapa para agregar puntos
-            </div>
-
-            {/* ========== BIENVENIDA (primera visita; se vuelve a abrir desde Info) ========== */}
+            {/* ========== BIENVENIDA (en cada visita; se vuelve a abrir desde Info) ========== */}
             <BienvenidaModal />
 
             {/* ========== ONBOARDING TOUR (apagado salvo NEXT_PUBLIC_RECORRIDO=1, ver .env.example) ========== */}
@@ -455,13 +446,6 @@ export default function MapApp() {
                         </button>
                     </div>
                 </div>
-            </div>
-
-            {/* ========== MEASURE TOOLTIP ========== */}
-            <div id="measure-bar" className="measure-bar hidden">
-                <span id="measure-text">Clic para medir</span>
-                <button id="measure-finish" className="btn-primary" style={{ padding: '4px 12px', fontSize: '11px', marginLeft: '8px', borderRadius: '20px' }}>&#10003; Listo</button>
-                <button id="measure-clear" className="measure-clear" title="Limpiar medición">×</button>
             </div>
         </>
     );
