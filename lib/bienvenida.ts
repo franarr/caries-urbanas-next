@@ -1,34 +1,11 @@
 /**
- * Lógica del modal de bienvenida del mapa público: si abrirlo solo (primera visita) y las URLs del
- * video de YouTube. Sin React ni `window`, para poder probarla.
+ * Lógica del modal de bienvenida del mapa público (se abre en cada visita): las fotos del mosaico y las URLs
+ * del video de YouTube. Sin React ni `window`, para poder probarla.
  */
-
-export const CLAVE_BIENVENIDA = 'caries_bienvenida_vista';
 
 /** Eventos de `window` con los que lib/mapLogic.ts abre la bienvenida: al terminar de cargar el mapa y desde el modal Info. */
 export const EVENTO_MAPA_LISTO = 'caries:mapa-listo';
 export const EVENTO_ABRIR_BIENVENIDA = 'caries:abrir-bienvenida';
-
-/**
- * Se abre sola solo si nunca se marcó como vista. Si el almacenamiento no se puede leer (modo
- * privado, cookies bloqueadas) no se abre: no hay forma de recordarla y se abriría en cada visita.
- */
-export function debeMostrarBienvenida(leer: () => string | null): boolean {
-  try {
-    return leer() === null;
-  } catch {
-    return false;
-  }
-}
-
-/** Marca la bienvenida como vista. Si el almacenamiento falla no pasa nada. */
-export function marcarBienvenidaVista(escribir: (valor: string) => void): void {
-  try {
-    escribir('1');
-  } catch {
-    // Sin almacenamiento: tampoco se va a abrir sola (ver debeMostrarBienvenida).
-  }
-}
 
 /** ID de video de YouTube válido (11 caracteres) o null. */
 export function idDeVideo(valor: string | null | undefined): string | null {

@@ -1,11 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import Image, { getImageProps } from 'next/image';
 import { Play } from 'lucide-react';
-import { CLAVE_BIENVENIDA, EVENTO_ABRIR_BIENVENIDA, EVENTO_MAPA_LISTO, VIDEO_BIENVENIDA, debeMostrarBienvenida, marcarBienvenidaVista, urlEmbed, urlMiniatura, type DatosBienvenida } from '../lib/bienvenida';
+import { EVENTO_ABRIR_BIENVENIDA, EVENTO_MAPA_LISTO, VIDEO_BIENVENIDA, urlEmbed, urlMiniatura, type DatosBienvenida } from '../lib/bienvenida';
 
 const FOCUSABLES = 'button, [href], iframe, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * src y srcSet optimizados de una foto del mosaico. Recuadros: en mobile 3 columnas de ~120px; en escritorio
+ * 6 columnas de 230px de alto, donde una foto apaisada recortada con `cover` ocupa ~360px de ancho.
+ */
+function propsDeMiniatura(src: string) {
+    const { props } = getImageProps({ src, alt: '', width: 384, height: 288, sizes: '(max-width: 640px) 120px, 360px' });
+    return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
+}
 
 export default function BienvenidaModal() {
     const [abierto, setAbierto] = useState(false);
@@ -35,9 +44,7 @@ export default function BienvenidaModal() {
         const alCargarMapa = (e: Event) => {
             const detalle = (e as CustomEvent<DatosBienvenida | undefined>).detail;
             if (detalle) setDatos(detalle);
-            if (!debeMostrarBienvenida(() => localStorage.getItem(CLAVE_BIENVENIDA))) return;
-            // Se marca al abrirse: si recargan con el modal abierto no se repite.
-            marcarBienvenidaVista((v) => localStorage.setItem(CLAVE_BIENVENIDA, v));
+            // Se abre en cada visita, no solo la primera.
             abrir();
         };
         window.addEventListener(EVENTO_MAPA_LISTO, alCargarMapa);
@@ -92,11 +99,11 @@ export default function BienvenidaModal() {
                         {fotos.length > 0 && (
                             <div className="bienvenida-mosaico" aria-hidden="true">
                                 {fotos.map((src) => (
-                                    // Fotos del backend (redirect a URL firmada): no pasan por el optimizador de imágenes
+                                    // Los originales pesan hasta 2,5 MB: el optimizador los baja al tamaño del recuadro (ver next.config.ts)
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
                                         key={src}
-                                        src={src}
+                                        {...propsDeMiniatura(src)}
                                         alt=""
                                         decoding="async"
                                         fetchPriority="low"

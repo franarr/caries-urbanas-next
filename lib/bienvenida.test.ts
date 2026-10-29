@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datosBienvenida, debeMostrarBienvenida, elegirAlAzar, idDeVideo, marcarBienvenidaVista, urlEmbed, urlMiniatura } from './bienvenida';
+import { datosBienvenida, elegirAlAzar, idDeVideo, urlEmbed, urlMiniatura } from './bienvenida';
 
 describe('elegirAlAzar', () => {
   it('elige hasta n elementos distintos sin tocar la lista', () => {
@@ -36,34 +36,6 @@ describe('datosBienvenida', () => {
 
   it('sin puntos: total 0 y sin fotos', () => {
     expect(datosBienvenida([], url)).toEqual({ total: 0, fotos: [] });
-  });
-});
-
-describe('debeMostrarBienvenida', () => {
-  it('la primera vez (sin marca) se abre', () => {
-    expect(debeMostrarBienvenida(() => null)).toBe(true);
-  });
-
-  it('si ya se vio no se abre', () => {
-    expect(debeMostrarBienvenida(() => '1')).toBe(false);
-    expect(debeMostrarBienvenida(() => '')).toBe(false);
-  });
-
-  it('si el almacenamiento falla no se abre (no puede recordarla)', () => {
-    expect(debeMostrarBienvenida(() => { throw new Error('SecurityError'); })).toBe(false);
-  });
-
-  it('después de marcarla ya no se abre', () => {
-    const datos = new Map<string, string>();
-    expect(debeMostrarBienvenida(() => datos.get('k') ?? null)).toBe(true);
-    marcarBienvenidaVista((v) => datos.set('k', v));
-    expect(debeMostrarBienvenida(() => datos.get('k') ?? null)).toBe(false);
-  });
-});
-
-describe('marcarBienvenidaVista', () => {
-  it('si escribir falla no propaga el error', () => {
-    expect(() => marcarBienvenidaVista(() => { throw new Error('QuotaExceededError'); })).not.toThrow();
   });
 });
 
