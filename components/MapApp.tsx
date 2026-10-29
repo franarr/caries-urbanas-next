@@ -60,14 +60,13 @@ export default function MapApp() {
             {/* ========== SIDEBAR (RIGHT FABS) ========== */}
             <div id="right-sidebar">
                 <div className="sidebar-fabs">
-                    {/* Measure */}
+                    {/* Lucas Simoniello: su foto lleva a su Instagram */}
                     <div className="fab-item">
-                        <button className="fab" id="fab-measure" title="Herramienta de Medición">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                <rect x="2" y="7" width="20" height="10" rx="2" ry="2"/><line x1="6" y1="7" x2="6" y2="11"/><line x1="10" y1="7" x2="10" y2="9"/><line x1="14" y1="7" x2="14" y2="11"/><line x1="18" y1="7" x2="18" y2="9"/>
-                            </svg>
-                        </button>
-                        <span className="fab-label">Medir</span>
+                        <a className="fab fab-foto" href="https://www.instagram.com/lucassimoniello/" target="_blank" rel="noopener noreferrer" title="Instagram del concejal Lucas Simoniello" aria-label="Instagram del concejal Lucas Simoniello (se abre en otra pestaña)">
+                            {/* Ya viene recortada a 160px (3x del botón): se sirve tal cual */}
+                            <Image src="/brand/lucas-simoniello.webp" alt="" width={52} height={52} unoptimized />
+                        </a>
+                        <span className="fab-label">¡Hablemos!</span>
                     </div>
                     {/* Mi ubicación: centra el mapa en el dispositivo (si el navegador no la ofrece, se quita) */}
                     <div className="fab-item">
@@ -87,17 +86,6 @@ export default function MapApp() {
                         </button>
                         <span className="fab-label">Info</span>
                     </div>
-                    {/* Participate (se apaga con NEXT_PUBLIC_PARTICIPACION=0) */}
-                    {PARTICIPACION_ACTIVA && (
-                    <div className="fab-item">
-                        <button className="fab" id="fab-participate" title="Participación Ciudadana">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                            </svg>
-                        </button>
-                        <span className="fab-label">Participar</span>
-                    </div>
-                    )}
                     {/* Layers */}
                     <div className="fab-item">
                         <button className="fab" id="fab-layers" title="Capas">
@@ -107,6 +95,17 @@ export default function MapApp() {
                         </button>
                         <span className="fab-label">Capas</span>
                     </div>
+                    {/* Participate (se apaga con NEXT_PUBLIC_PARTICIPACION=0). Abajo y en color: es la acción principal. */}
+                    {PARTICIPACION_ACTIVA && (
+                    <div className="fab-item">
+                        <button className="fab fab-destacado" id="fab-participate" title="Participación Ciudadana">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </button>
+                        <span className="fab-label">Participar</span>
+                    </div>
+                    )}
                 </div>
             </div>
 
@@ -120,15 +119,7 @@ export default function MapApp() {
                 </button>
             </div>
 
-            {/* ========== MEASURE MODE BANNER ========== */}
-            <div id="measure-banner" className="measure-banner hidden">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <rect x="2" y="7" width="20" height="10" rx="2" ry="2"/><line x1="6" y1="7" x2="6" y2="11"/><line x1="10" y1="7" x2="10" y2="9"/><line x1="14" y1="7" x2="14" y2="11"/><line x1="18" y1="7" x2="18" y2="9"/>
-                </svg>
-                Modo medición activo &mdash; tocá el mapa para agregar puntos
-            </div>
-
-            {/* ========== BIENVENIDA (primera visita; se vuelve a abrir desde Info) ========== */}
+            {/* ========== BIENVENIDA (en cada visita; se vuelve a abrir desde Info) ========== */}
             <BienvenidaModal />
 
             {/* ========== ONBOARDING TOUR (apagado salvo NEXT_PUBLIC_RECORRIDO=1, ver .env.example) ========== */}
@@ -216,27 +207,25 @@ export default function MapApp() {
                         {/* Slide 1 */}
                         <div className="carousel-slide active" data-slide="0">
                             <h2 className="modal-title">Caries Urbanas</h2>
-                            <p className="modal-subtitle" style={{ fontSize: '10px' }}>Sistema de gestión integral</p>
+                            <p className="modal-subtitle">Sistema de gestión integral</p>
+                            {/* Misma línea que "Criterios": una bajada corta y una lista con ícono y etiqueta en negrita */}
                             <div className="modal-body">
-                                <p>Las caries urbanas son heridas en la ciudad que, por abandono o desuso, afectan el entorno y la vida cotidiana de los vecinos.</p>
-                                <p>Trabajamos para identificarlas, conocer su estado y construir propuestas para transformarlas.</p>
-                                <p>¡Sumate a mapearlas! Si conocés una carie urbana, contanos. También podés consultar su estado actual, conocer los procesos administrativos y explorar los caminos posibles para encontrar una solución.</p>
-                                <p><strong>¿QUÉ SON LAS CARIES URBANAS?</strong></p>
-                                <p>Inmuebles públicos o privados que se encuentren en gran estado de abandono y que generen un impacto negativo en el entorno urbano.</p>
-                                <p style={{ marginTop: '14px', marginBottom: '6px' }}><strong>OBJETIVOS</strong></p>
-                                <ul className="icon-list" style={{ fontSize: '12.5px' }}>
-                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> <span>Fortalecer la gestión activa del uso del suelo municipal.</span></li>
-                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span>Fomentar el desarrollo urbano, económico y social.</span></li>
-                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span>Detectar oportunidades para intervenciones estratégicas y desalentar la especulación.</span></li>
+                                <p className="info-bajada">Inmuebles públicos o privados en gran estado de abandono que generan un impacto negativo en el entorno urbano: <strong>heridas en la ciudad</strong> que afectan la vida cotidiana de los vecinos.</p>
+                                <ul className="icon-list">
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> <span><strong>Qué hacemos:</strong> Identificarlas, conocer su estado y construir propuestas para transformarlas.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> <span><strong>Uso del suelo:</strong> Fortalecer la gestión activa del suelo municipal.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> <span><strong>Desarrollo:</strong> Fomentar el desarrollo urbano, económico y social.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span><strong>Intervención:</strong> Detectar oportunidades estratégicas y desalentar la especulación.</span></li>
                                 </ul>
+                                {PARTICIPACION_ACTIVA && <p className="info-sumate">¿Conocés una carie urbana? Sumala al mapa desde <strong>Participar</strong>.</p>}
                             </div>
                         </div>
                         {/* Slide 2 */}
                         <div className="carousel-slide" data-slide="1">
                             <h2 className="modal-title">Criterios</h2>
-                            <p className="modal-subtitle" style={{ fontSize: '10px' }}>Calificación de Caries Urbanas</p>
+                            <p className="modal-subtitle">Calificación de Caries Urbanas</p>
                             <div className="modal-body">
-                                <ul className="icon-list" style={{ fontSize: '13px' }}>
+                                <ul className="icon-list">
                                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="8" y1="18" x2="8.01" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/></svg> <span><strong>Estado edilicio:</strong> Abandono o desuso por un período superior a 3 años, falta de mantenimiento.</span></li>
                                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg> <span><strong>Estado de mantenimiento:</strong> Incumplimientos en higiene y seguridad.</span></li>
                                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg> <span><strong>Situación dominial:</strong> Irregularidades y conflictos legales.</span></li>
@@ -248,14 +237,16 @@ export default function MapApp() {
                         {/* Slide 3 */}
                         <div className="carousel-slide" data-slide="2">
                             <h2 className="modal-title">Estrategias</h2>
-                            <p className="modal-subtitle" style={{ fontSize: '10px' }}>Intervención Urbanística</p>
-                            <div className="modal-body" style={{ fontSize: '13px' }}>
-                                <p><strong>Grandes áreas de caries urbanas:</strong> Generación de espacios verdes, reservas para el Banco de Tierras, o distritos especiales para vivienda e infraestructura.</p>
-                                <p><strong>Inmuebles vacantes individuales:</strong> Evaluación caso por caso para aplicar Tributos, Multas, Convenios Urbanísticos, Bonos de edificabilidad o adquisición.</p>
-                                <p><strong>Planes de utilización:</strong> Los propietarios calificados podrán presentar planes para la reactivación de los inmuebles.</p>
-                                <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-                                    <a href="https://drive.google.com/file/d/1CkAC-pHbmfREvxin3budFuWh_AHp-JDN/view?usp=sharing" className="btn-primary" style={{ flex: 1, padding: '10px', fontSize: '12px' }} target="_blank" rel="noopener noreferrer">Proyecto Legislativo</a>
-                                    <a href="https://lucassimoniello.com.ar/caries-urbanas/" className="btn-secondary" style={{ flex: 1, padding: '10px', fontSize: '12px' }} target="_blank" rel="noopener noreferrer">Web Oficial</a>
+                            <p className="modal-subtitle">Intervención Urbanística</p>
+                            <div className="modal-body">
+                                <ul className="icon-list">
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> <span><strong>Grandes áreas de caries urbanas:</strong> Generación de espacios verdes, reservas para el Banco de Tierras, o distritos especiales para vivienda e infraestructura.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> <span><strong>Inmuebles vacantes individuales:</strong> Evaluación caso por caso para aplicar Tributos, Multas, Convenios Urbanísticos, Bonos de edificabilidad o adquisición.</span></li>
+                                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg> <span><strong>Planes de utilización:</strong> Los propietarios calificados podrán presentar planes para la reactivación de los inmuebles.</span></li>
+                                </ul>
+                                <div className="info-enlaces">
+                                    <a href="https://drive.google.com/file/d/1CkAC-pHbmfREvxin3budFuWh_AHp-JDN/view?usp=sharing" className="btn-primary" target="_blank" rel="noopener noreferrer">Proyecto Legislativo</a>
+                                    <a href="https://lucassimoniello.com.ar/caries-urbanas/" className="btn-secondary" target="_blank" rel="noopener noreferrer">Web Oficial</a>
                                 </div>
                             </div>
                         </div>
@@ -455,13 +446,6 @@ export default function MapApp() {
                         </button>
                     </div>
                 </div>
-            </div>
-
-            {/* ========== MEASURE TOOLTIP ========== */}
-            <div id="measure-bar" className="measure-bar hidden">
-                <span id="measure-text">Clic para medir</span>
-                <button id="measure-finish" className="btn-primary" style={{ padding: '4px 12px', fontSize: '11px', marginLeft: '8px', borderRadius: '20px' }}>&#10003; Listo</button>
-                <button id="measure-clear" className="measure-clear" title="Limpiar medición">×</button>
             </div>
         </>
     );

@@ -132,6 +132,11 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
     .fab:hover { background: var(--accent); color: white; border-color: var(--accent); transform: scale(1.08); box-shadow: var(--shadow-lg), 0 0 12px var(--accent-glow); }
 }
 .fab.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+/* Acción principal (Participar): siempre en color de acento; al pasar el mouse se oscurece. */
+.fab.fab-destacado { background: var(--accent); color: white; border-color: var(--accent); box-shadow: var(--shadow-md), 0 0 12px var(--accent-glow); }
+@media (hover: hover) {
+    .fab.fab-destacado:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+}
 
 /* ===== BOTTOM PILL ===== */
 #bottom-bar-container { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 90; transition: opacity 0.25s ease; }
@@ -158,6 +163,13 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 .icon-list { list-style: none; margin: 10px 0; padding: 0; }
 .icon-list li { padding: 10px 0; border-bottom: 1px solid var(--border); font-family: var(--font-body); font-size: 14px; display: flex; align-items: flex-start; gap: 12px; }
 .icon-list li:last-child { border-bottom: none; }
+/* Modal Info, primera slide: bajada sobre la lista y cierre que invita a participar */
+.info-bajada { font-size: 14px; line-height: 1.6; color: var(--text-dark); }
+.info-sumate { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-body); }
+.info-sumate strong { color: var(--accent); }
+/* Modal Info, slide Estrategias: enlaces a la propuesta como cierre, separados de la lista */
+.info-enlaces { display: flex; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.info-enlaces a { flex: 1; padding: 10px; font-size: 12px; }
 .icon-list svg { width: 18px; height: 18px; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
 
 /* Form Controls */
@@ -463,19 +475,13 @@ h5, .type-h5 { font-family: var(--font-heading); font-size: 16px; font-weight: 7
 .detail-btn-maps { height: 40px; padding: 0 16px; font-size: 13px; }
 
 /* Mientras la hoja mobile está abierta, los botones flotantes se esconden. */
+/* Foto (Lucas Simoniello): la imagen llena el círculo; el borde de acento marca que es un enlace. */
+.fab.fab-foto { overflow: hidden; padding: 0; border: 2px solid var(--accent); }
+.fab.fab-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fab.fab-foto:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
 body.detail-open #right-sidebar,
 body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
-
-/* ===== MEASURE BAR ===== */
-.measure-bar { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 150; background: var(--bg-white); border: 1px solid var(--border); border-radius: var(--radius-full); box-shadow: var(--shadow-lg); padding: 10px 20px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--text-dark); white-space: nowrap; }
-.measure-bar.hidden { display: none; }
-.measure-clear { width: 24px; height: 24px; border: none; background: var(--border); border-radius: 50%; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: all 0.2s; }
-.measure-clear:hover { background: var(--accent-10); color: var(--accent); }
-.measure-cursor .maplibregl-canvas { cursor: crosshair !important; }
-
-/* ===== MEASURING BANNER ===== */
-.measure-banner { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 150; background: rgba(26,26,46,0.92); color: white; padding: 8px 18px; border-radius: var(--radius-full); font-size: 12px; font-weight: 500; font-family: var(--font); box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 8px; white-space: nowrap; backdrop-filter: blur(8px); }
-.measure-banner.hidden { display: none; }
 
 /* ===== LAYER MODAL DESKTOP (Floating Panel) ===== */
 @media (min-width: 769px) {
@@ -523,9 +529,6 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
     
     #bottom-bar-container { bottom: 16px; width: 90%; }
     .bottom-pill { width: 100%; justify-content: center; padding: 12px 16px; font-size: 13px; }
-
-    .measure-bar { bottom: 70px; font-size: 12px; padding: 8px 16px; }
-    .measure-banner { top: 70px; font-size: 11px; padding: 6px 14px; }
 
     /* District checkboxes 1 column on mobile */
     #district-checkboxes { grid-template-columns: 1fr !important; }
@@ -594,36 +597,89 @@ body.detail-open #bottom-bar-container { opacity: 0; pointer-events: none; }
 /* ── Bienvenida del mapa público (components/BienvenidaModal.tsx) ── */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .modal.bienvenida { z-index: 1000; padding: 16px; align-items: center; }
-.bienvenida-card { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: calc(100dvh - 32px); background: var(--bg-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); overflow: hidden; animation: bienvenidaEntra 0.35s var(--ease); }
-.bienvenida-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 28px 28px 8px; }
-.bienvenida-logo { display: block; width: auto; height: 80px; margin: 0 auto 20px; }
-.bienvenida-texto { max-width: 62ch; margin-bottom: 20px; }
-.bienvenida-bajada { margin: 0 0 6px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--text-dark); }
-.bienvenida-invitacion { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-body); }
-.bienvenida-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: var(--text-dark); }
+.bienvenida-card { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 860px; max-height: calc(100dvh - 32px); background: var(--bg-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); overflow: hidden; animation: bienvenidaEntra 0.35s var(--ease); }
+.bienvenida-cerrar { background: var(--bg-white); color: var(--text-body); box-shadow: var(--shadow-md); }
+.bienvenida-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 28px 8px; }
+
+/* Portada: fotos reales de relevamientos en blanco y negro, como un legajo; el sello es lo único en color. */
+.bienvenida-portada { position: relative; height: 230px; margin: 0 -28px; }
+.bienvenida-portada::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 48%, color-mix(in srgb, var(--bg-white) 75%, transparent) 76%, var(--bg-white) 97%); pointer-events: none; }
+/* Filas en minmax(0, 1fr): con "auto" una foto vertical estiraba la fila por debajo del degradé y tapaba la cifra. */
+.bienvenida-mosaico { position: absolute; inset: 0; overflow: hidden; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: minmax(0, 1fr); gap: 3px; background: color-mix(in srgb, var(--text-dark) 8%, var(--bg-white)); }
+.bienvenida-mosaico img { display: block; width: 100%; height: 100%; min-width: 0; object-fit: cover; filter: grayscale(1) contrast(1.08); opacity: 0; transition: opacity 0.6s var(--ease); }
+.bienvenida-mosaico img.cargada { opacity: 1; }
+.bienvenida-sello { position: absolute; z-index: 1; left: 0; right: 0; bottom: -6px; width: auto; height: 108px; margin: 0 auto; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--bg-white) 80%, transparent)); animation: bienvenidaSello 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) 0.3s both; }
+/* Sin fotos (el mapa no trajo datos o todas fallaron): el sello vuelve a ser un logo arriba del texto. */
+.bienvenida-portada--sin-fotos { height: auto; margin: 0; padding-top: 28px; }
+.bienvenida-portada--sin-fotos::after { content: none; }
+.bienvenida-portada--sin-fotos .bienvenida-sello { position: static; display: block; height: 80px; animation: none; }
+
+.bienvenida-cifra { margin: 18px auto 22px; max-width: 44ch; text-align: center; font-family: var(--font-heading); font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--text-body); text-wrap: balance; }
+.bienvenida-cifra strong { margin-right: 4px; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.bienvenida-columnas { display: grid; gap: 20px; }
+@media (min-width: 760px) {
+    .bienvenida-columnas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+}
+.bienvenida-texto { max-width: 62ch; }
+.bienvenida-texto p { text-wrap: pretty; }
+/* Plus Jakarta Sans trae un espacio angosto (~0,17em) y Windows lo redondea a píxeles enteros: a 14-16px
+   quedaba en 2px y las palabras se veían pegadas. Archivo (título y lema) no lo necesita. */
+.bienvenida-texto .bienvenida-bajada { margin: 0 0 12px; font-family: var(--font-heading); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--text-dark); text-wrap: balance; }
+.bienvenida-invitacion { margin: 0; font-size: 14px; line-height: 1.55; word-spacing: 0.08em; color: var(--text-body); }
+.bienvenida-invitacion + .bienvenida-invitacion { margin-top: 4px; }
+.bienvenida-invitacion strong { font-weight: 700; color: var(--text-dark); }
+.bienvenida-lema { margin: 18px 0 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-dark); }
+.bienvenida-lema strong { font-size: inherit; font-weight: 800; color: var(--accent); }
+@media (min-width: 760px) {
+    .bienvenida-texto .bienvenida-bajada { font-size: 26px; }
+}
+
+.bienvenida-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: var(--text-dark); box-shadow: var(--shadow-lg); }
 .bienvenida-video iframe { display: block; width: 100%; height: 100%; border: 0; }
-.bienvenida-play { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
-.bienvenida-play img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bienvenida-play { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.bienvenida-play img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease); }
 .bienvenida-play:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.bienvenida-play-icono { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 12px var(--accent-glow); transition: transform 0.2s var(--ease), background 0.2s; }
-.bienvenida-play:hover .bienvenida-play-icono { background: var(--accent-dark); transform: scale(1.06); }
-.bienvenida-play-icono svg { width: 28px; height: 28px; margin-left: 3px; fill: currentColor; }
-.bienvenida-lema { margin: 20px 0 4px; text-align: center; font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-dark); }
-.bienvenida-lema strong { color: var(--accent); }
-.bienvenida-pie { flex-shrink: 0; padding: 12px 28px 24px; }
+.bienvenida-play-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 44px 16px 14px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--text-dark) 70%, transparent) 45%, color-mix(in srgb, var(--text-dark) 92%, transparent)); }
+.bienvenida-play-icono { flex-shrink: 0; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 12px var(--accent-glow); transition: transform 0.2s var(--ease), background 0.2s; }
+.bienvenida-play-icono svg { width: 24px; height: 24px; margin-left: 3px; fill: currentColor; }
+.bienvenida-play-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bienvenida-play-titulo { font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1.2; color: white; }
+.bienvenida-play-autor { font-size: 13px; line-height: 1.3; color: color-mix(in srgb, white 82%, transparent); }
+@media (hover: hover) {
+    .bienvenida-play:hover .bienvenida-play-icono { background: var(--accent-dark); transform: scale(1.06); }
+    .bienvenida-play:hover img { transform: scale(1.03); }
+}
+.bienvenida-pie { flex-shrink: 0; padding: 14px 28px 24px; }
 .bienvenida-pie .btn-primary { width: 100%; }
 /* Mientras está abierta se oculta la barra inferior, como con los demás modales (openModal en lib/mapLogic.ts). */
 body.bienvenida-abierta #bottom-bar-container { opacity: 0 !important; pointer-events: none !important; }
 .info-ver-bienvenida { display: block; margin: 12px auto 0; padding: 4px 8px; border: none; background: none; color: var(--accent); font-family: var(--font); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .info-ver-bienvenida:hover { color: var(--accent-dark); }
 @keyframes bienvenidaEntra { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+/* El sello cae sobre las fotos como un sello de goma: llega grande y girado, rebota apenas y se asienta. */
+@keyframes bienvenidaSello {
+    0% { opacity: 0; transform: scale(1.4) rotate(-7deg); }
+    55% { opacity: 1; transform: scale(0.96) rotate(0.5deg); }
+    100% { opacity: 1; transform: none; }
+}
+@media (max-width: 640px) {
+    .bienvenida-portada { height: 176px; margin: 0 -18px; }
+    /* En el celular, grilla de 3 x 2; si hay menos de 6 fotos queda una sola fila de 3. */
+    .bienvenida-mosaico { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-columns: auto; grid-auto-rows: minmax(0, 1fr); }
+    .bienvenida-mosaico:not(:has(> :nth-child(6))) > :nth-child(n+4) { display: none; }
+    .bienvenida-sello { height: 88px; }
+}
 @media (max-width: 480px) {
-    .bienvenida-cuerpo { padding: 24px 18px 8px; }
-    .bienvenida-logo { height: 64px; margin-bottom: 16px; }
+    .bienvenida-cuerpo { padding: 0 18px 8px; }
+    .bienvenida-portada--sin-fotos { padding-top: 24px; }
+    .bienvenida-portada--sin-fotos .bienvenida-sello { height: 64px; }
+    .bienvenida-cifra { margin: 14px auto 18px; font-size: 15px; }
+    .bienvenida-cifra strong { font-size: 28px; }
     .bienvenida-pie { padding: 12px 18px 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .bienvenida-card { animation: none; }
-    .bienvenida-play-icono { transition: none; }
-    .bienvenida-play:hover .bienvenida-play-icono { transform: none; }
+    .bienvenida-card, .bienvenida-sello { animation: none; }
+    .bienvenida-mosaico img, .bienvenida-play img, .bienvenida-play-icono { transition: none; }
+    .bienvenida-play:hover .bienvenida-play-icono, .bienvenida-play:hover img { transform: none; }
 }
