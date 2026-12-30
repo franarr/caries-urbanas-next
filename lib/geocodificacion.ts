@@ -23,8 +23,8 @@ export const MIN_CARACTERES_BUSQUEDA = 3;
 /** Texto bajo el mapa del alta/edición mientras no hay pin: cambia según haya o no búsqueda de direcciones. */
 export function textoAyudaUbicacion(hayBuscador: boolean): string {
   return hayBuscador
-    ? 'Hacé clic en el mapa o buscá la dirección más abajo.'
-    : 'Hacé clic en el mapa para indicar la ubicación y agregá la dirección más abajo.';
+    ? 'Tocá el mapa o buscá la dirección más abajo.'
+    : 'Tocá el mapa para indicar la ubicación y agregá la dirección más abajo.';
 }
 
 export interface FeatureMapbox {

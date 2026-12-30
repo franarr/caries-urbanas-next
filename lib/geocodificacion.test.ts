@@ -61,10 +61,10 @@ describe('urlInversa', () => {
 
 describe('textoAyudaUbicacion', () => {
   it('con buscador de direcciones invita a hacer clic o buscar', () => {
-    expect(textoAyudaUbicacion(true)).toBe('Hacé clic en el mapa o buscá la dirección más abajo.');
+    expect(textoAyudaUbicacion(true)).toBe('Tocá el mapa o buscá la dirección más abajo.');
   });
 
   it('sin buscador pide la ubicación en el mapa y la dirección escrita a mano', () => {
-    expect(textoAyudaUbicacion(false)).toBe('Hacé clic en el mapa para indicar la ubicación y agregá la dirección más abajo.');
+    expect(textoAyudaUbicacion(false)).toBe('Tocá el mapa para indicar la ubicación y agregá la dirección más abajo.');
   });
 });

@@ -26,8 +26,8 @@
 
   /* ----- Tipos de inmueble: iguales en mapa, pastillas y leyenda.
          Si cambian, actualizar también lib/admin-tokens.ts ----- */
-  --tipo-carie: #1f2937;
-  --tipo-vacancia: #64748b;
+  --tipo-carie: #C2410C;
+  --tipo-vacancia: #2563EB;
   --tipo-patrimonio: #0f766e;
   --tipo-baja: #9ca3af; /* bajas en el mapa: gris tenue */
 
@@ -1355,9 +1355,6 @@ body {
   border-bottom-color: var(--accent);
 }
 
-/* Nombre corto de la pestaña: solo en mobile */
-.ficha-tab-corto { display: none; }
-
 /* ---------- PESTAÑA EXPEDIENTES ---------- */
 .panel-actions {
   display: flex;
@@ -1895,22 +1892,15 @@ body {
 .hover-tooltip {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 170px;
+  gap: 2px;
 }
 
-.hover-top {
+.hover-datos {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-}
-
-.hover-id {
-  font-family: var(--font-heading);
-  font-weight: 800;
+  gap: 6px;
   font-size: var(--fs-1);
-  color: var(--text);
+  color: var(--text-secondary);
 }
 
 /* ---------- POPUP DE CLICK EN EL MAPA (MEJORADO) ---------- */
@@ -2271,7 +2261,7 @@ body {
   }
 
   .mobile-drawer-full {
-    height: calc(100dvh - 52px) !important;
+    height: 100%;
   }
 
   .drawer-handle-bar {
@@ -3140,8 +3130,9 @@ input[type="checkbox"] {
 }
 
 .hover-address {
-  font-size: var(--fs-1);
-  color: var(--text-secondary);
+  font-size: var(--fs-2);
+  line-height: 1.3;
+  color: var(--text);
 }
 
 /* ---------- LOGIN ---------- */
@@ -3649,10 +3640,6 @@ input[type="checkbox"] {
   padding: 0;
 }
 
-.hover-top .pill {
-  flex-shrink: 0;
-}
-
 /* ==========================================================================
    ETAPA D — VISTA SATELITAL (solo si hay una fuente configurada: lib/mapa-base)
    ========================================================================== */
@@ -3680,6 +3667,155 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+/* Mapa general: los botones van en fila */
+.map-botones {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 5;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.map-botones .map-base-toggle { position: static; }
+
+.map-base-toggle[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--on-solid);
+}
+
+.map-leyenda-movil,
+.barra-movil { display: none; }
+
+/* La atribución va debajo de los botones: abajo del mapa están la leyenda y la cajonera */
+.map-botones .map-atribucion {
+  top: calc(100% + var(--sp-1));
+  bottom: auto;
+  left: 0;
+  width: max-content;
+  max-width: 260px;
+}
+
+.menu-mas {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--sp-5) var(--sp-5);
+}
+
+.menu-mas-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.menu-mas-item svg {
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+
+.menu-mas-flecha { margin-left: auto; }
+
+.menu-mas-usuario {
+  padding-top: var(--sp-3);
+  font-size: var(--fs-1);
+  color: var(--text-secondary);
+}
+
+.mcard-foto {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-field);
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.mcard-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mcard-datos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.map-popup-foto {
+  width: 280px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.map-popup-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.map-popup-foto.lista img { opacity: 1; }
+
+.figma-click-popup .maplibregl-popup-close-button {
+  top: var(--sp-2);
+  right: var(--sp-2);
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text);
+}
+
+/* "Agregar relevamiento acá": una sola línea, con la cruz al lado y sin taparla */
+.map-popup-agregar {
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 56px 0 var(--sp-4);
+}
+
+.map-popup-agregar .map-popup-link {
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Sin foto, la cruz queda sobre el texto: se le deja lugar */
+.figma-click-popup .map-popup:first-child .map-popup-top { padding-right: 40px; }
+
+.map-popup-falta {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.map-popup-abrir {
+  width: 100%;
+  margin-top: var(--sp-2);
+}
+
 .map-base-toggle:hover {
   border-color: var(--text-muted);
 }
@@ -3702,8 +3838,6 @@ input[type="checkbox"] {
    ========================================================================== */
 
 /* Elementos que solo existen en mobile: ocultos en desktop */
-.header-menu-btn,
-.header-menu-panel,
 .btn-filtros {
   display: none;
 }
@@ -3751,79 +3885,68 @@ input[type="checkbox"] {
     min-width: 0;
   }
 
-  .header-menu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
+  /* ----- Barra de navegación, fija abajo ----- */
+  .barra-movil {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
     flex-shrink: 0;
-    background: transparent;
-    border: none;
-    border-radius: var(--r-field);
-    font-size: var(--fs-3);
-    color: var(--text);
-    cursor: pointer;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
   }
 
-  .header-menu-btn:hover {
-    background: var(--surface-hover);
-  }
-
-  .header-menu-panel {
+  .barra-movil-item {
     display: flex;
     flex-direction: column;
-    position: absolute;
-    top: calc(100% + var(--sp-1));
-    right: var(--sp-2);
-    z-index: 120;
-    min-width: 220px;
-    padding: var(--sp-2);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .header-menu-link {
-    display: block;
-    min-height: 44px;
-    padding: var(--sp-3);
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
     background: transparent;
     border: none;
-    border-radius: var(--r-field);
     font-family: inherit;
-    font-size: var(--fs-2);
+    font-size: var(--fs-1);
     font-weight: 600;
-    text-align: left;
     text-decoration: none;
-    color: var(--text);
+    color: var(--text-secondary);
     cursor: pointer;
   }
 
-  .header-menu-link:hover {
-    background: var(--surface-hover);
+  .barra-movil-item svg {
+    display: block;
+    width: 22px;
+    height: 22px;
   }
 
-  .header-menu-link.active {
+  .barra-movil-item[aria-current='page'],
+  .barra-movil-item.activo {
     color: var(--accent);
   }
 
-  .header-menu-user {
-    margin-top: var(--sp-1);
-    padding: var(--sp-3);
-    border-top: 1px solid var(--border);
-    font-size: var(--fs-1);
-    color: var(--text-secondary);
+  .barra-movil-item:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -4px;
   }
 
-  .header-menu-salir {
-    color: var(--text-secondary);
+  .barra-movil-icono { position: relative; }
+
+  .barra-movil-aviso {
+    position: absolute;
+    top: -6px;
+    left: 14px;
+    min-width: 18px;
+    padding: 0 5px;
+    background: var(--danger);
+    border-radius: var(--r-pill);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    color: var(--on-solid);
   }
 
   /* ----- Dashboard: mapa a pantalla completa y cajonera abajo ----- */
   .split-dashboard {
-    --peek-h: 136px;
+    --peek-h: 118px;
   }
 
   .table-panel {
@@ -3857,9 +3980,25 @@ input[type="checkbox"] {
   }
 
   .drawer-handle-bar {
+    width: 100%;
+    min-height: 48px;
     padding: var(--sp-2) 0 var(--sp-1);
-    border-bottom: none;
+    border: none;
+    font-family: inherit;
   }
+
+  .drawer-flecha {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-left: var(--sp-1);
+    vertical-align: -4px;
+    color: var(--text-secondary);
+    transition: transform 0.2s;
+  }
+
+  .drawer-half .drawer-flecha,
+  .drawer-full .drawer-flecha { transform: rotate(180deg); }
 
   .drawer-mobile-title {
     font-size: var(--fs-2);
@@ -3872,7 +4011,8 @@ input[type="checkbox"] {
   }
 
   /* Cerrada, la cajonera muestra solo el buscador y el conteo */
-  .mobile-drawer-peek .mobile-cards-list {
+  .mobile-drawer-peek .mobile-cards-list,
+  .mobile-drawer-peek .toolbar-row > .row-menu {
     display: none;
   }
 
@@ -3886,11 +4026,11 @@ input[type="checkbox"] {
   /* Tarjetas: dirección en una línea; abajo número, tipo y distrito; "Falta N" si corresponde */
   .mobile-case-card {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     flex-shrink: 0; /* en una columna flex las tarjetas se achicarían y cortarían su contenido */
-    gap: var(--sp-1);
+    gap: var(--sp-3);
     min-height: 44px;
-    padding: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3);
   }
 
   .mcard-dir {
@@ -3929,8 +4069,26 @@ input[type="checkbox"] {
   }
 
   .drawer-half .fab-add-btn,
-  .drawer-full .fab-add-btn {
+  .drawer-full .fab-add-btn,
+  .drawer-half .map-leyenda-movil,
+  .drawer-full .map-leyenda-movil {
     display: none;
+  }
+
+  .drawer-peek .map-leyenda-movil {
+    position: absolute;
+    left: var(--sp-2);
+    bottom: calc(var(--peek-h) + var(--sp-3));
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--surface);
+    border-radius: var(--r-field);
+    box-shadow: var(--shadow-sm);
+    font-size: var(--fs-1);
+    color: var(--text);
   }
 
   /* ----- Panel "Filtros" y modales: hoja desde abajo ----- */
@@ -3969,10 +4127,6 @@ input[type="checkbox"] {
   .case-actions .btn-main,
   .case-actions .btn-outline {
     flex: 1;
-  }
-
-  .ficha-tabs {
-    overflow-x: auto;
   }
 
   .case-view {
@@ -4229,7 +4383,6 @@ input[type="checkbox"] {
   .map-base-toggle,
   .row-menu-btn,
   .header-logout-btn,
-  .header-menu-link,
   .toast-undo-btn,
   .chip-remove-btn,
   .crud-close-btn {
@@ -4293,42 +4446,6 @@ input[type="checkbox"] {
   .mobile-case-card {
     overflow-wrap: anywhere;
   }
-
-  /* ----- Pestañas de la ficha: una sola fila con scroll horizontal (sin barra), nombres cortos ----- */
-  .ficha-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .ficha-tabs::-webkit-scrollbar { display: none; }
-
-  .ficha-tab {
-    flex: none;
-    min-height: 44px;
-    padding: var(--sp-2) var(--sp-4);
-    white-space: nowrap;
-  }
-
-  .ficha-tab-largo { display: none; }
-  .ficha-tab-corto { display: inline; }
-
-  .ficha-tabs-caja { position: relative; }
-
-  .ficha-tabs-caja::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 32px;
-    pointer-events: none;
-    background: linear-gradient(to right, transparent, var(--bg-page));
-    transition: opacity 0.15s;
-  }
-
-  .ficha-tabs-caja--fin::after { opacity: 0; }
 }
 
 @keyframes notaSube { from { transform: translateY(100%); } to { transform: translateY(0); } }
@@ -4459,5 +4576,180 @@ input[type="checkbox"] {
 
   .stats-barra {
     grid-template-columns: minmax(0, 8rem) 1fr auto;
+  }
+}
+
+/* ==========================================================================
+   MOBILE: FICHA CON SECCIONES DESPLEGABLES, REPORTES Y TÍTULO DE SECCIÓN
+   ========================================================================== */
+.solo-movil,
+.header-seccion,
+.ficha-portada,
+.caratula-descripcion,
+.ficha-seccion-boton { display: none; }
+
+/* En desktop las secciones no agregan cajas: se ve solo la de la pestaña activa, como siempre */
+.ficha-secciones,
+.ficha-seccion,
+.ficha-seccion-cuerpo { display: contents; }
+
+.pin-ayuda { font-family: var(--font-body); }
+
+/* Que el estado se lea entero ("Pendiente", "Desestimado") */
+.tabla-reportes .form-select { min-width: 132px; }
+
+@media (max-width: 768px) {
+  .solo-desktop,
+  .solo-desktop-inline,
+  .header-tag { display: none; }
+
+  .solo-movil { display: inline; }
+
+  .header-seccion {
+    display: inline;
+    font-family: var(--font-heading);
+    font-size: var(--fs-2);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* El aviso no tapa la barra de abajo */
+  .toast-success { bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+  .crud-modal-header { align-items: center; }
+
+  .stats-view { padding: var(--sp-4); }
+
+  /* ----- Ficha ----- */
+  .case-view { gap: var(--sp-4); padding-top: var(--sp-1); }
+
+  .case-nav-bar { margin-bottom: calc(-1 * var(--sp-3)); }
+
+  .ficha-portada {
+    display: block;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    padding: 0;
+    background: var(--surface-hover);
+    border: none;
+    border-radius: var(--r-card);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .ficha-portada img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .caratula-descripcion {
+    display: block;
+    margin-top: var(--sp-2);
+    font-size: var(--fs-2);
+    line-height: 1.5;
+    white-space: pre-line;
+    color: var(--text);
+  }
+
+  .ficha-tabs { display: none; }
+
+  .ficha-secciones {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+  }
+
+  .ficha-seccion {
+    display: block;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ficha-seccion:last-child { border-bottom: none; }
+
+  .ficha-seccion-boton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 var(--sp-4);
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    font-size: var(--fs-2);
+    font-weight: 600;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .ficha-seccion-boton svg {
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+    transition: transform 0.2s;
+  }
+
+  .ficha-seccion.abierta .ficha-seccion-boton { color: var(--accent); }
+  .ficha-seccion.abierta .ficha-seccion-boton svg { transform: rotate(180deg); }
+
+  .ficha-seccion-cuerpo { display: none; }
+
+  .ficha-seccion.abierta .ficha-seccion-cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    padding: var(--sp-1) var(--sp-3) var(--sp-4);
+  }
+
+  /* ----- Reportes: qué y dónde primero ----- */
+  .denuncias-toolbar .category-chips-group {
+    flex-wrap: nowrap;
+    width: calc(100% + 2 * var(--sp-4));
+    margin: 0 calc(-1 * var(--sp-4));
+    padding: 0 var(--sp-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .denuncias-toolbar .category-chips-group::-webkit-scrollbar { display: none; }
+  .denuncias-toolbar .filter-chip { flex-shrink: 0; }
+  .denuncias-toolbar .btn-main { width: 100%; }
+
+  .aportes-ayuda > span:not(.activa) { display: none; }
+  .aportes-ayuda:not(:has(.activa)) { display: none; }
+
+  .table-panel-pagina .tabla-reportes tbody tr {
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .tabla-reportes .rep-motivo { order: -3; }
+  .tabla-reportes .rep-ubicacion { order: -2; font-weight: 600; }
+  .tabla-reportes .rep-fecha { order: -1; font-size: var(--fs-1); color: var(--text-secondary); }
+
+  .tabla-reportes .rep-motivo::before,
+  .tabla-reportes .rep-ubicacion::before,
+  .tabla-reportes .rep-fecha::before { display: none; }
+
+  .tabla-reportes .rep-ubicacion,
+  .tabla-reportes .rep-fecha { padding: 2px 0; }
+
+  .tabla-reportes .rep-tipo { font-size: var(--fs-3); font-weight: 700; }
+  .tabla-reportes .rep-sin-contacto { display: none; }
+
+  /* Con el dedo se tienen que reconocer como botones */
+  .tabla-reportes .action-btn-link {
+    padding: 0 var(--sp-3);
+    margin-top: var(--sp-1);
+    border: 1px solid var(--border);
+    border-radius: var(--r-field);
+    text-decoration: none;
+    color: var(--text);
   }
 }

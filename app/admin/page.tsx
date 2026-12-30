@@ -50,7 +50,7 @@ import { AdminFigmaDashboard } from '@/components/admin/AdminFigmaDashboard';
 import { AdminFigmaFicha } from '@/components/admin/AdminFigmaFicha';
 import { AdminCrudModal, type CampoFoco, type CrudResultado } from '@/components/admin/AdminCrudModal';
 import { AdminEstadoModal } from '@/components/admin/AdminEstadoModal';
-import { keyFicha, parseCasoParam, parseTabParam, urlAdmin, type TabFicha } from '@/lib/admin-nav';
+import { keyFicha, parseCasoParam, parseTabParam, parseVistaParam, urlAdmin, type TabFicha, type VistaListado } from '@/lib/admin-nav';
 import { FILTROS_INICIALES, aplicarFiltros, nrosParaExport, resumenListado, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 
 type Modal =
@@ -88,6 +88,7 @@ function AdminPanel() {
   // La vista sale de la URL: sin ?caso= es el listado, con ?caso=<id> es la ficha.
   const casoId = parseCasoParam(searchParams.get('caso'));
   const tab = parseTabParam(searchParams.get('tab'));
+  const vista = parseVistaParam(searchParams.get('vista'));
   // Último caso abierto: sigue resaltado en el mapa al volver al listado.
   const [ultimoCasoId, setUltimoCasoId] = useState<number | null>(casoId);
   // ¿Se abrió la ficha desde el listado, dentro de la app? Decide si "volver" hace back() o replace().
@@ -396,6 +397,9 @@ function AdminPanel() {
     else router.replace(urlAdmin());
   };
 
+  // Va directo al historial del navegador: es instantáneo y Next actualiza `useSearchParams` igual.
+  const handleVista = (nueva: VistaListado) => window.history.replaceState(null, '', urlAdmin({ vista: nueva }));
+
   // `replace`: cambiar de pestaña no llena el historial.
   const handleTab = (nueva: TabFicha) => {
     setAgregarTitularAlAbrir(false);
@@ -464,6 +468,8 @@ function AdminPanel() {
               catalogos={catalogos}
               isLoading={cargandoListado}
               selectedId={ultimoCasoId}
+              vista={vista}
+              onVista={handleVista}
               filtros={filtros}
               onFiltros={handleFiltros}
               onSelectCase={handleSelectCase}

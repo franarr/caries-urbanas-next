@@ -53,7 +53,7 @@ export function AdminDenunciaModal({ casos, cargandoCasos = false, guardando, er
 
   return (
     <AdminModalShell
-      titulo="Nuevo aporte"
+      titulo="Nuevo reporte"
       hint="Para cargar a mano un reporte que no llegó por el formulario del mapa."
       ancho
       bloqueado={guardando}

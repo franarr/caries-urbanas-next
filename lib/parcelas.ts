@@ -21,7 +21,7 @@ const MARGEN_GRADOS = 0.0015;
 const RUTA = '/data/parcelas';
 export const ID_CAPA_PARCELAS = 'parcelas-linea';
 const ID_FUENTE = 'parcelas';
-export const COLOR_PARCELAS = '#8a8f98';
+export const COLOR_PARCELAS = '#6b7280';
 export const COLOR_PARCELAS_SATELITE = '#ffffff';
 
 export interface Limites { oeste: number; sur: number; este: number; norte: number; }
@@ -108,6 +108,11 @@ function cargarCelda(clave: string): Promise<GeoJSON.Feature[]> {
   return p;
 }
 
+/** Prende o apaga las líneas (botón "Parcelas"). No hace nada si la capa todavía no existe. */
+export function mostrarParcelas(map: MapaMapLibre, visible: boolean): void {
+  if (map.getLayer(ID_CAPA_PARCELAS)) map.setLayoutProperty(ID_CAPA_PARCELAS, 'visibility', visible ? 'visible' : 'none');
+}
+
 /**
  * Agrega la capa (líneas finas, sin relleno ni interacción: los clics siguen yendo al mapa) y la mantiene
  * al día con la vista. Llamar en el `load` del mapa; `antesDe` deja las parcelas debajo de esa capa.
@@ -122,7 +127,7 @@ export function agregarCapaParcelas(map: MapaMapLibre, antesDe?: string): void {
       type: 'line',
       source: ID_FUENTE,
       minzoom: ZOOM_MIN_PARCELAS,
-      paint: { 'line-color': COLOR_PARCELAS, 'line-width': 0.7, 'line-opacity': 0.8 },
+      paint: { 'line-color': COLOR_PARCELAS, 'line-width': ['interpolate', ['linear'], ['zoom'], ZOOM_MIN_PARCELAS, 0.7, 18, 1.4], 'line-opacity': 0.9 },
     },
     antesDe && map.getLayer(antesDe) ? antesDe : undefined,
   );

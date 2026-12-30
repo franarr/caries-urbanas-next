@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchEstadisticas, formatearFechaHora, mensajeDeError, type EstadisticasInternas } from '@/lib/api-admin';
 import { barrasDe, cantidadSobre, type EjeEstadistica } from '@/lib/estadisticas-internas';
+import { KEY_ESTADISTICAS } from '@/lib/admin-nav';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminFooter } from '@/components/admin/AdminFooter';
 
@@ -17,7 +18,7 @@ const BLOQUES: { eje: EjeEstadistica; titulo: string; max?: number }[] = [
   { eje: 'por_vecinal', titulo: 'Por vecinal', max: 12 },
   { eje: 'bajas_por_motivo', titulo: 'Bajas por motivo' },
   { eje: 'expedientes_por_categoria', titulo: 'Expedientes por tipo' },
-  { eje: 'aportes_por_estado', titulo: 'Aportes ciudadanos por estado' },
+  { eje: 'aportes_por_estado', titulo: 'Reportes de vecinos por estado' },
 ];
 
 /**
@@ -27,7 +28,7 @@ const BLOQUES: { eje: EjeEstadistica; titulo: string; max?: number }[] = [
  */
 export default function AdminEstadisticasPage() {
   const query = useQuery({
-    queryKey: ['admin-estadisticas'],
+    queryKey: KEY_ESTADISTICAS,
     queryFn: fetchEstadisticas,
     staleTime: 1000 * 60,
   });
@@ -86,7 +87,7 @@ function Totales({ datos }: { datos: EstadisticasInternas }) {
     { etiqueta: 'Con fotos', valor: cantidadSobre(t.con_fotos, t.vigentes) },
     { etiqueta: 'Ubicación verificada', valor: cantidadSobre(t.pin_verificado, t.vigentes), ayuda: t.sin_coordenada > 0 ? `${t.sin_coordenada} sin coordenada` : undefined },
     { etiqueta: 'Altas en los últimos 30 días', valor: String(t.altas_ultimos_30_dias) },
-    { etiqueta: 'Aportes sin revisar', valor: String(t.aportes_sin_revisar), alerta: t.aportes_sin_revisar > 0 },
+    { etiqueta: 'Reportes sin revisar', valor: String(t.aportes_sin_revisar), alerta: t.aportes_sin_revisar > 0 },
   ];
   return (
     <div className="stats-totales">

@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+import { ChevronDown } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { useQuery } from '@tanstack/react-query';
@@ -30,6 +32,7 @@ import { TABS_FICHA, keyDenunciasCarie, keyVisitasCarie, type TabFicha } from '@
 import { armarCronologia } from '@/lib/cronologia';
 import { colorTipo, TOKENS, tipoVisual } from '@/lib/admin-tokens';
 import { formatearNroCaso, lineaUbicacion, urlUbicacion } from '@/lib/ficha-vista';
+import { cargarFotosPorCaso } from '@/lib/mapa-panel';
 import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
 import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
@@ -86,16 +89,6 @@ const TITULO_TAB: Record<TabFicha, string> = {
   fotos: 'Fotos',
 };
 
-/** Nombres cortos para la fila de pestañas en mobile (en desktop se ven los de `TITULO_TAB`). */
-const TITULO_TAB_CORTO: Record<TabFicha, string> = {
-  datos: 'Lote',
-  titularidad: 'Titularidad',
-  deudas: 'Deudas',
-  expedientes: 'Expedientes',
-  visitas: 'Visitas',
-  fotos: 'Fotos',
-};
-
 export function AdminFigmaFicha({
   resumen,
   ficha,
@@ -122,8 +115,6 @@ export function AdminFigmaFicha({
   titularidad,
 }: AdminFigmaFichaProps) {
   const miniMapRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const [tabsAlFinal, setTabsAlFinal] = useState(false);
   const mapInstance = useRef<maplibregl.Map | null>(null);
   const [campoAbierto, setCampoAbierto] = useState<{ campo: CampoPendiente; accion: 'no_aplica' | 'inexistente' } | null>(null);
   const [satelite, setSatelite] = useState(false);
@@ -133,30 +124,23 @@ export function AdminFigmaFicha({
     sateliteRef.current = satelite;
     const map = mapInstance.current;
     if (!map) return;
-    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
-    else map.once('load', () => mostrarSatelite(map, satelite));
+    // Antes de 'load' la capa no existe y esto no hace nada; al crearla se usa `sateliteRef`.
+    mostrarSatelite(map, satelite);
   }, [satelite]);
 
-  // En mobile las pestañas van en una fila con scroll: la activa se desplaza a la vista y el desvanecido del borde
-  // derecho avisa que hay más (se apaga al llegar al final).
-  const hayFicha = ficha != null;
-  useEffect(() => {
-    const fila = tabsRef.current;
-    if (!fila) return;
-    const activa = fila.querySelector<HTMLElement>('.ficha-tab.active');
-    if (activa) {
-      const izq = activa.offsetLeft - (fila.clientWidth - activa.offsetWidth) / 2;
-      fila.scrollTo({ left: Math.max(0, izq), behavior: 'smooth' });
-    }
-    const medir = () => setTabsAlFinal(fila.scrollLeft + fila.clientWidth >= fila.scrollWidth - 2);
-    medir();
-    fila.addEventListener('scroll', medir, { passive: true });
-    window.addEventListener('resize', medir);
-    return () => {
-      fila.removeEventListener('scroll', medir);
-      window.removeEventListener('resize', medir);
-    };
-  }, [activeTab, hayFicha]);
+  // Mobile: las secciones son desplegables, de a una. Arrancan cerradas para que se vean todas; si el link trae una, abierta.
+  const [plegada, setPlegada] = useState(activeTab === 'datos');
+
+  const abrirSeccion = (tab: TabFicha) => {
+    setPlegada(false);
+    if (tab !== activeTab) onTabChange(tab);
+    // Al cerrarse la sección de arriba, la elegida cambia de lugar: se la trae a la vista.
+    setTimeout(() => document.getElementById(`seccion-${tab}`)?.scrollIntoView({ block: 'start' }), 50);
+  };
+
+  // Foto pública de portada (la misma descarga que usa el mapa). Los casos que no son públicos no la tienen.
+  const { data: fotosPublicas } = useQuery({ queryKey: ['fotos-publicas'], queryFn: cargarFotosPorCaso, staleTime: 1000 * 60 * 10 });
+  const portada = ficha ? fotosPublicas?.get(ficha.id) : undefined;
 
   const nro = ficha?.nro_relevamiento ?? resumen?.nro_relevamiento;
   const tipo = ficha?.tipo || resumen?.tipo || 'carie';
@@ -190,10 +174,8 @@ export function AdminFigmaFicha({
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} },
       });
-      if (FUENTE_SATELITE) {
-        agregarCapaSatelite(map, FUENTE_SATELITE, 'pin-pulse');
-        mostrarSatelite(map, sateliteRef.current);
-      }
+      agregarCapaSatelite(map, FUENTE_SATELITE, 'pin-pulse');
+      mostrarSatelite(map, sateliteRef.current);
       const colorPin = colorTipo(tipoPin);
       map.addLayer({ id: 'pin-pulse', type: 'circle', source: 'pin', paint: { 'circle-radius': 14, 'circle-color': colorPin, 'circle-opacity': 0.15 } });
       map.addLayer({ id: 'pin-halo', type: 'circle', source: 'pin', paint: { 'circle-radius': 8, 'circle-color': TOKENS['--surface'], 'circle-stroke-width': 1.5, 'circle-stroke-color': TOKENS['--border'] } });
@@ -256,13 +238,37 @@ export function AdminFigmaFicha({
     </div>
   );
 
+  // Deudas es auditado y `lectura` recibe 403: esa sección no se ofrece.
+  const tabs = TABS_FICHA.filter((tab) => tab !== 'deudas' || puedeEscribir);
+
+  /** Una sección. El contenido se monta solo si es la activa: las auditadas (Deudas) no se piden hasta abrirlas. */
+  const seccion = (tab: TabFicha, contenido: React.ReactNode) => {
+    const abierta = activeTab === tab && !plegada;
+    return (
+      <div className={`ficha-seccion${abierta ? ' abierta' : ''}`} id={`seccion-${tab}`}>
+        <button type="button" className="ficha-seccion-boton" aria-expanded={abierta} onClick={() => (abierta ? setPlegada(true) : abrirSeccion(tab))}>
+          {TITULO_TAB[tab]}
+          <ChevronDown aria-hidden="true" />
+        </button>
+        {activeTab === tab && <div className="ficha-seccion-cuerpo">{contenido}</div>}
+      </div>
+    );
+  };
+
   return (
     <div className="case-view">
       <div className="case-nav-bar">
         <button type="button" onClick={onBack} className="back-link">
-          ← Volver al listado
+          ← <span className="solo-desktop">Volver al listado</span><span className="solo-movil">Volver</span>
         </button>
       </div>
+
+      {/* Mobile: la foto de portada primero, para reconocer la propiedad. Tocarla abre todas las fotos. */}
+      {ficha && (fotosPublicas === undefined || portada) && (
+        <button type="button" className="ficha-portada" onClick={() => abrirSeccion('fotos')} aria-label="Ver todas las fotos" disabled={!portada}>
+          {portada && <Image src={portada} alt={`Foto de ${titulo}`} width={320} height={180} />}
+        </button>
+      )}
 
       {/* Carátula del caso */}
       <header className="caratula">
@@ -284,6 +290,7 @@ export function AdminFigmaFicha({
           {ficha && ficha.direcciones_adicionales?.length > 0 && (
             <p className="case-subnote">También: {ficha.direcciones_adicionales.join(' · ')}</p>
           )}
+          {ficha?.descripcion && <p className="caratula-descripcion">{ficha.descripcion}</p>}
           {ficha && (
             <div className="caratula-pills">
               <span className="pill">
@@ -321,24 +328,22 @@ export function AdminFigmaFicha({
 
       {ficha && (
         <>
-          <div className={`ficha-tabs-caja${tabsAlFinal ? ' ficha-tabs-caja--fin' : ''}`}>
-          <div className="ficha-tabs" ref={tabsRef}>
-            {/* Deudas es auditado y `lectura` recibe 403: esa pestaña no se ofrece. */}
-            {TABS_FICHA.filter((tab) => tab !== 'deudas' || puedeEscribir).map((tab) => (
+          {/* Desktop: pestañas. En mobile cada sección tiene su propio botón (ver `seccion`). */}
+          <div className="ficha-tabs">
+            {tabs.map((tab) => (
               <button
                 key={tab}
                 type="button"
                 className={`ficha-tab ${activeTab === tab ? 'active' : ''}`}
                 onClick={() => onTabChange(tab)}
               >
-                <span className="ficha-tab-largo">{TITULO_TAB[tab]}</span>
-                <span className="ficha-tab-corto">{TITULO_TAB_CORTO[tab]}</span>
+                {TITULO_TAB[tab]}
               </button>
             ))}
           </div>
-          </div>
 
-          {activeTab === 'datos' && (
+          <div className="ficha-secciones">
+          {seccion('datos', (
             <div className="case-grid">
               {/* Izquierda: los datos del lote, en bloques */}
               <div className="case-col">
@@ -373,7 +378,8 @@ export function AdminFigmaFicha({
                   </p>
                 </section>
 
-                <section className="case-card">
+                {/* En mobile ya está arriba de todo, en la carátula. */}
+                <section className="case-card solo-desktop">
                   <h2 className="card-heading">Descripción</h2>
                   <p className="data-value data-value-texto">{ficha.descripcion || 'Sin descripción cargada.'}</p>
                 </section>
@@ -453,9 +459,9 @@ export function AdminFigmaFicha({
                 )}
               </div>
             </div>
-          )}
+          ))}
 
-          {activeTab === 'titularidad' &&
+          {seccion('titularidad',
             // La UI de titulares es solo para admin/tecnico; `lectura` ni siquiera recibe las claves (§8.3).
             (tieneTitulares && puedeEscribir && ficha.titulares && ficha.contactos ? (
               <AdminTitularidadPanel
@@ -472,15 +478,11 @@ export function AdminFigmaFicha({
                 <span className="card-heading">Titularidad</span>
                 <div className="tit-empty">Tu rol no accede a los datos de titulares y contactos.</div>
               </div>
-            ))}
+            )))}
 
-          {activeTab === 'deudas' && puedeEscribir && <AdminDeudasPanel relevamientoId={ficha.id} padrones={ficha.padrones} partidas={ficha.partidas} />}
+          {puedeEscribir && seccion('deudas', <AdminDeudasPanel relevamientoId={ficha.id} padrones={ficha.padrones} partidas={ficha.partidas} />)}
 
-          {activeTab === 'visitas' && <AdminVisitasPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} />}
-
-          {activeTab === 'fotos' && <AdminFotosPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} estadoRegistro={ficha.estado_registro} />}
-
-          {activeTab === 'expedientes' && (
+          {seccion('expedientes', (
             <AdminExpedientesPanel
               proyectos={ficha.proyectos}
               catalogo={proyectosCatalogo}
@@ -493,7 +495,12 @@ export function AdminFigmaFicha({
               creando={creandoProyecto}
               editando={editandoProyecto}
             />
-          )}
+          ))}
+
+          {seccion('visitas', <AdminVisitasPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} />)}
+
+          {seccion('fotos', <AdminFotosPanel relevamientoId={ficha.id} puedeEscribir={puedeEscribir} estadoRegistro={ficha.estado_registro} />)}
+          </div>
 
           {/* Todo lo que pasó con el caso, lo más reciente primero: cambios de estado, visitas, expedientes y denuncias */}
           <section className="case-card">
@@ -514,7 +521,7 @@ export function AdminFigmaFicha({
               ))}
             </div>
             {cronologiaIncompleta && (
-              <p className="nota-campo">No se pudieron cargar las visitas o los aportes: la cronología puede estar incompleta.</p>
+              <p className="nota-campo">No se pudieron cargar las visitas o los reportes: la cronología puede estar incompleta.</p>
             )}
           </section>
 

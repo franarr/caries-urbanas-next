@@ -10,11 +10,10 @@ interface AdminMapaBaseToggleProps {
 
 /**
  * Alterna entre el mapa de calles y la vista satelital. Se coloca sobre el mapa (el contenedor tiene que ser
- * `position: relative`). Sin una fuente configurada (lib/mapa-base) no se muestra nada.
+ * `position: relative`).
  * Con satélite activo muestra la atribución que exige el proveedor.
  */
 export function AdminMapaBaseToggle({ activo, onChange }: AdminMapaBaseToggleProps) {
-  if (!FUENTE_SATELITE) return null;
   return (
     <>
       <button type="button" className="map-base-toggle" aria-pressed={activo} onClick={() => onChange(!activo)}>

@@ -6,8 +6,8 @@
  * En CSS y en componentes se usan siempre las variables, nunca estos valores.
  */
 export const TOKENS = {
-  '--tipo-carie': '#1f2937',
-  '--tipo-vacancia': '#64748b',
+  '--tipo-carie': '#C2410C',
+  '--tipo-vacancia': '#2563EB',
   '--tipo-patrimonio': '#0f766e',
   '--tipo-baja': '#9ca3af',
   '--accent': '#B5451B',

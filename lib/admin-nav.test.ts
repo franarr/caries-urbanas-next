@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyFicha, menuDenunciasActivo, parseCasoParam, parseTabParam, urlAdmin } from './admin-nav';
+import { keyFicha, menuDenunciasActivo, parseCasoParam, parseTabParam, parseVistaParam, urlAdmin } from './admin-nav';
 
 describe('parseCasoParam', () => {
   it('un entero positivo es el id del caso', () => {
@@ -94,5 +94,23 @@ describe('menuDenunciasActivo', () => {
     expect(menuDenunciasActivo('1')).toBe(true);
     expect(menuDenunciasActivo('0')).toBe(false);
     expect(menuDenunciasActivo('true')).toBe(false);
+  });
+});
+
+describe('vista del listado en mobile', () => {
+  it('ida y vuelta por la URL', () => {
+    for (const vista of ['mapa', 'media', 'lista'] as const) {
+      const url = new URL(urlAdmin({ vista }), 'https://x.test');
+      expect(parseVistaParam(url.searchParams.get('vista'))).toBe(vista);
+    }
+  });
+
+  it('el mapa es la vista por defecto y no se escribe', () => {
+    expect(urlAdmin({ vista: 'mapa' })).toBe('/admin');
+    expect(parseVistaParam('otra')).toBe('mapa');
+  });
+
+  it('con un caso abierto la vista no viaja', () => {
+    expect(urlAdmin({ caso: 27, vista: 'lista' })).toBe('/admin?caso=27');
   });
 });

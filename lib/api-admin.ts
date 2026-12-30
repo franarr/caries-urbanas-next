@@ -15,7 +15,7 @@ import { getToken, clearSession, setExpiracion, setToken, setUser, type RolUsuar
 export { getToken, setToken, clearSession, getUser, setUser, getExpiracion, puedeEscribir, useToken, useUsuarioSesion } from './sesion';
 export type { RolUsuario, UsuarioSesion } from './sesion';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cariesbackend-production.up.railway.app/api';
 
 // ─── Errores tipados ────────────────────────────────────
 export class SesionVencida extends Error {

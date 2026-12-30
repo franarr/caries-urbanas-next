@@ -26,7 +26,7 @@ const CENTRO_SANTA_FE: [number, number] = [-60.7, -31.635];
  * Mini-mapa donde un click coloca el pin (y se puede arrastrar). Es la
  * fuente de `lat`/`lng` del alta (§8.4) y de la corrección de pin (§8.6).
  */
-export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé clic en el mapa para indicar la ubicación.' }: MapaSelectorPinProps) {
+export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Tocá el mapa para indicar la ubicación.' }: MapaSelectorPinProps) {
   const contRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -42,8 +42,8 @@ export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé cl
     sateliteRef.current = satelite;
     const map = mapRef.current;
     if (!map) return;
-    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
-    else map.once('load', () => mostrarSatelite(map, satelite));
+    // Antes de 'load' la capa no existe y esto no hace nada; al crearla se usa `sateliteRef`.
+    mostrarSatelite(map, satelite);
   }, [satelite]);
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé cl
     if (valor) colocar(new maplibregl.LngLat(valor.lng, valor.lat));
 
     map.on('load', () => {
-      if (FUENTE_SATELITE) agregarCapaSatelite(map, FUENTE_SATELITE);
+      agregarCapaSatelite(map, FUENTE_SATELITE);
       // Referencia para poner el pin en la propiedad correcta (encima de la foto, si la hay)
       agregarCapaParcelas(map);
       mostrarSatelite(map, sateliteRef.current);
@@ -129,7 +129,7 @@ export function MapaSelectorPin({ valor, onChange, alto = 220, ayuda = 'Hacé cl
             <span>Lng: {valor.lng.toFixed(6)}</span>
           </>
         ) : (
-          <span>{ayuda}</span>
+          <span className="pin-ayuda">{ayuda}</span>
         )}
       </div>
     </div>

@@ -8,6 +8,7 @@ import {
   crearDenuncia,
   estadoDenunciaLabel,
   fetchDenuncias,
+  fetchEstadisticas,
   fetchTodosRelevamientos,
   formatearFechaHora,
   mensajeDeError,
@@ -19,6 +20,8 @@ import {
   type Denuncia,
   type EstadoDenuncia,
 } from '@/lib/api-admin';
+import { KEY_ESTADISTICAS } from '@/lib/admin-nav';
+import { formatearNroCaso } from '@/lib/ficha-vista';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { AdminFooter } from '@/components/admin/AdminFooter';
 import { AdminAsociarCasoModal } from '@/components/admin/AdminAsociarCasoModal';
@@ -56,8 +59,9 @@ export default function AdminDenunciasPage() {
       setEstadoFiltro('todas');
       setPagina(1);
       queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
+      queryClient.invalidateQueries({ queryKey: KEY_ESTADISTICAS }); // el aviso "sin revisar" de la barra
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: 'Aporte cargado.' });
+      setToast({ texto: 'Reporte cargado.' });
     },
   });
 
@@ -85,15 +89,23 @@ export default function AdminDenunciasPage() {
     staleTime: 1000 * 60 * 2,
   });
 
+  // El mismo conteo que el aviso de la barra de mobile.
+  const { data: estadisticas } = useQuery({ queryKey: KEY_ESTADISTICAS, queryFn: fetchEstadisticas, staleTime: 1000 * 60 });
+  const sinRevisar = estadisticas?.totales.aportes_sin_revisar ?? 0;
+
+  // El reporte trae el id interno; en pantalla va el número de relevamiento, que es el que conoce el equipo.
+  const nroDeCaso = (id: number) => relevamientosQuery.data?.find((x) => x.id === id)?.nro_relevamiento;
+
   const alError = (err: unknown) => setToast({ texto: mensajeDeError(err), error: true });
 
   const mutModerar = useMutation({
     mutationFn: ({ id, dto }: { id: number; dto: { estado?: EstadoDenuncia; relevamiento_id?: number } }) => moderarDenuncia(id, dto),
     onSuccess: (_denuncia, { dto }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-denuncias'] });
+      queryClient.invalidateQueries({ queryKey: KEY_ESTADISTICAS }); // el aviso "sin revisar" de la barra
       setPendingId(null);
       setModal({ tipo: 'ninguno' });
-      setToast({ texto: dto.relevamiento_id !== undefined ? 'Aporte asociado al caso.' : 'Estado actualizado.' });
+      setToast({ texto: dto.relevamiento_id !== undefined ? 'Reporte asociado al caso.' : 'Estado actualizado.' });
     },
     onError: (err) => {
       setPendingId(null);
@@ -116,7 +128,7 @@ export default function AdminDenunciasPage() {
 
   return (
     <div className="admin-shell">
-      <AdminHeader activeSection="denuncias" centro={<span>Participación ciudadana: aportes de vecinos</span>} />
+      <AdminHeader activeSection="denuncias" centro={<span>Reportes de vecinos</span>} />
 
       <main className="admin-main">
         <div className="admin-view-fade">
@@ -139,21 +151,23 @@ export default function AdminDenunciasPage() {
                       onClick={() => handleFiltro(e.valor)}
                     >
                       {e.label}
+                      {e.valor === 'pendiente' && sinRevisar > 0 && ` (${sinRevisar})`}
                     </button>
                   ))}
                 </div>
                 {escribe && (
                   <button type="button" className="btn-main" onClick={() => { mutCrear.reset(); setModal({ tipo: 'nueva' }); }}>
-                    Nuevo aporte
+                    Nuevo reporte
                   </button>
                 )}
               </div>
             </div>
 
+            {/* En mobile se muestra solo la explicación del estado elegido, para no tapar la lista. */}
             <p className="nota-campo aportes-ayuda">
               {ESTADOS_DENUNCIA.map((e, i) => (
-                <span key={e.valor}>
-                  {i > 0 && ' · '}
+                <span key={e.valor} className={estadoFiltro === e.valor ? 'activa' : undefined}>
+                  {i > 0 && <span className="solo-desktop-inline"> · </span>}
                   <strong>{e.label}</strong>: {e.ayuda}
                 </span>
               ))}
@@ -163,11 +177,11 @@ export default function AdminDenunciasPage() {
               {denunciasQuery.error ? (
                 <div className="form-hint-empty">No se pudo cargar el listado: {mensajeDeError(denunciasQuery.error)}</div>
               ) : denunciasQuery.isLoading ? (
-                <div className="form-hint-empty">Cargando aportes…</div>
+                <div className="form-hint-empty">Cargando reportes…</div>
               ) : !data || data.items.length === 0 ? (
-                <div className="form-hint-empty">No hay aportes para este filtro.</div>
+                <div className="form-hint-empty">No hay reportes para este filtro.</div>
               ) : (
-                <table className="admin-table tabla-tarjetas">
+                <table className="admin-table tabla-tarjetas tabla-reportes">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -181,9 +195,9 @@ export default function AdminDenunciasPage() {
                   <tbody>
                     {data.items.map((d) => (
                       <tr key={d.id}>
-                        <td data-label="Fecha">{formatearFechaHora(d.creado_en)}</td>
-                        <td data-label="Motivo">
-                          {tipoDenunciaLabel(d.tipo)}
+                        <td data-label="Fecha" className="rep-fecha">{formatearFechaHora(d.creado_en)}</td>
+                        <td data-label="Motivo" className="rep-motivo">
+                          <span className="rep-tipo">{tipoDenunciaLabel(d.tipo)}</span>
                           <div className="case-district">{d.descripcion}</div>
                           {/* Las imágenes son de un vecino: solo admin/técnico las abre; `lectura` ve la cantidad. */}
                           {escribe ? (
@@ -194,7 +208,7 @@ export default function AdminDenunciasPage() {
                             )
                           )}
                         </td>
-                        <td data-label="Ubicación">{ubicacionDenuncia(d)}</td>
+                        <td data-label="Ubicación" className="rep-ubicacion">{ubicacionDenuncia(d)}</td>
                         <td data-label="Estado">
                           {escribe ? (
                             <select
@@ -214,7 +228,7 @@ export default function AdminDenunciasPage() {
                         <td data-label="Carie asociada">
                           {d.relevamiento_id != null ? (
                             <Link href={`/admin?caso=${d.relevamiento_id}`} className="action-btn-link">
-                              Ver caso #{String(d.relevamiento_id).padStart(4, '0')}
+                              Ver caso {nroDeCaso(d.relevamiento_id) != null && formatearNroCaso(nroDeCaso(d.relevamiento_id))}
                             </Link>
                           ) : (
                             <span className="text-muted-inline">Sin asociar</span>
@@ -222,12 +236,12 @@ export default function AdminDenunciasPage() {
                           {escribe && (
                             <div>
                               <button type="button" className="action-btn-link" onClick={() => setModal({ tipo: 'asociar', denuncia: d })}>
-                                {d.relevamiento_id != null ? 'Reasociar' : 'Asociar caso'}
+                                {d.relevamiento_id != null ? 'Cambiar el caso' : 'Asociar a un caso'}
                               </button>
                             </div>
                           )}
                         </td>
-                        <td data-label="Contacto">
+                        <td data-label="Contacto" className={d.tiene_contacto && escribe ? undefined : 'rep-sin-contacto'}>
                           {d.tiene_contacto && escribe ? (
                             <AdminDenunciaContacto denunciaId={d.id} />
                           ) : (
@@ -244,7 +258,7 @@ export default function AdminDenunciasPage() {
             {data && data.total > 0 && (
               <div className="table-pagination">
                 <span>
-                  {(pagina - 1) * TAMANIO + 1} a {Math.min(pagina * TAMANIO, data.total)} de {data.total} aportes
+                  {(pagina - 1) * TAMANIO + 1} a {Math.min(pagina * TAMANIO, data.total)} de {data.total} reportes
                 </span>
                 <div className="pagination-controls">
                   <button type="button" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="page-btn">

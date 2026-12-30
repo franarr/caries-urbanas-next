@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { getImageProps } from 'next/image';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { RelevamientoResumen, estadoInfo } from '@/lib/api-admin';
+import { RelevamientoResumen, estadoInfo, pendientesLabel } from '@/lib/api-admin';
 import { colorTipo, TOKENS, tipoVisual, type TipoInmueble } from '@/lib/admin-tokens';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { escapeHtml } from '@/lib/html-escape';
 import { FUENTE_SATELITE, agregarCapaSatelite, mostrarSatelite } from '@/lib/mapa-base';
-import { agregarCapaParcelas } from '@/lib/parcelas';
+import { TOLERANCIA_TOQUE_PX, agregarDistritos, cargarFotosPorCaso, masCercano, pintarDistritos, radioPunto } from '@/lib/mapa-panel';
+import { ZOOM_MIN_PARCELAS, agregarCapaParcelas, mostrarParcelas } from '@/lib/parcelas';
 import { AdminMapaBaseToggle } from './AdminMapaBaseToggle';
 
 // Worker para Turbopack
@@ -25,6 +27,14 @@ const TIPO_ETIQUETA: Record<TipoInmueble, string> = {
   carie: 'Carie urbana',
   vacancia: 'Vacancia',
 };
+
+/**
+ * Versión liviana de la foto (384 px, ~70 KB). Una sola medida para todas las pantallas: el servidor la prepara la
+ * primera vez que alguien la pide (1 a 3 s) y después la entrega al instante; con más medidas habría más "primeras veces".
+ */
+const urlFoto = (src: string) => getImageProps({ src, alt: '', width: 192, height: 108 }).props.src;
+/** Fotos que se adelantan por movimiento del mapa: pocas, para no gastar datos del celular. */
+const MAX_PRECARGA = 8;
 
 /** Pastilla aparte para la marca de patrimonio: acompaña al tipo, no lo reemplaza. */
 const PASTILLA_PATRIMONIAL = '<span class="pill pill-tipo-patrimonio">Patrimonial</span>';
@@ -51,6 +61,7 @@ function featuresDe(items: RelevamientoResumen[]) {
           pat: Boolean(i.patrimonio),
           baja: i.estado_registro === 'eliminada',
           estado: i.estado_registro || 'carga',
+          pendientes: i.pendientes ?? 0,
         },
       })),
   };
@@ -64,13 +75,11 @@ function htmlTooltip(p: Record<string, unknown>): string {
   const tv = (p.tv as TipoInmueble) ?? 'carie';
   return `
     <div class="hover-tooltip">
-      <div class="hover-top">
-        <span class="hover-id">${escapeHtml(formatearNroCaso(Number(p.nro || p.id)))}</span>
-        <span class="pill pill-tipo-${tv}">${escapeHtml(TIPO_ETIQUETA[tv])}</span>
-        ${p.pat ? PASTILLA_PATRIMONIAL : ''}
-        ${p.baja ? PASTILLA_BAJA : ''}
-      </div>
-      <div class="hover-address">${escapeHtml(p.direccion)}</div>
+      <strong class="hover-address">${escapeHtml(p.direccion)}</strong>
+      <span class="hover-datos">
+        <span class="legend-dot ${p.baja ? 'dot-baja' : `dot-${tv}`}"></span>
+        ${escapeHtml([formatearNroCaso(Number(p.nro || p.id)), TIPO_ETIQUETA[tv], p.pat ? 'Patrimonial' : '', p.baja ? 'Baja' : ''].filter(Boolean).join(' · '))}
+      </span>
     </div>`;
 }
 
@@ -89,13 +98,40 @@ function htmlPopup(p: Record<string, unknown>, idBoton: string): string {
       <div class="map-popup-address">${escapeHtml(p.direccion)}</div>
       ${p.otras ? `<div class="map-popup-meta">También: ${escapeHtml(p.otras)}</div>` : ''}
       <div class="map-popup-meta">${escapeHtml(estado)}${distrito}</div>
-      <button type="button" id="${escapeHtml(idBoton)}" class="link-accion map-popup-link">Abrir ficha</button>
+      ${Number(p.pendientes) > 0 ? `<div class="map-popup-falta">${escapeHtml(pendientesLabel(Number(p.pendientes), { singular: 'dato', plural: 'datos' }))}</div>` : ''}
+      <button type="button" id="${escapeHtml(idBoton)}" class="btn-main map-popup-abrir">Abrir ficha</button>
     </div>`;
+}
+
+/** Descarga la foto por adelantado: al abrir la tarjeta ya está en la caché del navegador. */
+function precargarFoto(src: string) {
+  new window.Image().src = urlFoto(src);
+}
+
+/**
+ * Foto pública de portada arriba de la tarjeta. El recuadro existe desde que se abre, así la tarjeta no crece ni se
+ * mueve cuando llega la foto. Si se sabe que no hay foto, o falla, el recuadro se saca.
+ */
+function agregarFoto(contenedor: HTMLElement, foto: string | undefined | Promise<string | undefined>, alt: string) {
+  const marco = document.createElement('div');
+  marco.className = 'map-popup-foto';
+  contenedor.prepend(marco);
+  const mostrar = (src: string | undefined) => {
+    if (!src) { marco.remove(); return; }
+    const img = document.createElement('img');
+    img.alt = alt;
+    img.onload = () => marco.classList.add('lista');
+    img.onerror = () => marco.remove();
+    img.src = urlFoto(src);
+    marco.append(img);
+  };
+  if (foto instanceof Promise) foto.then(mostrar);
+  else mostrar(foto);
 }
 
 /** Popup del clic en un lugar vacío: un solo botón, para no abrir el alta con un clic suelto sobre el mapa. */
 const HTML_AGREGAR = (idBoton: string) => `
-    <div class="map-popup">
+    <div class="map-popup map-popup-agregar">
       <button type="button" id="${escapeHtml(idBoton)}" class="link-accion map-popup-link">+ Agregar relevamiento acá</button>
     </div>`;
 
@@ -106,15 +142,28 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
   const onAgregarRef = useRef(onAgregarAqui);
   const itemsRef = useRef(items);
   const [satelite, setSatelite] = useState(false);
+  const [parcelas, setParcelas] = useState(true);
+  const [cerca, setCerca] = useState(false);
   const sateliteRef = useRef(satelite);
 
   useEffect(() => {
     sateliteRef.current = satelite;
     const map = mapRef.current;
     if (!map) return;
-    if (map.isStyleLoaded()) mostrarSatelite(map, satelite);
-    else map.once('load', () => mostrarSatelite(map, satelite));
+    // Antes de 'load' las capas no existen y esto no hace nada; al crearlas se usa `sateliteRef`.
+    mostrarSatelite(map, satelite);
+    pintarDistritos(map, satelite);
   }, [satelite]);
+
+  // Las parcelas solo se dibujan de cerca: de lejos el botón acerca el mapa hasta donde se ven.
+  const alternarParcelas = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const mostrar = !cerca || !parcelas;
+    setParcelas(mostrar);
+    mostrarParcelas(map, mostrar);
+    if (!cerca) map.easeTo({ zoom: ZOOM_MIN_PARCELAS + 0.6, duration: 600 });
+  };
 
   useEffect(() => {
     onSelectRef.current = onSelectCase;
@@ -137,21 +186,29 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     mapRef.current = map;
+    map.on('zoomend', () => setCerca(map.getZoom() >= ZOOM_MIN_PARCELAS));
 
     map.on('load', () => {
       map.addSource('figma-points', { type: 'geojson', data: featuresDe(itemsRef.current) });
 
-      // Un punto chico del color de su tipo. Si es patrimonial, lleva un aro del color de patrimonio y conserva
-      // el color base. Las bajas (vista "Ver bajas") van en gris tenue. Borde blanco fino el resto
+      // El punto lleva el color de su tipo y crece al acercarse. Patrimonio suma un aro y, por fuera, un borde
+      // blanco para que se distinga también sobre la foto. Las bajas (vista "Ver bajas") van en gris tenue.
       // (MapLibre no acepta var(): ver lib/admin-tokens)
+      map.addLayer({
+        id: 'figma-points-borde',
+        type: 'circle',
+        source: 'figma-points',
+        filter: ['all', ['get', 'pat'], ['!', ['get', 'baja']]],
+        paint: { 'circle-radius': radioPunto(4), 'circle-color': TOKENS['--surface'] },
+      });
       map.addLayer({
         id: 'figma-points-dot',
         type: 'circle',
         source: 'figma-points',
         paint: {
-          'circle-radius': ['case', ['get', 'baja'], 3.5, ['get', 'pat'], 4, 3.5],
+          'circle-radius': radioPunto(),
           'circle-color': ['case', ['get', 'baja'], colorTipo('baja'), ['match', ['get', 'tv'], 'vacancia', colorTipo('vacancia'), colorTipo('carie')]],
-          'circle-stroke-width': ['case', ['get', 'baja'], 1, ['get', 'pat'], 2, 1],
+          'circle-stroke-width': ['case', ['get', 'baja'], 1, ['get', 'pat'], 2.5, 1.5],
           'circle-stroke-color': ['case', ['get', 'baja'], TOKENS['--surface'], ['get', 'pat'], colorTipo('patrimonio'), TOKENS['--surface']],
           // Las bajas se ven, pero tenues: no compiten con los casos vivos.
           'circle-opacity': ['case', ['get', 'baja'], 0.55, 1],
@@ -160,40 +217,70 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
       });
 
       // Vista satelital opcional (si hay una fuente configurada), debajo de los puntos
-      if (FUENTE_SATELITE) {
-        agregarCapaSatelite(map, FUENTE_SATELITE, 'figma-points-dot');
-      }
+      agregarCapaSatelite(map, FUENTE_SATELITE, 'figma-points-borde');
       // Parcelas (solo el dibujo, con zoom cercano): entre la foto y los puntos
-      agregarCapaParcelas(map, 'figma-points-dot');
+      agregarCapaParcelas(map, 'figma-points-borde');
+      agregarDistritos(map, 'figma-points-borde', () => sateliteRef.current);
       mostrarSatelite(map, sateliteRef.current);
+
+      let activeClickPopup: maplibregl.Popup | null = null;
 
       // ─── Tooltip al pasar el mouse ──────────────────────────────────────────
       const hoverPopup = new maplibregl.Popup({
         closeButton: false,
         closeOnClick: false,
-        offset: 8,
+        offset: 12,
+        maxWidth: '260px',
         className: 'figma-hover-popup',
       });
 
-      map.on('mouseenter', 'figma-points-dot', (e) => {
-        map.getCanvas().style.cursor = 'pointer';
+      // Las fotos se conocen de entrada y se adelantan las que es probable que se abran.
+      let fotos: Map<number, string> | null = null;
+      const precargadas = new Set<number>();
+      const precargar = (id: number) => {
+        const src = fotos?.get(id);
+        if (!src || precargadas.has(id)) return;
+        precargadas.add(id);
+        precargarFoto(src);
+      };
+      const precargarVisibles = () => {
+        if (map.getZoom() < 15) return;
+        // Primero las más cercanas al centro: son las que se están mirando.
+        const centro = map.project(map.getCenter());
+        map.queryRenderedFeatures({ layers: ['figma-points-dot'] })
+          .map((f) => ({ id: Number(f.properties?.id), d: map.project((f.geometry as GeoJSON.Point).coordinates as [number, number]).dist(centro) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, MAX_PRECARGA)
+          .forEach((f) => precargar(f.id));
+      };
+      const promesaFotos = cargarFotosPorCaso().then((m) => { fotos = m; return m; });
+      map.on('moveend', precargarVisibles);
+
+      // Solo con mouse: en el celular el toque abre la tarjeta y el cartelito quedaría encima.
+      const conMouse = window.matchMedia('(hover: hover)').matches;
+      let idHover: number | null = null;
+      map.on('mousemove', 'figma-points-dot', (e) => {
+        if (!conMouse) return;
         const feat = e.features?.[0];
-        if (!feat) return;
+        const id = Number(feat?.properties?.id);
+        if (!feat || id === idHover) return;
+        idHover = id;
+        map.getCanvas().style.cursor = 'pointer';
+        precargar(id);
+        // La tarjeta abierta ya dice lo mismo y más.
+        if (activeClickPopup?.isOpen()) return;
         const coords = (feat.geometry as GeoJSON.Point).coordinates.slice() as [number, number];
         hoverPopup.setLngLat(coords).setHTML(htmlTooltip(feat.properties ?? {})).addTo(map);
       });
 
       map.on('mouseleave', 'figma-points-dot', () => {
         map.getCanvas().style.cursor = '';
+        idHover = null;
         hoverPopup.remove();
       });
 
       // ─── Popup al hacer clic ────────────────────────────────────────────────
-      let activeClickPopup: maplibregl.Popup | null = null;
-
-      map.on('click', 'figma-points-dot', (e) => {
-        const feat = e.features?.[0];
-        if (!feat) return;
+      const abrirCaso = (feat: maplibregl.MapGeoJSONFeature) => {
         const props = feat.properties ?? {};
         const coords = (feat.geometry as GeoJSON.Point).coordinates.slice() as [number, number];
         const id = Number(props.id);
@@ -204,7 +291,7 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
         map.easeTo({
           center: coords,
           zoom: Math.max(map.getZoom(), 15.2),
-          offset: window.innerWidth <= 768 ? [0, -100] : [0, 0],
+          offset: window.innerWidth <= 768 ? [0, 60] : [0, 90],
           duration: 400,
         });
 
@@ -216,23 +303,34 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
           onSelectRef.current(id);
         });
 
+        agregarFoto(container, fotos ? fotos.get(id) : promesaFotos.then((m) => m.get(id)), `Foto de ${String(props.direccion ?? 'la propiedad')}`);
+
         activeClickPopup = new maplibregl.Popup({
+          // Siempre arriba del punto: si se elige solo, cambia de lado mientras el mapa se acomoda.
+          anchor: 'bottom',
           closeButton: true,
           closeOnClick: true,
-          maxWidth: '260px',
-          offset: 10,
+          maxWidth: '280px',
+          offset: 12,
           className: 'figma-click-popup',
         })
           .setLngLat(coords)
           .setDOMContent(container)
           .addTo(map);
-      });
+      };
 
-      // ─── Clic en un lugar vacío: agregar un relevamiento con ese punto ──────
+      // ─── Clic en el mapa: abre el punto tocado o, en un lugar vacío, ofrece agregar un relevamiento ahí ──────
       map.on('click', (e) => {
-        if (!onAgregarRef.current) return;
-        // El clic sobre un punto lo maneja su capa (abre el popup del caso).
-        if (map.queryRenderedFeatures(e.point, { layers: ['figma-points-dot'] }).length > 0) return;
+        // Con el dedo es difícil acertar justo: vale el punto más cercano al toque.
+        const { x, y } = e.point;
+        const cerca = map.queryRenderedFeatures(
+          [[x - TOLERANCIA_TOQUE_PX, y - TOLERANCIA_TOQUE_PX], [x + TOLERANCIA_TOQUE_PX, y + TOLERANCIA_TOQUE_PX]],
+          { layers: ['figma-points-dot'] },
+        );
+        const elegido = masCercano(cerca.map((item) => ({ item, ...map.project((item.geometry as GeoJSON.Point).coordinates as [number, number]) })), x, y);
+        if (elegido) { abrirCaso(elegido); return; }
+        // En el celular se toca el mapa todo el tiempo para moverse: ahí se agrega con el botón "+".
+        if (!onAgregarRef.current || window.matchMedia('(max-width: 768px)').matches) return;
         hoverPopup.remove();
         activeClickPopup?.remove();
         const { lat, lng } = e.lngLat;
@@ -243,7 +341,7 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
           activeClickPopup?.remove();
           onAgregarRef.current?.({ lat, lng });
         });
-        activeClickPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '240px', offset: 6, className: 'figma-click-popup' })
+        activeClickPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '280px', offset: 6, className: 'figma-click-popup', focusAfterOpen: false })
           .setLngLat(e.lngLat)
           .setDOMContent(container)
           .addTo(map);
@@ -264,22 +362,21 @@ export function AdminFigmaMap({ items, onSelectCase, onAgregarAqui }: AdminFigma
     const map = mapRef.current;
     if (!map) return;
 
-    const updateSource = () => {
-      const source = map.getSource('figma-points') as maplibregl.GeoJSONSource | undefined;
-      source?.setData(featuresDe(items));
-    };
-
-    if (map.isStyleLoaded()) {
-      updateSource();
-    } else {
-      map.once('load', updateSource);
-    }
+    // No usar `isStyleLoaded()`: también da false mientras se descargan otras capas, con 'load' ya pasado, y los
+    // puntos no aparecían nunca. Si la fuente todavía no existe, 'load' la crea con `itemsRef`.
+    const source = map.getSource('figma-points') as maplibregl.GeoJSONSource | undefined;
+    source?.setData(featuresDe(items));
   }, [items]);
 
   return (
     <div className="map-fill map-fill-rel">
       <div ref={mapContainerRef} className="map-fill" />
-      <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
+      <div className="map-botones">
+        <AdminMapaBaseToggle activo={satelite} onChange={setSatelite} />
+        <button type="button" className="map-base-toggle" aria-pressed={cerca && parcelas} onClick={alternarParcelas}>
+          Parcelas
+        </button>
+      </div>
     </div>
   );
 }

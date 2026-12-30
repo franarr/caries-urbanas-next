@@ -7,7 +7,7 @@ import { ACCEPT_MEDIA, fechaIso, normalizarFecha, validarArchivo } from '@/lib/m
 import { reducirImagen } from '@/lib/media-imagen';
 import { AdminModalShell } from './AdminModalShell';
 
-const textoCantidad = (n: number) => (n === 0 ? 'Imágenes' : n === 1 ? 'Ver 1 imagen' : `Ver ${n} imágenes`);
+const textoCantidad = (n: number) => (n === 0 ? 'Agregar imagen' : n === 1 ? 'Ver 1 imagen' : `Ver ${n} imágenes`);
 
 /**
  * Imágenes de una denuncia (§8.18): las que subió el vecino desde el mapa y las que agrega el equipo.
@@ -82,7 +82,7 @@ function ModalImagenes({ denunciaId, onClose }: { denunciaId: number; onClose: (
 
   return (
     <AdminModalShell
-      titulo={`Imágenes del aporte #${denunciaId}`}
+      titulo={`Imágenes del reporte #${denunciaId}`}
       hint="Contenido de un vecino: solo lo ve el equipo y nunca se publica."
       ancho
       bloqueado={subiendo}
@@ -104,14 +104,14 @@ function ModalImagenes({ denunciaId, onClose }: { denunciaId: number; onClose: (
             <span className="texto-error">No se pudieron cargar las imágenes: {mensajeDeError(errorCarga)}</span>
           </div>
         ) : !data || data.length === 0 ? (
-          <div className="exp-empty">Este aporte no tiene imágenes.</div>
+          <div className="exp-empty">Este reporte no tiene imágenes.</div>
         ) : (
           <div className="fotos-grid">
             {data.map((m) => (
               <a key={m.id} className="foto-card foto-thumb" href={m.url} target="_blank" rel="noopener noreferrer" title="Abrir en una pestaña nueva">
                 {m.tipo === 'foto' ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.url} alt={`Imagen del aporte, ${formatearFechaDate(m.fecha ?? m.creado_en)}`} loading="lazy" />
+                  <img src={m.url} alt={`Imagen del reporte, ${formatearFechaDate(m.fecha ?? m.creado_en)}`} loading="lazy" />
                 ) : (
                   <span className="foto-doc">
                     <strong>PDF</strong>

@@ -1,5 +1,8 @@
 'use client';
 
+import Image from 'next/image';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronUp } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
 import { RelevamientoResumen, Catalogos, estadoInfo, pendientesLabel, type FormatoExport } from '@/lib/api-admin';
 import { AdminFigmaMap } from './AdminFigmaMap';
@@ -11,6 +14,8 @@ import { AdminSeleccionCasos } from './AdminSeleccionCasos';
 import { contarFiltrosActivos, filtrarListado, sinBajas, textoResumen, type FiltrosListado } from '@/lib/filtros-listado';
 import { formatearNroCaso } from '@/lib/ficha-vista';
 import { PASO_LISTA, cantidadVigente, hayMas, llegoAlFinal, siguienteCantidad } from '@/lib/lista-continua';
+import type { VistaListado } from '@/lib/admin-nav';
+import { cargarFotosPorCaso } from '@/lib/mapa-panel';
 import type { OpcionFiltro } from '@/lib/combobox-filtro';
 
 interface AdminFigmaDashboardProps {
@@ -18,6 +23,9 @@ interface AdminFigmaDashboardProps {
   catalogos: Catalogos | undefined;
   isLoading?: boolean;
   selectedId: number | null;
+  /** Mobile: cuánto se ve de la lista. Sale de la URL, así la barra de abajo y la cajonera no se contradicen. */
+  vista: VistaListado;
+  onVista: (vista: VistaListado) => void;
   /** Filtros y página del listado: viven en el padre para conservarse al abrir una ficha y volver. */
   filtros: FiltrosListado;
   /** Aplica un parche; si cambia un filtro, la página vuelve a 1. */
@@ -41,6 +49,8 @@ export function AdminFigmaDashboard({
   catalogos,
   isLoading = false,
   selectedId,
+  vista,
+  onVista,
   filtros,
   onFiltros,
   onSelectCase,
@@ -61,40 +71,35 @@ export function AdminFigmaDashboard({
     seleccion,
     pagina: currentPage,
   } = filtros;
-  const [drawerState, setDrawerState] = useState<'peek' | 'half' | 'full'>('peek');
+  const drawerState = ({ mapa: 'peek', media: 'half', lista: 'full' } as const)[vista];
+  // Fotos públicas de portada (la misma descarga que usan los popups del mapa).
+  const { data: fotos } = useQuery({ queryKey: ['fotos-publicas'], queryFn: cargarFotosPorCaso, staleTime: 1000 * 60 * 10 });
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const pageSize = 20;
 
-  // Manejo de arrastre táctil con el dedo para la cajonera mobile
-  const touchStartY = useRef<number>(0);
-  const isDragging = useRef<boolean>(false);
+  // Cajonera de mobile. Arrastrar hacia arriba agranda la lista; hacia abajo la cierra. Tocar abre o cierra.
+  const inicioY = useRef<number | null>(null);
+  const arrastro = useRef(false);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
-    isDragging.current = true;
+  const alApoyar = (e: React.PointerEvent<HTMLButtonElement>) => {
+    inicioY.current = e.clientY;
+    arrastro.current = false;
+    // Si el dedo o el mouse sale de la manija, el gesto sigue siendo suyo.
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!isDragging.current) return;
-    isDragging.current = false;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-
-    // Deslizó hacia arriba con el dedo
-    if (deltaY < -35) {
-      if (drawerState === 'peek') setDrawerState('half');
-      else if (drawerState === 'half') setDrawerState('full');
-    }
-    // Deslizó hacia abajo con el dedo
-    else if (deltaY > 35) {
-      if (drawerState === 'full') setDrawerState('half');
-      else if (drawerState === 'half') setDrawerState('peek');
-    }
+  const alSoltar = (e: React.PointerEvent) => {
+    if (inicioY.current == null) return;
+    const delta = e.clientY - inicioY.current;
+    inicioY.current = null;
+    if (Math.abs(delta) < 12) return; // fue un toque: lo resuelve el clic
+    arrastro.current = true;
+    onVista(delta > 0 ? 'mapa' : vista === 'mapa' ? 'media' : 'lista');
   };
 
-  const toggleDrawer = () => {
-    if (drawerState === 'peek') setDrawerState('half');
-    else if (drawerState === 'half') setDrawerState('full');
-    else setDrawerState('half');
+  const alTocarManija = () => {
+    if (arrastro.current) { arrastro.current = false; return; } // el clic que sigue a un arrastre
+    onVista(vista === 'mapa' ? 'media' : 'mapa');
   };
 
   // El listado trae las bajas (§8.1): los conteos y el mapa usan solo los casos vivos; las bajas tienen su vista aparte.
@@ -223,6 +228,12 @@ export function AdminFigmaDashboard({
             onSelectCase={onSelectCase}
             onAgregarAqui={onAddCase}
           />
+          {/* Mobile: la leyenda va sobre el mapa (en desktop está en el encabezado). */}
+          <div className="map-leyenda-movil">
+            <span className="legend-item"><span className="legend-dot dot-carie" /> Caries</span>
+            <span className="legend-item"><span className="legend-dot dot-vacancia" /> Vacancias</span>
+            <span className="legend-item"><span className="legend-dot dot-patrimonio-aro" /> Patrimonio</span>
+          </div>
           {/* Mobile: botón flotante para agregar, sobre la cajonera cerrada y oculto al abrirla. En desktop el alta está en la barra. */}
           {onAddCase && (
             <button type="button" className="fab-add-btn" onClick={() => onAddCase()} aria-label="Agregar relevamiento">
@@ -234,16 +245,22 @@ export function AdminFigmaDashboard({
 
       {/* Columna Derecha / Cajonera táctil deslizable en mobile */}
       <section className={`table-panel mobile-drawer-${drawerState}`}>
-        {/* Manija táctil: arrastrar hacia arriba abre la lista; tocar alterna */}
-        <div
+        {/* Manija: ver `alSoltar` y `alTocarManija` */}
+        <button
+          type="button"
           className="drawer-handle-bar"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          onClick={toggleDrawer}
+          aria-expanded={vista !== 'mapa'}
+          onPointerDown={alApoyar}
+          onPointerUp={alSoltar}
+          onPointerCancel={() => { inicioY.current = null; }}
+          onClick={alTocarManija}
         >
-          <div className="drawer-handle" />
-          <span className="drawer-mobile-title">{conteoMobile}</span>
-        </div>
+          <span className="drawer-handle" />
+          <span className="drawer-mobile-title">
+            {conteoMobile}
+            <ChevronUp aria-hidden="true" className="drawer-flecha" />
+          </span>
+        </button>
 
         <div className="table-controls">
           <div className="toolbar-row">
@@ -254,7 +271,7 @@ export function AdminFigmaDashboard({
                 aria-label="Buscar por dirección o número de caso"
                 value={search}
                 onChange={(e) => onFiltros({ search: e.target.value })}
-                onFocus={() => setDrawerState((s) => (s === 'peek' ? 'half' : s))}
+                onFocus={() => { if (vista === 'mapa') onVista('media'); }}
                 className="clean-input"
               />
             </div>
@@ -392,13 +409,18 @@ export function AdminFigmaDashboard({
                   onClick={() => onSelectCase(item.id)}
                   onKeyDown={(e) => abrirConTeclado(e, item.id)}
                 >
-                  <div className="mcard-dir">{item.direccion || item.nombre || 'Sin dirección registrada'}</div>
-                  <div className="mcard-meta">
-                    <span className="case-id">{formatearNroCaso(item.nro_relevamiento)}</span>
-                    {getStatusBadge(item)}
-                    <span className="case-district">{item.distrito || 'Sin distrito'}</span>
+                  <div className="mcard-foto">
+                    {fotos?.get(item.id) && <Image src={fotos.get(item.id)!} alt="" width={72} height={72} />}
                   </div>
-                  {item.pendientes > 0 && <div className="mcard-falta">{pendientesLabel(item.pendientes)}</div>}
+                  <div className="mcard-datos">
+                    <div className="mcard-dir">{item.direccion || item.nombre || 'Sin dirección registrada'}</div>
+                    <div className="mcard-meta">
+                      <span className="case-id">{formatearNroCaso(item.nro_relevamiento)}</span>
+                      {getStatusBadge(item)}
+                      <span className="case-district">{item.distrito || 'Sin distrito'}</span>
+                    </div>
+                    {item.pendientes > 0 && <div className="mcard-falta">{pendientesLabel(item.pendientes)}</div>}
+                  </div>
                 </div>
               ))}
               {!quedanTarjetas && (
@@ -448,7 +470,7 @@ export function AdminFigmaDashboard({
           formatearNombre={capitalizar}
           onClose={() => {
             setFiltrosAbiertos(false);
-            setDrawerState((s) => (s === 'peek' ? 'half' : s));
+            if (vista === 'mapa') onVista('media');
           }}
         />
       )}
